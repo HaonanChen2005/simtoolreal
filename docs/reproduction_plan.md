@@ -4,7 +4,7 @@
 
 [项目规格与任务索引](../.scratch/simtoolreal-reproduction/spec.md) · [术语表](../GLOSSARY.md) · [论文](https://arxiv.org/pdf/2602.16863) · [第一个开发任务](../.scratch/simtoolreal-reproduction/issues/01-environment.md)
 
-**当前进度**　路线已确定。模型、训练、视觉和真机结果仍待验证。先用官方羊角锤演示验证从视觉处理到原版策略执行的完整流程，再并行推进机器人训练和其余演示处理。
+**当前进度**　原版羊角锤已完成闭环，B 阶段 24 项重算输入已发布。M6S 与 Wuji 完整规模训练已核验至第 200 轮。新版存档评估正在复跑，正式仿真为 $0/240$，真机为 $0/120$。详见[阶段报告](reproduction_results.md)。
 
 ![整体复现路线](figures/reproduction.png)
 
