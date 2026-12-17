@@ -21,6 +21,7 @@ from dextoolbench.data_paths import (
 from dextoolbench.mesh_geometry import OBJECT_BASE_SIZE_M
 from dextoolbench.prepare_sources import TASKS, sha256
 
+B20_SHA256 = "83907479f7239bdb9c16ebb61a0849fccf300b233e05d0b07666291e8cb99e92"
 TASK_CONFIG = REPO / "isaacsimenvs/cfg/task/SimToolReal.yaml"
 ACTOR_DIM = 140
 CRITIC_DIM = 162
@@ -59,7 +60,10 @@ def check_evaluation_output(
                 raise ValueError(
                     f"Evaluation output inside a data or checkpoint directory: {output}"
                 )
-    for name in ("eval.json", "videos") if capture_video else ("eval.json",):
+    reserved = ["eval.json", "motion.jsonl.gz"]
+    if capture_video:
+        reserved.append("videos")
+    for name in reserved:
         target = output / name
         if target.exists() or target.is_symlink():
             raise FileExistsError(f"Refusing to replace {target}")
@@ -77,6 +81,14 @@ class InputFile:
         if not path.stat().st_size:
             raise ValueError(f"Empty evaluation input: {path}")
         return cls(str(path.resolve()), sha256(path))
+
+    @classmethod
+    def verify(cls, record: dict) -> Path:
+        """Require the recorded file contents, even for a rolling archive."""
+        path = Path(record["path"])
+        if cls.read(path).sha256 != record["sha256"]:
+            raise ValueError(f"File changed after selection: {path}")
+        return path
 
     def json_object(self) -> dict:
         try:
@@ -107,6 +119,22 @@ class EvaluationInputs:
     downsample_factor: int
     start_pose: list[float]
     goals: list[list[float]]
+
+    m6s_usd: InputFile | None = None
+    model: InputFile | None = None
+    dataset: InputFile | None = None
+
+    def load_wuji(self, device: str = "cpu"):
+        """Load the M6S policy with the same SAPG condition as the training log."""
+        from deployment.wuji_sapg import WujiSapgPlayer
+        from simtoolreal_shared.robot_profile import load_robot_profile
+
+        if self.m6s_usd is None:
+            raise ValueError("m6s-wuji requires --m6s_usd")
+        profile = load_robot_profile(self.platform, m6s_usd=self.m6s_usd.path)
+        return WujiSapgPlayer(
+            self.config.path, self.checkpoint.path, profile=profile, group_id=0, device=device
+        )
 
     def load_weights(self) -> dict:
         """Read exactly this SAPG actor. The training loader can fall back to .old."""
@@ -146,6 +174,9 @@ class EvaluationInputs:
         """Describe the files and the exact pose selection sent to the simulator."""
         result = asdict(self)
         goals = result.pop("goals")
+        if self.platform == "kuka-sharpa":
+            for key in ("m6s_usd", "model", "dataset"):
+                result.pop(key)
         return {
             **result,
             "object_base_size_m": OBJECT_BASE_SIZE_M,
@@ -288,10 +319,34 @@ def _policy_config(path: Path, platform: str) -> InputFile:
     return source
 
 
+def check_release_task(inputs: dict, frozen: dict) -> None:
+    if not frozen:
+        raise ValueError("Simulation records require a B dataset")
+    item = frozen[inputs["task"]]
+    files = item["files"]
+    for key, source in (
+        ("trajectory", "trajectory"),
+        ("grasp_box", "grasp_box"),
+        ("visual_mesh", "mesh"),
+        ("object_urdf", "tool"),
+        ("table_urdf", "simulation_table"),
+    ):
+        if inputs[key]["sha256"] != files[source]["sha256"]:
+            raise ValueError(f"{key} differs from the B dataset")
+    if inputs["goal_count"] != item["goal_count"]:
+        raise ValueError("Inconsistent goal_count")
+    if [m["sha256"] for m in inputs["collision_meshes"]] != [
+        m["sha256"] for m in files["collision"]
+    ]:
+        raise ValueError("Collision meshes differ from the B dataset")
+
+
 def resolve_inputs(
     task: str,
     *,
     platform: str = "kuka-sharpa",
+    m6s_usd: Path | None = None,
+    dataset: Path | None = None,
     force_table_urdf: bool = True,
     config_path: Path = OFFICIAL_POLICY / "config.yaml",
     checkpoint_path: Path = OFFICIAL_POLICY / "model.pth",
@@ -306,8 +361,27 @@ def resolve_inputs(
 
     if task not in TASKS:
         raise ValueError(f"Unknown DexToolBench task: {task}")
-    if platform != "kuka-sharpa":
-        raise ValueError(f"Unsupported platform: {platform}. Expected kuka-sharpa")
+    robot = model = release = None
+    if platform == "m6s-wuji":
+        if m6s_usd is None or dataset is None:
+            raise ValueError("m6s-wuji requires --m6s_usd and --dataset")
+        if any(Path(p).resolve().is_relative_to(OFFICIAL_POLICY.resolve()) for p in (config_path, checkpoint_path)):
+            raise ValueError("m6s-wuji requires an independent --config_path and --checkpoint_path")
+        if any(p is not None for p in (object_urdf, grasp_box, trajectory_path)):
+            raise ValueError("Use the selected B release without tool or trajectory overrides")
+        robot = InputFile.read(m6s_usd)
+        model = InputFile.read(Path(robot.path).with_name("model.json"))
+        release = InputFile.read(dataset)
+        if release.sha256 != B20_SHA256:
+            raise ValueError(f"{dataset}: expected verified b20-v1")
+        frozen = release.json_object()["tasks"]
+        files = frozen[task]["files"]
+        root = Path(release.path).parents[2]
+        object_urdf = root / files["tool"]["work_path"]
+        grasp_box = root / files["grasp_box"]["work_path"]
+        trajectory_path = root / files["trajectory"]["work_path"]
+    elif platform != "kuka-sharpa" or m6s_usd is not None or dataset is not None:
+        raise ValueError(f"Unsupported platform or inputs: {platform}")
     if type(downsample_factor) is not int or downsample_factor <= 0:
         raise ValueError("downsample_factor must be a positive integer")
     if not math.isfinite(z_offset):
@@ -363,10 +437,13 @@ def resolve_inputs(
         raise ValueError(f"{trajectory}: expected nonempty goals")
     for i, goal in enumerate(goals):
         _pose(goal, f"{trajectory}: goals[{i}]")
-    return EvaluationInputs(
+    selected = EvaluationInputs(
         platform=platform,
+        m6s_usd=robot,
+        model=model,
+        dataset=release,
         task=task,
-        config=_policy_config(config_path, platform),
+        config=InputFile.read(config_path) if robot else _policy_config(config_path, platform),
         checkpoint=InputFile.read(checkpoint_path),
         table_urdf=InputFile.read(REPO / table),
         object_urdf=tool,
@@ -386,3 +463,6 @@ def resolve_inputs(
         start_pose=start_pose,
         goals=goals[::downsample_factor],
     )
+    if release:
+        check_release_task(selected.manifest(), frozen)
+    return selected

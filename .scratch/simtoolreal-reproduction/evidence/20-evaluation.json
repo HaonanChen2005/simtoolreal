@@ -1,0 +1,44 @@
+{
+  "first_run": {
+    "run_id": "m6s-20261218-01",
+    "returncode": 1,
+    "checkpoints": [],
+    "history_records": 0,
+    "console_sha256": "96b71f7d003639b42083ccdc540ebddd68ab0b6e1de8df2550f5a46006b20464"
+  },
+  "dataset_sha256": "83907479f7239bdb9c16ebb61a0849fccf300b233e05d0b07666291e8cb99e92",
+  "planned_tasks": 24,
+  "planned_goals": 958,
+  "kuka": {
+    "identical_to_08": [
+      "trials",
+      "goal_trace"
+    ],
+    "group": 50,
+    "policy_steps": 540,
+    "reached": 37,
+    "report_sha256": "d06e171385b6da91adb58699087fb9d3ee03ed0a2c0c22fbbafea74a8b25bec3"
+  },
+  "wuji": {
+    "diagnostic_only": true,
+    "trials": 2,
+    "decisions": 1198,
+    "max_abs_action_error": 1.0058283805847168e-07,
+    "max_distance_error_m": 3.3061308038484505e-08,
+    "trial_steps": [
+      599,
+      599
+    ],
+    "termination": [
+      "timeout",
+      "timeout"
+    ],
+    "report_sha256": "220a9dbf375598e0e3bb65dbabe11d77c817a1db459586ce2cdb94c1ef2c44c0"
+  },
+  "scope_rejections": {
+    "kuka-official/eval.json-checkpoint": "Expected checkpoint on m6s-wuji",
+    "kuka-official/eval.json-formal_sim": "Expected formal_sim on m6s-wuji",
+    "regression-only/rollout/eval.json-checkpoint": "Diagnostic records are excluded",
+    "regression-only/rollout/eval.json-formal_sim": "Diagnostic records are excluded"
+  }
+}
