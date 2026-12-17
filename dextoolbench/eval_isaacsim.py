@@ -153,6 +153,11 @@ def _evaluate(cfg, args, tmp_dir: Path, log: EvaluationLog, weights: dict) -> No
     inputs = log.inputs
     n_goals = len(inputs.goals)
     traj_file = _write_isaac_trajectory(inputs.goals, tmp_dir)
+    if args.trace_goals and getattr(args, "capture_video", False):
+        for recorder in cfg.video_recorders:
+            # Capture the warm-up and continue in bounded clips through termination.
+            recorder.step_offset = 0
+            recorder.video_interval = recorder.video_length
 
     # --- Env config (mirrors dextoolbench/eval_isaacgym.py overrides) ---
     cfg.assets.object_urdf = inputs.object_urdf.path
@@ -210,7 +215,7 @@ def _verify_pose(actual, expected: list[float], label: str):
     return actual
 
 
-def _verify_reset(inner, obs, inputs: EvaluationInputs) -> dict:
+def _verify_reset(inner, obs, inputs: EvaluationInputs, *, trace_goals: bool = False) -> dict:
     """Check the live asset, poses and scale seen by the actor at reset."""
     import numpy as np
 
@@ -232,13 +237,18 @@ def _verify_reset(inner, obs, inputs: EvaluationInputs) -> dict:
     scale = obs["policy"][0, -3:].cpu().numpy()
     if not np.allclose(scale, inputs.policy_scale, rtol=0, atol=1e-6):
         raise ValueError(f"{inputs.grasp_box.path}: unexpected observed policy scale: {scale}")
-    return {
+    result = {
         "object_urdf": str(tool),
         "collision_shapes": count,
         "policy_scale": scale.tolist(),
         "start_pose": state["object_pose"].tolist(),
         "first_goal": state["goal_pose"].tolist(),
     }
+    if trace_goals:
+        from dextoolbench.eval_geometry import verify_tool_geometry
+
+        result["tool_geometry"] = verify_tool_geometry(inner.scene.stage, view.prim_paths[0], inputs)
+    return result
 
 
 class EvaluationLog:
@@ -254,7 +264,7 @@ class EvaluationLog:
         self.num_episodes = num_episodes
         self.trials: list[dict] = []
         self.goal_trace: list[dict] | None = [] if trace_goals else None
-        self.run = run_metadata(output_dir, [
+        code_files = [
             "dextoolbench/eval_isaacsim.py",
             "dextoolbench/eval_inputs.py",
             "dextoolbench/prepare_sources.py",
@@ -265,8 +275,19 @@ class EvaluationLog:
             "isaacsimenvs/tasks/simtoolreal/utils/obs_utils.py",
             "isaacsimenvs/tasks/simtoolreal/utils/reset_utils.py",
             "isaacsimenvs/tasks/simtoolreal/utils/scene_utils.py",
-        ])
+        ]
+        if trace_goals:
+            code_files.extend([
+                "isaacsimenvs/tasks/simtoolreal/pose_viewer.py",
+                "isaacsimenvs/tasks/simtoolreal/simtoolreal_env.py",
+                "isaacsimenvs/tasks/simtoolreal/utils/logging_utils.py",
+                "isaacsimenvs/tasks/simtoolreal/utils/termination_utils.py",
+                "dextoolbench/eval_geometry.py",
+            ])
+        self.run = run_metadata(output_dir, code_files)
         self.run.update(scope=scope, num_episodes=num_episodes, control_hz=CONTROL_HZ)
+        if trace_goals:
+            self.run["trace_goals"] = True
 
     def activate_goal(self, index: int, pose: list[float], after_step: int | None) -> None:
         if self.goal_trace is None:
@@ -310,6 +331,8 @@ class EvaluationLog:
     def interrupt(self, reached: int, steps: int | None) -> None:
         if steps is not None:
             self._record(reached, steps, "aborted", "operator_stop")
+        if self.goal_trace is not None:
+            self.goal_trace = [row for row in self.goal_trace if row["trial"] <= len(self.trials)]
         while len(self.trials) < self.num_episodes:
             self._record(0, None, "missing", "not_run")
 
@@ -364,7 +387,7 @@ def _run_trials(env, args, log: EvaluationLog, weights: dict) -> None:
         for ep in range(args.num_episodes):
             player.player.init_rnn()
             obs, _ = env.reset()
-            reset = _verify_reset(inner, obs, inputs)
+            reset = _verify_reset(inner, obs, inputs, trace_goals=log.goal_trace is not None)
             log.activate_goal(0, reset["first_goal"], None)
             if ep == 0:
                 print("[eval] reset", json.dumps(reset))
@@ -403,6 +426,11 @@ def _run_trials(env, args, log: EvaluationLog, weights: dict) -> None:
         if step is not None and len(log.trials) > ep:
             step = None  # The current trial has already been recorded.
         reached = int(final["successes"][0].item()) if final is not None else 0
+        if step is not None and log.goal_trace is not None:
+            reached = sum(
+                row["trial"] == ep + 1 and row["arrival_policy_step"] is not None
+                for row in log.goal_trace
+            )
         if step is not None and reached == n_goals:
             log.finish(reached, step, "max_successes")
             step = None
@@ -427,8 +455,7 @@ def _trace_goal_step(inner, log: EvaluationLog, final: dict, step: int,
     minimum = entry["minimum_distance_m"]
     entry["minimum_distance_m"] = distance if minimum is None else min(minimum, distance)
     if reached != previous_reached:
-        entry["arrival_policy_step"] = step
-        entry["arrival_distance_m"] = distance
+        entry.update(arrival_policy_step=step, arrival_distance_m=distance)
         if not done:
             pose = capture_pose_viewer_frame(inner, 0)["goal_pose"].tolist()
             log.activate_goal(reached, pose, step)
