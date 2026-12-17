@@ -1,0 +1,194 @@
+"""Offline checks on the archived first two real checkpoint campaigns."""
+
+import csv
+import json
+import runpy
+import subprocess
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+SCRIPT = Path(__file__).with_name("20-reach.py")
+ROOT = Path.home() / "Desktop/simtoolreal-integration/outputs/spec-tickets/20/campaigns"
+HISTORY = [ROOT / f"e{epoch:06d}/campaign.json" for epoch in (10, 16)]
+
+
+class ReachEvidence(unittest.TestCase):
+    def test_last_action_reaches_goal_before_reset(self):
+        # The tool translates 30 mm after the sole action. No action follows the hit.
+        replay = runpy.run_path(str(SCRIPT.with_name("20-reach-frames.py")))["scored_frames"]
+        goal = [0, 0, 0.62, 0, 0, 0, 1]
+        first = {
+            "trial": 1,
+            "step": 0,
+            "goal_index": 1,
+            "action_goal_index": 1,
+            "object_pose": [0.03, 0, 0.62, 0, 0, 0, 1],
+            "distance_m": 0.03,
+            "q_rad": [0] * 27,
+        }
+        last = {
+            "trial": 1,
+            "step": 1,
+            "goal_index": 1,
+            "goal_pose": goal,
+            "object_pose": goal,
+            "distance_m": 0,
+            "q_rad": [0.1] * 27,
+        }
+        row = {"policy_steps": 1, "goals_reached": 1, "terminal_frame": last}
+        frames, error = replay([first], row, [goal])
+        self.assertEqual([x["step"] for x in frames], [0, 1])
+        self.assertAlmostEqual(error, 0)
+        self.assertEqual(frames[-1]["q_rad"], [0.1] * 27)
+
+    def test_reset_goal_or_wrong_joint_count_cannot_replace_terminal_state(self):
+        replay = runpy.run_path(str(SCRIPT.with_name("20-reach-frames.py")))["scored_frames"]
+        goal = [0, 0, 0.62, 0, 0, 0, 1]
+        first = {
+            "trial": 1,
+            "step": 0,
+            "goal_index": 1,
+            "action_goal_index": 1,
+            "object_pose": [0.03, 0, 0.62, 0, 0, 0, 1],
+            "distance_m": 0.03,
+            "q_rad": [0] * 27,
+        }
+        last = {
+            "trial": 1,
+            "step": 1,
+            "goal_index": 1,
+            "goal_pose": goal,
+            "object_pose": goal,
+            "distance_m": 0,
+            "q_rad": [0.1] * 27,
+        }
+        for bad in (
+            {"goal_pose": first["object_pose"]},
+            {"q_rad": [0] * 26},
+            {"step": 0},
+        ):
+            with self.subTest(bad=bad), self.assertRaises(AssertionError):
+                replay(
+                    [first],
+                    {
+                        "policy_steps": 1,
+                        "goals_reached": 1,
+                        "terminal_frame": last | bad,
+                    },
+                    [goal],
+                )
+
+    def test_unequal_replay_lengths_and_antipodal_quaternions(self):
+        compare = runpy.run_path(str(SCRIPT.with_name("20-reach-frames.py")))["compare_poses"]
+        pose = [0, 0, 0.61, 0, 0, 0, 1]
+        moved = [0, 0.04, 0.61, 0, 0, 0, -1]
+        result = compare([pose, pose, pose], [pose, moved])
+        self.assertEqual(result["paired_states"], 2)
+        self.assertEqual(result["same_object_frames"], 1)
+        self.assertAlmostEqual(result["max_position_difference_m"], 0.04)
+        self.assertAlmostEqual(result["max_orientation_difference_deg"], 0)
+
+    def test_sideways_separation_despite_overlapping_height_ranges(self):
+        from itertools import product
+
+        import numpy as np
+
+        nearest = runpy.run_path(str(SCRIPT.with_name("20-reach-frames.py")))["nearest_hulls"]
+        # A 20 mm cube approaches the same cube diagonally in the XY plane.
+        cube = np.array(list(product((-0.01, 0.01), repeat=3)))
+        axes = np.broadcast_to(np.eye(3), (3, 3, 3))
+        robot = [(cube, (axes, np.array([[0.05, 0, 0], [0.07, 0, 0], [0.023, 0.024, 0]])))]
+        tool = [(cube, (axes, np.zeros((3, 3))))]
+        result = nearest(robot, tool)
+        self.assertAlmostEqual(result["surface_gap0_m"], 0.03)
+        self.assertAlmostEqual(result["surface_gap_after_m"], 0.005)
+        self.assertEqual(result["closest_step"], 2)
+
+    def test_terminal_height_and_finger_pads_are_included_in_approach(self):
+        import numpy as np
+
+        approach = runpy.run_path(str(SCRIPT.with_name("20-reach-frames.py")))["approach"]
+        # The last visible decision predates a 20 mm lift. The terminal fingers
+        # are 5 mm from the tool origin, against 30 mm at warm-up.
+        pads = np.zeros((2, 5, 3))
+        pads[0, :, 2] = 0.63
+        pads[1, :, 2] = 0.625
+        result = approach(pads, np.array([[0, 0, 0.6], [0, 0, 0.62]]), 0.6)
+        self.assertAlmostEqual(result["pad0_m"], 0.03)
+        self.assertAlmostEqual(result["pad_after_m"], 0.005)
+        self.assertAlmostEqual(result["max_z_from_reset_m"], 0.02)
+
+    def test_missing_terminal_poses_never_enter_fresh_statistics(self):
+        with tempfile.TemporaryDirectory() as work:
+            path = Path(work) / "reach.csv"
+            p = subprocess.run(
+                [sys.executable, SCRIPT, "--campaign", *HISTORY, "--output", path],
+                capture_output=True,
+                check=False,
+                text=True,
+            )
+            self.assertNotEqual(p.returncode, 0)
+            self.assertIn("--legacy", p.stderr)
+            self.assertFalse(path.exists())
+
+    def test_relabelling_legacy_plans_cannot_authenticate_fresh_evidence(self):
+        with tempfile.TemporaryDirectory() as work:
+            path = Path(work) / "reach.csv"
+            changed = []
+            for report in HISTORY:
+                directory = Path(work) / report.parent.name
+                directory.mkdir()
+                plan = json.loads(report.with_name("plan.json").read_text())
+                plan["evaluator"] = {"git_commit": "0" * 40}
+                (directory / "plan.json").write_text(json.dumps(plan))
+                (directory / "campaign.json").write_bytes(report.read_bytes())
+                changed.append(directory / "campaign.json")
+            p = subprocess.run(
+                [sys.executable, SCRIPT, "--campaign", *changed, "--output", path],
+                capture_output=True,
+                text=True,
+                check=False,
+            )
+            self.assertNotEqual(p.returncode, 0)
+            self.assertIn("CPU audit", p.stderr)
+            self.assertFalse(path.exists())
+
+    def test_original_directions_and_legacy_warmup(self):
+        with tempfile.TemporaryDirectory() as work:
+            path = Path(work) / "reach.csv"
+            p = subprocess.run(
+                [
+                    sys.executable,
+                    SCRIPT,
+                    "--legacy",
+                    "--campaign",
+                    *HISTORY,
+                    "--output",
+                    path,
+                ],
+                capture_output=True,
+                check=False,
+                text=True,
+            )
+            self.assertEqual(p.returncode, 0, p.stderr)
+            with path.open() as f:
+                rows = list(csv.DictReader(f))
+            self.assertEqual(len(rows), 24)
+            self.assertEqual(sum(int(x["K"]) for x in rows), 958)
+            self.assertIn("brush/red_brush/sweep_right", {x["task"] for x in rows})
+            self.assertEqual(sum(int(x["e000010_n"]) for x in rows), 14378)
+            for epoch in ("e000010", "e000016"):
+                self.assertEqual(sum(int(x[epoch + "_warmup_hits"]) for x in rows), 2)
+                self.assertEqual(sum(int(x[epoch + "_post_warmup_hits"]) for x in rows), 0)
+            self.assertIn("goals solutions 933 clear 933", p.stdout)
+            # As measured in the original #20 records, all surfaces after warm-up
+            # must be at least 101 mm apart in the vertical direction alone.
+            for x in rows:
+                self.assertGreaterEqual(float(x["e000010_surface_gap_after_m"]), 0.101)
+                self.assertGreaterEqual(float(x["e000016_surface_gap_after_m"]), 0.101)
+
+
+if __name__ == "__main__":
+    unittest.main()
