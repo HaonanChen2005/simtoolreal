@@ -1,0 +1,267 @@
+{
+  "scope": "checkpoint",
+  "run_id": "e000010",
+  "evaluation_commit": "1f69a04493fdf0c8e881622107d860bcfc0ebcc3",
+  "sha256": {
+    "dataset": "83907479f7239bdb9c16ebb61a0849fccf300b233e05d0b07666291e8cb99e92",
+    "m6s_usd": "e5464f4f2e4baa18da1490694b184723833d0e17f2d0b707af580a36da618873",
+    "model": "802c3f8d6d62691991dd003db145e6596c2772eb2351ccc2bad1d964fc5124e2",
+    "config": "27fba1a56de716a28d4662ac23630ff3c9c59a276ce0514467268047f78a85b9",
+    "checkpoint": "6ec31d6297f39b944e0e7fda4367a38e42c9a2c3585040095eb434fddabf1dc1",
+    "plan": "7085fe0fbfed5f400435c5dfa55c8f0ebcb4bc2c40466db9b147e31ee1946d66",
+    "campaign": "70e469aa14e78a471043b58b0bad8866679ed94164ef73dab50255a48287a3a7"
+  },
+  "epoch_log": {
+    "experiment_id": "m6s-20261218-02",
+    "attempt_id": "m6s-20261218-02",
+    "epoch": 10,
+    "log_frame": 3538944,
+    "frame": 3932160,
+    "mean_reward": -2.292583703994751,
+    "success_tolerance": 0.075
+  },
+  "group_id": 0,
+  "seed": 42,
+  "overall": {
+    "planned": 24,
+    "measured": 24,
+    "missing": 0,
+    "unrecorded": 0,
+    "coverage_pct": 100.0,
+    "completed": 0,
+    "failed": 24,
+    "aborted": 0,
+    "termination_reasons": {
+      "timeout": 24
+    },
+    "mean_progress_pct": 0.2732974910394265,
+    "completion_pct": 0.0,
+    "mean_elapsed_sec": 9.984722222222222
+  },
+  "decisions": 14378,
+  "warmup_hits": 2,
+  "max_abs_action_error": 1.341104507446289e-07,
+  "max_distance_error_m": 6.767314421340931e-08,
+  "tasks": {
+    "hammer/claw_hammer/swing_down": {
+      "source_sha256": "9ab3ded90a48587b242c0ffaaae240911db916ac77d7edf2762f1cab86c7068c",
+      "goal_count": 37,
+      "reached": 0,
+      "arrival_steps": [],
+      "min_first_goal_distance_m": 0.0859568789601326,
+      "policy_steps": 599,
+      "termination": "timeout"
+    },
+    "hammer/claw_hammer/swing_side": {
+      "source_sha256": "725c46b0c560e5a2d900f27eb4f68beb6a57abe8159f4f5a44cfdf9b7279ac69",
+      "goal_count": 40,
+      "reached": 0,
+      "arrival_steps": [],
+      "min_first_goal_distance_m": 0.07560410350561142,
+      "policy_steps": 599,
+      "termination": "timeout"
+    },
+    "hammer/mallet_hammer/swing_down": {
+      "source_sha256": "860d8926561665e5a844add19c423dde4d8180f5a21612684f7b46aa8cfc85a8",
+      "goal_count": 36,
+      "reached": 0,
+      "arrival_steps": [],
+      "min_first_goal_distance_m": 0.0742797702550888,
+      "policy_steps": 599,
+      "termination": "timeout"
+    },
+    "hammer/mallet_hammer/swing_side": {
+      "source_sha256": "6e84e75f152d3bf9e68b2daf933e785a241bba759e2af23bfbf4ded6bff5127d",
+      "goal_count": 33,
+      "reached": 0,
+      "arrival_steps": [],
+      "min_first_goal_distance_m": 0.06788812577724457,
+      "policy_steps": 599,
+      "termination": "timeout"
+    },
+    "marker/sharpie_marker/draw_smile": {
+      "source_sha256": "72d78207185b61c7ebf1f9fe6558a32fad931a795f8b4df9baacde8302071847",
+      "goal_count": 36,
+      "reached": 0,
+      "arrival_steps": [],
+      "min_first_goal_distance_m": 0.1129792258143425,
+      "policy_steps": 599,
+      "termination": "timeout"
+    },
+    "marker/sharpie_marker/write_c": {
+      "source_sha256": "b1fdae4f36731dac9c9f42ac47fe15a64ae2a91643ce516ef9bd0a8f8d6cc04f",
+      "goal_count": 25,
+      "reached": 0,
+      "arrival_steps": [],
+      "min_first_goal_distance_m": 0.12496963143348694,
+      "policy_steps": 599,
+      "termination": "timeout"
+    },
+    "marker/staples_marker/draw_smile": {
+      "source_sha256": "a8037782f84ef5b902149babce9aac5fbd5057c5ddc617e98f2ce3e5dd22970f",
+      "goal_count": 49,
+      "reached": 0,
+      "arrival_steps": [],
+      "min_first_goal_distance_m": 0.10815810412168503,
+      "policy_steps": 599,
+      "termination": "timeout"
+    },
+    "marker/staples_marker/write_c": {
+      "source_sha256": "00cf7be852b722230473d09967d968c92686f306d7ec7ae987196e3edf865057",
+      "goal_count": 29,
+      "reached": 0,
+      "arrival_steps": [],
+      "min_first_goal_distance_m": 0.11762704700231552,
+      "policy_steps": 599,
+      "termination": "timeout"
+    },
+    "eraser/flat_eraser/wipe_smile": {
+      "source_sha256": "e8326c07cc4db371fc16c18b310b0c5a25b123dd89f5ae3c7490d6d6c096cb7a",
+      "goal_count": 33,
+      "reached": 0,
+      "arrival_steps": [],
+      "min_first_goal_distance_m": 0.07897643744945526,
+      "policy_steps": 599,
+      "termination": "timeout"
+    },
+    "eraser/flat_eraser/wipe_c": {
+      "source_sha256": "0e0908b745323e48a568f408d948398d056a81c85471852d9b22d1bc9940e177",
+      "goal_count": 35,
+      "reached": 0,
+      "arrival_steps": [],
+      "min_first_goal_distance_m": 0.07557102292776108,
+      "policy_steps": 599,
+      "termination": "timeout"
+    },
+    "eraser/handle_eraser/wipe_smile": {
+      "source_sha256": "57034cac96e222a57e2a9288a4e4211903dd6dd52e5340de1a30fe6bc034d7c5",
+      "goal_count": 30,
+      "reached": 1,
+      "arrival_steps": [
+        0
+      ],
+      "min_first_goal_distance_m": 0.011586030013859272,
+      "policy_steps": 600,
+      "termination": "timeout"
+    },
+    "eraser/handle_eraser/wipe_c": {
+      "source_sha256": "6e17da3a6ab5517a3c64e1e085536dabb1eb73a453d18032ceb34d6d6d24ab25",
+      "goal_count": 31,
+      "reached": 1,
+      "arrival_steps": [
+        0
+      ],
+      "min_first_goal_distance_m": 0.0104365898296237,
+      "policy_steps": 600,
+      "termination": "timeout"
+    },
+    "brush/blue_brush/sweep_forward": {
+      "source_sha256": "4cc96485472a28e4b78a323ab32a3c3bc9070a5b4d6cc76dd288f9ce60264a7c",
+      "goal_count": 34,
+      "reached": 0,
+      "arrival_steps": [],
+      "min_first_goal_distance_m": 0.13413524627685547,
+      "policy_steps": 599,
+      "termination": "timeout"
+    },
+    "brush/blue_brush/sweep_right": {
+      "source_sha256": "29b4e2d0c5f00118a547fd14b8a54ad74913dca063aac828c450799d67d0847c",
+      "goal_count": 22,
+      "reached": 0,
+      "arrival_steps": [],
+      "min_first_goal_distance_m": 0.08200329542160034,
+      "policy_steps": 599,
+      "termination": "timeout"
+    },
+    "brush/red_brush/sweep_forward": {
+      "source_sha256": "ad1a320ffca8a5b41f9b90825149dca351d6dbf1fc6be6dd5132b442c335f510",
+      "goal_count": 38,
+      "reached": 0,
+      "arrival_steps": [],
+      "min_first_goal_distance_m": 0.09114715456962585,
+      "policy_steps": 599,
+      "termination": "timeout"
+    },
+    "brush/red_brush/sweep_right": {
+      "source_sha256": "974dfe65c22d98b7620961f33c1c1464f628cfaeb8ea929dc4a55e3f8e8a45e3",
+      "goal_count": 38,
+      "reached": 0,
+      "arrival_steps": [],
+      "min_first_goal_distance_m": 0.09136397391557693,
+      "policy_steps": 599,
+      "termination": "timeout"
+    },
+    "spatula/flat_spatula/serve_plate": {
+      "source_sha256": "08f5e7ff8edf2ce2a36b89f96034279c4ed944ab3bb9feacdb268ef9d3350307",
+      "goal_count": 33,
+      "reached": 0,
+      "arrival_steps": [],
+      "min_first_goal_distance_m": 0.06884779781103134,
+      "policy_steps": 599,
+      "termination": "timeout"
+    },
+    "spatula/flat_spatula/flip_over": {
+      "source_sha256": "373531ee93ec02975f519cdc265c8d91d62091b337b731af260982d020f7ae62",
+      "goal_count": 46,
+      "reached": 0,
+      "arrival_steps": [],
+      "min_first_goal_distance_m": 0.07277678698301315,
+      "policy_steps": 599,
+      "termination": "timeout"
+    },
+    "spatula/spoon_spatula/serve_plate": {
+      "source_sha256": "67948f8d18b123cf7d70b30638b2b3c90abd4b0e1de71fa255dd7649c6e4de9a",
+      "goal_count": 48,
+      "reached": 0,
+      "arrival_steps": [],
+      "min_first_goal_distance_m": 0.060881733894348145,
+      "policy_steps": 599,
+      "termination": "timeout"
+    },
+    "spatula/spoon_spatula/flip_over": {
+      "source_sha256": "cab3bc14f1c630644e8e04f16901bc8924f128df6a87de6dcbac80bd799f38e4",
+      "goal_count": 40,
+      "reached": 0,
+      "arrival_steps": [],
+      "min_first_goal_distance_m": 0.060991816222667694,
+      "policy_steps": 599,
+      "termination": "timeout"
+    },
+    "screwdriver/long_screwdriver/spin_vertical": {
+      "source_sha256": "a985c287c83f50a0c19cd5db9b8560e247901f7ec7e56faee97aa6c0856fba03",
+      "goal_count": 100,
+      "reached": 0,
+      "arrival_steps": [],
+      "min_first_goal_distance_m": 0.06309524923563004,
+      "policy_steps": 599,
+      "termination": "timeout"
+    },
+    "screwdriver/long_screwdriver/spin_horizontal": {
+      "source_sha256": "a9e45b416f373c823fc3169d8abfeef5e2b6d64fa7c457b8820a55454cfa8eb4",
+      "goal_count": 31,
+      "reached": 0,
+      "arrival_steps": [],
+      "min_first_goal_distance_m": 0.09331680834293365,
+      "policy_steps": 599,
+      "termination": "timeout"
+    },
+    "screwdriver/short_screwdriver/spin_vertical": {
+      "source_sha256": "9f699c1d13e3dc87ade3fb135437901c145a2ef519d81961db268baedb488651",
+      "goal_count": 76,
+      "reached": 0,
+      "arrival_steps": [],
+      "min_first_goal_distance_m": 0.09036467969417572,
+      "policy_steps": 599,
+      "termination": "timeout"
+    },
+    "screwdriver/short_screwdriver/spin_horizontal": {
+      "source_sha256": "0d6c680fdac13c8693c35bee16646655f0bc0d0eb4271c97b9d594f65991daff",
+      "goal_count": 38,
+      "reached": 0,
+      "arrival_steps": [],
+      "min_first_goal_distance_m": 0.07528451085090637,
+      "policy_steps": 599,
+      "termination": "timeout"
+    }
+  }
+}
