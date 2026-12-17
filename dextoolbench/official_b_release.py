@@ -6,6 +6,7 @@ import argparse
 import hashlib
 import json
 import subprocess
+import xml.etree.ElementTree as ET
 from pathlib import Path
 from zipfile import BadZipFile, ZipFile
 
@@ -127,6 +128,14 @@ def video_frames(path: Path) -> int:
     )
 
 
+def tool_mass_kg(urdf: Path) -> float:
+    mass = ET.parse(urdf).find("link/inertial/mass")
+    value = float(mass.attrib["value"]) if mass is not None else 0.0
+    if not np.isfinite(value) or value <= 0:
+        raise ValueError(f"Expected positive tool mass in {urdf}")
+    return value
+
+
 def verify_task(root: Path, work: Path, task: str, track: Path, path: Path) -> dict:
     source_path = work / "sources.json"
     source = read_json(source_path)
@@ -209,12 +218,11 @@ def verify_task(root: Path, work: Path, task: str, track: Path, path: Path) -> d
     if reference.shape != robot.shape:
         raise ValueError(f"Official pose count or format differs: {official_poses}")
     position_mm = np.linalg.norm(robot[:, :3] - reference[:, :3], axis=1) * 1000
-    angle_deg = np.rad2deg(
-        (
-            Rotation.from_quat(reference[:, 3:]).inv()
-            * Rotation.from_quat(robot[:, 3:])
-        ).magnitude()
+    relative = Rotation.from_quat(reference[:, 3:]).inv() * Rotation.from_quat(
+        robot[:, 3:]
     )
+    angle_deg = np.rad2deg(relative.magnitude())
+    tool_x_deg = np.rad2deg(np.arccos(np.clip(relative.as_matrix()[:, 0, 0], -1, 1)))
     mesh = Path(evaluation.visual_mesh.path)
 
     def record(path: Path) -> dict:
@@ -241,6 +249,11 @@ def verify_task(root: Path, work: Path, task: str, track: Path, path: Path) -> d
             float(np.median(angle_deg)),
             float(angle_deg[-1]),
         ],
+        "tool_x_deg_start_median_last": [
+            float(tool_x_deg[0]),
+            float(np.median(tool_x_deg)),
+            float(tool_x_deg[-1]),
+        ],
         "reprojection_iou_median": float(np.median([row["iou"] for row in rows])),
         "reprojection_depth_mm_median": float(
             np.median([row["median_abs_z_mm"] for row in rows])
@@ -253,6 +266,8 @@ def verify_task(root: Path, work: Path, task: str, track: Path, path: Path) -> d
         "official_box_size_m": [scale * 0.04 for scale in official.policy_scale],
         "collision_parts": len(evaluation.collision_meshes),
         "official_collision_parts": len(official.collision_meshes),
+        "mesh_mass_kg": tool_mass_kg(tool),
+        "official_mesh_mass_kg": tool_mass_kg(Path(official.object_urdf.path)),
         "extrinsic_status": trajectory["calibration"]["extrinsic_status"],
         "bake_view_size_px": read_json(reconstruction).get("bake_view_size_px", 1024),
         "render_batch_size": camera["foundationpose"].get("render_batch_size"),
