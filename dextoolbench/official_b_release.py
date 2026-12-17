@@ -201,6 +201,8 @@ def verify_task(root: Path, work: Path, task: str, track: Path, path: Path) -> d
     evaluation = resolve_inputs(
         task, object_urdf=tool, grasp_box=grasp, trajectory_path=path, z_offset=0
     )
+    box = read_json(grasp)
+    reconstruction = asset / "reconstruction/reconstruction.json"
     official = resolve_inputs(task, z_offset=0)
     reference = np.asarray(json.loads(reference_bytes))
     robot = np.asarray(trajectory["poses_robot"])
@@ -245,16 +247,20 @@ def verify_task(root: Path, work: Path, task: str, track: Path, path: Path) -> d
         ),
         "table_z_world_m": trajectory["calibration"]["table_z_world_m"],
         "table_normal_tilt_deg": trajectory["calibration"].get("table_normal_tilt_deg"),
-        "box_size_m": read_json(grasp)["size_m"],
+        "box_size_m": box["size_m"],
+        "box_center_H_m": box["center_m"],
+        "box_axes_H": box["R_H_box"],
         "official_box_size_m": [scale * 0.04 for scale in official.policy_scale],
         "collision_parts": len(evaluation.collision_meshes),
         "official_collision_parts": len(official.collision_meshes),
         "extrinsic_status": trajectory["calibration"]["extrinsic_status"],
+        "bake_view_size_px": read_json(reconstruction).get("bake_view_size_px", 1024),
+        "render_batch_size": camera["foundationpose"].get("render_batch_size"),
         "files": {
             "raw_archive": record(archive),
             "source_manifest": record(source_path),
             "segmentation": record(work / "demo/masks/segment.json"),
-            "reconstruction": record(asset / "reconstruction/reconstruction.json"),
+            "reconstruction": record(reconstruction),
             **(
                 {"mesh_source": record(work / "mesh_source.json")}
                 if asset != work
@@ -339,6 +345,8 @@ def audit(root: Path, tasks: list[str], version: str, versions: dict) -> dict:
             ValueError,
             OSError,
             KeyError,
+            TypeError,
+            IndexError,
             subprocess.CalledProcessError,
         ) as error:
             results[task] = {
@@ -366,9 +374,9 @@ def main() -> None:
     args = parser.parse_args()
     try:
         versions = read_json(args.version_map) if args.version_map else {}
-    except (OSError, ValueError) as error:
+    except (OSError, ValueError, TypeError) as error:
         parser.error(str(error))
-    if not isinstance(versions, dict) or versions.keys() - set(TASKS):
+    if versions.keys() - set(TASKS):
         parser.error("Version map must be an object keyed by known DexToolBench tasks")
     names = [args.version, *versions.values()]
     if args.publish is not None:

@@ -10,6 +10,7 @@ import sys
 import xml.etree.ElementTree as ET
 from pathlib import Path
 from tempfile import TemporaryDirectory
+from unittest.mock import patch
 
 import numpy as np
 from PIL import Image
@@ -205,7 +206,7 @@ def verify_object(demo: Path) -> dict:
     return record
 
 
-def reconstruct(tools: Path, demo: Path, out: Path):
+def reconstruct(tools: Path, demo: Path, out: Path, *, bake_view_size: int = 1024):
     """Author's first-frame inference and export, without starting the viewer."""
     verify_object(demo)
     rgb, mask, depth, K = read_first_frame(demo)
@@ -221,10 +222,28 @@ def reconstruct(tools: Path, demo: Path, out: Path):
     import torch
 
     Inference, _, _ = run_inference.load_inference_api()
+    from sam3d_objects.model.backbone.tdfy_dit.utils import postprocessing_utils
+
     model = Inference(str(checkpoint / "pipeline.yaml"), compile=False)
+    render_views = postprocessing_utils.render_multiview
+    bake = postprocessing_utils.bake_texture
+
+    def render_bake_views(*args, **kwargs):
+        return render_views(*args, **{**kwargs, "resolution": bake_view_size})
+
+    def bake_with_free_cache(*args, **kwargs):
+        # nvdiffrast allocates outside the PyTorch caching allocator.
+        torch.cuda.empty_cache()
+        return bake(*args, **kwargs)
+
     # The generator takes a torch seed, the texture optimizer samples via NumPy.
     np.random.seed(42)
-    result = model(rgb, mask, seed=42, depth=depth, cam_K=K, mesh_mode="texture")
+    with patch.multiple(
+        postprocessing_utils,
+        render_multiview=render_bake_views,
+        bake_texture=bake_with_free_cache,
+    ):
+        result = model(rgb, mask, seed=42, depth=depth, cam_K=K, mesh_mode="texture")
     original, mesh, posed = run_inference.get_meshes(result)
     scale = result["scale"][0].cpu().numpy()
     rotation = result["rotation"][0].cpu().numpy()
@@ -251,6 +270,7 @@ def reconstruct(tools: Path, demo: Path, out: Path):
             "weights": weights,
             "seed": 42,
             "mesh_mode": "texture",
+            "bake_view_size_px": bake_view_size,
             "frame": "frame_0000",
             "depth_unit": "mm",
             "K_px": K.tolist(),
@@ -486,6 +506,7 @@ def main():
     parser.add_argument("--version", default="v1")
     parser.add_argument("--tools", type=Path, default=REPO / ".cache/issue04")
     parser.add_argument("--prompts", type=Path)
+    parser.add_argument("--bake-view-size", type=int, choices=(512, 1024), default=1024)
     args = parser.parse_args()
     tools = args.tools.resolve()
     if args.stage in ("object", "parts"):
@@ -510,7 +531,7 @@ def main():
         out = Path(tmp) / dest.name
         out.mkdir()
         if args.stage == "reconstruct":
-            reconstruct(tools, demo, out)
+            reconstruct(tools, demo, out, bake_view_size=args.bake_view_size)
         elif args.stage == "render":
             render(tools, work / "reconstruction", out)
         elif args.stage == "parts":

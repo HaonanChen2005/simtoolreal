@@ -30,7 +30,10 @@ TRAJECTORY_RUN = "world-01"
 
 
 def read_json(path: Path) -> dict:
-    return json.loads(path.read_text())
+    record = json.loads(path.read_text())
+    if not isinstance(record, dict):
+        raise TypeError(f"Expected a JSON object: {path}")
+    return record
 
 
 def write_new_json(path: Path, record: dict) -> None:
@@ -89,6 +92,8 @@ def reprocess(
     prompt_path: Path,
     stage: str,
     donor: Path | None,
+    bake_view_size: int,
+    render_batch_size: int | None,
 ) -> None:
     work = root / "B/derived" / task / version
     check_output(work, root / "B/datasets")
@@ -148,9 +153,31 @@ def reprocess(
         for step in steps:
             output = work / stage_dirs[step]
             if not output.exists():
+                options = (
+                    ["--bake-view-size", str(bake_view_size)]
+                    if step == "reconstruct"
+                    else []
+                )
                 subprocess.run(
-                    [REPO / "scripts/mesh.sh", step, *common, "--prompts", prompt_path],
+                    [
+                        REPO / "scripts/mesh.sh",
+                        step,
+                        *common,
+                        "--prompts",
+                        prompt_path,
+                        *options,
+                    ],
                     check=True,
+                )
+            if (
+                step == "reconstruct"
+                and read_json(output / "reconstruction.json").get(
+                    "bake_view_size_px", 1024
+                )
+                != bake_view_size
+            ):
+                raise ValueError(
+                    f"Different bake-view resolution used in {output}. Select a new version."
                 )
             for part in {"object": ("object",), "parts": ("handle", "head")}.get(
                 step, ()
@@ -166,6 +193,9 @@ def reprocess(
         return
 
     if stage == "track":
+        options = (
+            ["--render-batch-size", str(render_batch_size)] if render_batch_size else []
+        )
         subprocess.run(
             [
                 REPO / "scripts/track_poses.sh",
@@ -174,6 +204,7 @@ def reprocess(
                 TRACKING_RUN,
                 "--lift-frame",
                 str(prompts["lift_frame"]),
+                *options,
             ],
             check=True,
         )
@@ -200,6 +231,8 @@ def main() -> None:
     parser.add_argument("--prompts", type=Path)
     parser.add_argument("--asset-task", choices=TASKS)
     parser.add_argument("--asset-version")
+    parser.add_argument("--bake-view-size", type=int, choices=(512, 1024), default=1024)
+    parser.add_argument("--render-batch-size", type=int, choices=(32, 64, 128))
     args = parser.parse_args()
     for version in (args.version, args.asset_version):
         if version is not None and (
@@ -222,8 +255,16 @@ def main() -> None:
             prompt_path.resolve(),
             args.stage,
             donor,
+            args.bake_view_size,
+            args.render_batch_size,
         )
-    except (OSError, ValueError, KeyError, subprocess.CalledProcessError) as error:
+    except (
+        OSError,
+        ValueError,
+        TypeError,
+        KeyError,
+        subprocess.CalledProcessError,
+    ) as error:
         parser.error(str(error))
 
 

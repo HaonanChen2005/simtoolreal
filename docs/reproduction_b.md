@@ -35,6 +35,8 @@ ASSET=hammer/claw_hammer/swing_down
 
 重建工具资产的演示执行 `vision` 与 `parts` 时省略 `--asset-task`。`vision` 会生成网格环绕图。先查看 `orbit/rgb/frame_0000.png`，再把握持段和工具头各自的两个提示点写到提示点文件。然后执行 `parts`。负责独立重建的演示默认使用 `b09-v1`，沿用的羊角锤向下挥动使用 `v1`。参见[重建参数和依赖](reproduction_mesh.md)。
 
+显存不足可用新版本重跑 `vision --bake-view-size 512`。此参数缩小纹理烘焙使用的视图，保留重建网格和输出纹理尺寸。跟踪时可用 `track --render-batch-size 32` 分批渲染候选位姿。原始候选数、顺序、完整网格和评分方法均保留。实际参数记录在各自的重建或跟踪清单。
+
 外参沿用 [Issue 06 核对的离线矩阵和历史修正](reproduction_trajectory.md)，状态为 `official_comparison`。每段演示用首帧深度计算实际支撑面高度，记录深度覆盖、平面倾角和高度分位数。每段先保留起始位姿，再从工具原点首次高出支撑面 $0.10\,\mathrm{m}$ 的时刻起按 $3\,\mathrm{Hz}$ 选取目标。按 $30\,\mathrm{Hz}$ 估算原始帧的相对时间。官方原件未提供独立标定和采集时间戳。
 
 ## 核对与固定版本

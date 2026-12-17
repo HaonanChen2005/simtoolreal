@@ -7,8 +7,10 @@ import json
 import logging
 import subprocess
 import sys
+from contextlib import ExitStack, contextmanager, nullcontext
 from pathlib import Path
 from tempfile import TemporaryDirectory
+from unittest.mock import patch
 
 import numpy as np
 from scipy.spatial.transform import Rotation
@@ -281,8 +283,48 @@ def _estimator(repo: Path, mesh_path: Path, scratch: Path):
     )
 
 
+@contextmanager
+def _bounded_crop_rendering(batch_size: int):
+    """Bound rasterizer allocations while keeping the full model and pose set."""
+    import torch
+    from learning.training import predict_pose_refine, predict_score
+
+    render = predict_pose_refine.nvdiffrast_render
+
+    def render_crops(*, ob_in_cams, bbox2d, extra, **kwargs):
+        if len(ob_in_cams) <= batch_size:
+            return render(ob_in_cams=ob_in_cams, bbox2d=bbox2d, extra=extra, **kwargs)
+        batches = []
+        for start in range(0, len(ob_in_cams), batch_size):
+            window = slice(start, start + batch_size)
+            batch_extra = {}
+            color, depth, normal = render(
+                ob_in_cams=ob_in_cams[window],
+                bbox2d=bbox2d[window],
+                extra=batch_extra,
+                **kwargs,
+            )
+            batches.append((color, depth, normal, batch_extra["xyz_map"]))
+        color, depth, normal, extra["xyz_map"] = (
+            torch.cat(values) if values[0] is not None else None
+            for values in zip(*batches)
+        )
+        return color, depth, normal
+
+    with ExitStack() as stack:
+        for module in (predict_pose_refine, predict_score):
+            stack.enter_context(patch.object(module, "nvdiffrast_render", render_crops))
+        yield
+
+
 def run_tracking(
-    work: Path, *, run: str, lift_frame: int, fps: float, foundationpose: Path
+    work: Path,
+    *,
+    run: str,
+    lift_frame: int,
+    fps: float,
+    foundationpose: Path,
+    render_batch_size: int | None = None,
 ) -> Path:
     """Publish a complete camera track and replay together under the B version."""
     from dextoolbench.pose_review import replay
@@ -317,7 +359,13 @@ def run_tracking(
         stage = Path(tmp) / "track"
         stage.mkdir()
         model = _estimator(foundationpose, mesh_path, Path(tmp))
-        poses = track_frames(work / "demo", model, fps=fps)
+        context = (
+            _bounded_crop_rendering(render_batch_size)
+            if render_batch_size
+            else nullcontext()
+        )
+        with context:
+            poses = track_frames(work / "demo", model, fps=fps)
         print(f"Reprojecting {len(poses['poses_cam'])} camera poses")
         result = replay(work, poses, stage, lift_frame=lift_frame, mesh_path=mesh_path)
         result.update(
@@ -330,6 +378,11 @@ def run_tracking(
                 "commit": REVISION,
                 "weights_sha256": WEIGHTS,
                 **SETTINGS,
+                **(
+                    {"render_batch_size": render_batch_size}
+                    if render_batch_size
+                    else {}
+                ),
             },
         )
         (stage / "poses.json").write_text(
@@ -360,6 +413,7 @@ def main():
     parser.add_argument(
         "--lift-frame", type=int, help="Visually selected lifted frame for review."
     )
+    parser.add_argument("--render-batch-size", type=int, choices=(32, 64, 128))
     parser.add_argument(
         "--foundationpose", type=Path, default=REPO / ".cache/issue05/FoundationPose"
     )
@@ -379,6 +433,7 @@ def main():
                 lift_frame=args.lift_frame,
                 fps=args.fps,
                 foundationpose=args.foundationpose,
+                render_batch_size=args.render_batch_size,
             )
         )
     except (OSError, ValueError) as error:
