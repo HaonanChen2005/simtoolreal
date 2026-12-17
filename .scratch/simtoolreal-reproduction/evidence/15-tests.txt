@@ -1,0 +1,172 @@
+任务 15 | M6S 与 Wuji | 2026-12-18 | Isaac Lab 3.0、PhysX、RTX 3090
+控制试验和关节动作回放。没有训练，没有接入设备。采样序号从 0 开始。
+
+SHA-256
+63502d28eba6992a30cd0b803784a74425598c9c31f167ae9c7402df331e3c18  /home/daisy/tianji-wuji-ik/models/derived/full/tianji_dual_wuji.urdf
+e5464f4f2e4baa18da1490694b184723833d0e17f2d0b707af580a36da618873  /home/daisy/Desktop/simtoolreal-integration/outputs/spec-tickets/13/asset/m6s.usdc
+802c3f8d6d62691991dd003db145e6596c2772eb2351ccc2bad1d964fc5124e2  /home/daisy/Desktop/simtoolreal-integration/outputs/spec-tickets/13/asset/model.json
+81b7344438334f107f397b3d5aaa6899d6ac5cf9b3653e1d05250f1dd40b32fb  /home/daisy/Desktop/simtoolreal/SimToolReal.pdf
+e3cce41296405ffb4ea9534fcfcd2c0d808446756b79a8880db143890b9aecef  /home/daisy/Desktop/simtoolreal-integration/outputs/spec-tickets/13/validated/eraser/replay.npz
+34ab3db77dcd6c868ce050220e5526592a44803f069974aa99d1356dbba662d3  /home/daisy/Desktop/simtoolreal-integration/outputs/spec-tickets/13/validated/screwdriver/replay.npz
+a68d264f095d10aa87d3e6b67b0388226013eb61d6308b0caba3bb8d43112374  /home/daisy/Desktop/simtoolreal-integration/outputs/spec-tickets/15/eraser-01/replay.npz
+0bbe53d5c754472c5ed811bcd42cf5822e526f5cfe592787281766bf7be0eed3  /home/daisy/Desktop/simtoolreal-integration/outputs/spec-tickets/15/screwdriver-01/replay.npz
+38e71ad066e0c1eb971f3d4da2b7cac811999c8987142d185178d32ab58f676f  isaacsimenvs/cfg/task/SimToolReal.yaml
+04f30820094b062412541764b3feeb1492097e75afe5ad0df3fd0e2853496d34  isaacsimenvs/cfg/train/SimToolRealSAPG.yaml
+4cb0d09833326de6878ee5681c2b14521823fa616e01b135214a51ffe41c63b9  pretrained_policy/model.pth
+
+初始失败记录
+red-01  命中步漏算旧目标距离的改善。并行的另一个环境未到达。
+ ACTUAL: array([ 0.      , 23.999989], dtype=float32)
+ DESIRED: array([38, 24])
+red-02  换目标时清除了指尖最小距离。
+AssertionError: A hit must preserve fingertip distances
+red-03  取消固定评估容差后，训练容差仍是 0.01 m。
+AssertionError: 0.01
+red-04  原抓取记录缺少奖励分量，不能离线复算。
+KeyError: 'fingertip_delta_rew is not a file in the archive'
+red-05  显式使用绝对随机采样后，固定序列无法推进。
+ ACTUAL: array([-1.  ,  0.08], dtype=float32)
+ DESIRED: array([0.37, 0.08])
+
+Hydra 配置快照，不启动训练器
+[test] Isaacsimenvs-SimToolReal-Direct-v0 m6s-wuji /home/daisy/Desktop/simtoolreal-integration/outputs/spec-tickets/13/asset/m6s.usdc
+[test] reward {"distance_delta_rew_scale": 50.0, "fixed_size": [0.141, 0.03025, 0.0271], "fixed_size_keypoint_reward": true, "hand_actions_penalty_scale": 0.003, "keypoint_rew_scale": 200.0, "keypoint_scale": 1.5, "kuka_actions_penalty_scale": 0.03, "lifting_bonus": 300.0, "lifting_bonus_threshold": 0.15, "lifting_rew_scale": 20.0, "object_base_size": 0.04, "reach_goal_bonus": 1000.0}
+[test] termination {"episode_length": 600, "eval_success_tolerance": null, "force_consecutive_near_goal_steps": false, "max_consecutive_successes": 50, "success_steps": 10, "success_tolerance": 0.075, "target_success_tolerance": 0.01, "tolerance_curriculum_increment": 0.9, "tolerance_curriculum_interval": 3000, "tolerance_curriculum_success_threshold": 3.0}
+[test] SAPG scale for learning 0.01
+
+目标推进、回合结束、姿态误差、指尖距离历史、重复命中及评估边界
+[test] lower / equal / higher [0.014999998733401299, 0.014999999664723873, 0.015000000596046448] hit / hit / miss, timeout extended only for the hit
+[test] score before advancing [38.0, 23.999988555908203]
+[test] goal B first sample, progress, terminal reward: 0, 28, 46
+[test] roll vs pitch 90 to 20 deg progress [6.499718189239502, 22.97830581665039] hits [1, 0]
+[test] per-episode fingertip minima survived goal A, repeat bonus [0.0, 0.0]
+[test] after fixed evaluation, training tolerance 0.075
+[test] consecutive False hit stream [100.0, 100.0, 100.0, 100.0, 100.0, 100.0, 100.0, 100.0, 100.0, 0.0, 100.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]
+[test] consecutive True hit stream [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 1000.0]
+
+完整课程（de9cff3，固定目标）。取两环境上个已完成回合的到达数，容差为配置值，单位为米。
+[test] step 2999 previous hits [50.0, 50.0] active tolerance 0.075
+[test] step 3000 previous hits [50.0, 50.0] active tolerance 0.0675
+[test] step 5999 previous hits [50.0, 50.0] active tolerance 0.0675
+[test] step 6000 previous hits [50.0, 50.0] active tolerance 0.060750000000000005
+[test] step 8999 previous hits [50.0, 50.0] active tolerance 0.060750000000000005
+[test] step 9000 previous hits [50.0, 50.0] active tolerance 0.05467500000000001
+[test] step 11999 previous hits [50.0, 50.0] active tolerance 0.05467500000000001
+[test] step 12000 previous hits [50.0, 50.0] active tolerance 0.04920750000000001
+[test] step 14999 previous hits [50.0, 50.0] active tolerance 0.04920750000000001
+[test] step 15000 previous hits [50.0, 50.0] active tolerance 0.04428675000000001
+[test] step 17999 previous hits [50.0, 50.0] active tolerance 0.04428675000000001
+[test] step 18000 previous hits [50.0, 50.0] active tolerance 0.03985807500000001
+[test] step 20999 previous hits [50.0, 50.0] active tolerance 0.03985807500000001
+[test] step 21000 previous hits [50.0, 50.0] active tolerance 0.035872267500000006
+[test] step 23999 previous hits [50.0, 50.0] active tolerance 0.035872267500000006
+[test] step 24000 previous hits [50.0, 50.0] active tolerance 0.03228504075000001
+[test] step 26999 previous hits [50.0, 50.0] active tolerance 0.03228504075000001
+[test] step 27000 previous hits [50.0, 50.0] active tolerance 0.029056536675000008
+[test] step 29999 previous hits [50.0, 50.0] active tolerance 0.029056536675000008
+[test] step 30000 previous hits [50.0, 50.0] active tolerance 0.026150883007500007
+[test] step 32999 previous hits [50.0, 50.0] active tolerance 0.026150883007500007
+[test] step 33000 previous hits [50.0, 50.0] active tolerance 0.023535794706750008
+[test] step 35999 previous hits [50.0, 50.0] active tolerance 0.023535794706750008
+[test] step 36000 previous hits [50.0, 50.0] active tolerance 0.021182215236075008
+[test] step 38999 previous hits [50.0, 50.0] active tolerance 0.021182215236075008
+[test] step 39000 previous hits [50.0, 50.0] active tolerance 0.019063993712467506
+[test] step 41999 previous hits [50.0, 50.0] active tolerance 0.019063993712467506
+[test] step 42000 previous hits [50.0, 50.0] active tolerance 0.017157594341220755
+[test] step 44999 previous hits [50.0, 50.0] active tolerance 0.017157594341220755
+[test] step 45000 previous hits [50.0, 50.0] active tolerance 0.015441834907098679
+[test] step 47999 previous hits [50.0, 50.0] active tolerance 0.015441834907098679
+[test] step 48000 previous hits [50.0, 50.0] active tolerance 0.013897651416388811
+[test] step 50999 previous hits [50.0, 50.0] active tolerance 0.013897651416388811
+[test] step 51000 previous hits [50.0, 50.0] active tolerance 0.01250788627474993
+[test] step 53999 previous hits [50.0, 50.0] active tolerance 0.01250788627474993
+[test] step 54000 previous hits [50.0, 50.0] active tolerance 0.011257097647274937
+[test] step 56999 previous hits [50.0, 50.0] active tolerance 0.011257097647274937
+[test] step 57000 previous hits [50.0, 50.0] active tolerance 0.010131387882547443
+[test] step 59999 previous hits [50.0, 50.0] active tolerance 0.010131387882547443
+[test] step 60000 previous hits [50.0, 50.0] active tolerance 0.01
+[test] step 63000 previous hits [50.0, 50.0] active tolerance 0.01
+[test] curriculum reached floor after 20 reductions and stayed there
+
+门槛和固定评估（修正固定序列后重新执行）。第一个间隔为 3000 步，此后为 60 步。
+[test] step 2999 previous hits [3.0, 3.0] active tolerance 0.075
+[test] step 3000 previous hits [3.0, 3.0] active tolerance 0.0675
+[test] step 3060 previous hits [2.0, 2.0] active tolerance 0.0675
+[test] step 3100 previous hits [2.0, 2.0] active tolerance 0.0675
+[test] step 3101 previous hits [4.0, 2.0] active tolerance 0.060750000000000005
+[test] step 3162 previous hits [4.0, 4.0] active tolerance 0.01
+[test] step 3221 previous hits [4.0, 4.0] active tolerance 0.060750000000000005
+[test] step 3222 previous hits [4.0, 4.0] active tolerance 0.05467500000000001
+[test] step 4241 previous hits [4.0, 4.0] active tolerance 0.010131387882547443
+[test] step 4242 previous hits [4.0, 4.0] active tolerance 0.01
+[test] step 4302 previous hits [4.0, 4.0] active tolerance 0.01
+[test] curriculum reached floor after 20 reductions and stayed there
+
+eraser
+M6S task reset OK [0.06923645 0.24043003 0.9290189 ]
+Table support (N) 0.48029754
+Lift (m) 0.20939952 hold spread (m) 0.00017738342
+samples=1151, lift index=761, z before/after=[0.65934336 0.6600236 ], d_min=0.49719110916765274
+fingertip_delta_rew sum=43.456824 max_abs_error=0.000147
+lifting_rew sum=859.538746 max_abs_error=2.38e-07
+lift_bonus_rew sum=300.000000 max_abs_error=0
+keypoint_rew sum=8.767092 max_abs_error=1.77e-05
+kuka_actions_penalty sum=-6.165551 max_abs_error=1.42e-09
+hand_actions_penalty sum=-1.061477 max_abs_error=1.35e-09
+bonus_rew sum=0.000000 max_abs_error=0
+pad alternative max_abs_error=0.0337956
+last_robot_normal_index=1062 release_keypoint=0.000000 after_contact=0.000000 nonzero_indices=[]
+phase steps fingertip_delta_rew lifting_rew lift_bonus_rew keypoint_rew kuka_actions_penalty hand_actions_penalty bonus_rew gym_reward
+settle 30 0.000000 26.498491 0.000000 0.000000 -0.000002 -0.000000 0.000000 26.498489
+approach 389 40.463434 342.317911 0.000000 0.000000 -3.078865 -0.076977 0.000000 379.625504
+close 60 2.914061 52.799678 0.000000 0.000000 -0.000341 -0.418517 0.000000 55.294881
+grip 72 0.039331 63.361732 0.000000 0.000000 -0.001132 -0.011996 0.000000 63.387934
+lift 360 0.039998 374.560934 300.000000 8.752149 -3.076468 -0.103719 0.000000 680.172903
+hold 120 0.000000 0.000000 0.000000 0.014943 -0.004004 -0.001429 0.000000 0.009510
+release 120 0.000000 0.000000 0.000000 0.000000 -0.004737 -0.448838 0.000000 -0.453575
+
+screwdriver
+M6S task reset OK [0.06923645 0.24043003 0.9290189 ]
+Table support (N) 0.5291677
+Lift (m) 0.20938504 hold spread (m) 0.00017756224
+samples=1151, lift index=767, z before/after=[0.65932035 0.6600108 ], d_min=0.480922489403304
+fingertip_delta_rew sum=43.651893 max_abs_error=0.000146
+lifting_rew sum=814.830066 max_abs_error=2.38e-07
+lift_bonus_rew sum=300.000000 max_abs_error=0
+keypoint_rew sum=11.826736 max_abs_error=2.99e-05
+kuka_actions_penalty sum=-6.168603 max_abs_error=1.53e-09
+hand_actions_penalty sum=-1.143074 max_abs_error=1.45e-09
+bonus_rew sum=0.000000 max_abs_error=0
+pad alternative max_abs_error=0.0382476
+last_robot_normal_index=1062 release_keypoint=3.488237 after_contact=1.207316 nonzero_indices=[1063 1064 1065 1066]
+phase steps fingertip_delta_rew lifting_rew lift_bonus_rew keypoint_rew kuka_actions_penalty hand_actions_penalty bonus_rew gym_reward
+settle 30 0.000000 24.194874 0.000000 0.000000 -0.000002 -0.000000 0.000000 24.194872
+approach 389 40.491080 310.313990 0.000000 0.000000 -3.078865 -0.076977 0.000000 347.649227
+close 60 2.962890 47.863340 0.000000 0.000000 -0.000319 -0.418802 0.000000 50.407110
+grip 72 0.106392 57.461816 0.000000 0.000000 -0.003451 -0.051266 0.000000 57.513490
+lift 360 0.091531 374.996046 300.000000 8.323520 -3.076661 -0.132716 0.000000 680.201740
+hold 120 0.000000 0.000000 0.000000 0.014979 -0.004024 -0.001501 0.000000 0.009453
+release 120 0.000000 0.000000 0.000000 3.488237 -0.005280 -0.461810 0.000000 3.021146
+
+共享任务进度及回归
+...............................................                          [100%]
+47 passed in 0.10s
+[test] Phase 1 registration smoke test OK
+[test] max palm speed error = 2.4121255e-07
+[test] max critic distance error = 6.1534547e-07 m, tool-specific discrepancy = 0.046745755 m
+[test] 6 envs, steps 0..8, max 134-column actor error = 7.5995922e-07
+[test] +20% box changes only the actor keypoints and scale
+[test] step 500/600: hits=34, lifted=7/8, mean_reward=9.839
+[test] step 600/600: hits=38, lifted=8/8, mean_reward=9.047
+[test] rollout done: total goal hits=38, envs ever lifted=8/8, mean reward/step=9.047
+[test] pretrained rollout test OK
+
+验证脚本和证据生成程序。Ruff 与 ty。
+All checks passed!
+All checks passed!
+
+对照 33e1463 的环境模块静态检查，无新增诊断。完整输出见同名日志。
+ty-baseline-02  Found 10 diagnostics
+ty-final  Found 7 diagnostics
+ruff-baseline  Found 3 errors.
+ruff-final  Found 2 errors.

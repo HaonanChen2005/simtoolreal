@@ -102,8 +102,9 @@ def grasp(env, output, start, limits, contact, replay):
     order = profile.sim_order(robot.joint_names).to_policy
     frames = []
     phases = []
+    start_tool = task.object.data.root_link_pose_w.torch[0].clone()
     for step, (phase, action) in enumerate(actions(task, start, limits, replay)):
-        _, _, term, trunc, _ = env.step(action)
+        obs, reward, term, trunc, info = env.step(action)
         assert not (term | trunc).any(), (phase, step)
         assert torch.isfinite(action).all()
         normal = wp.to_torch(contact.get_normal_contact_force_matrix(task.physics_dt))[0]
@@ -118,6 +119,10 @@ def grasp(env, output, start, limits, contact, replay):
             "tool_velocity": task.object.data.root_link_vel_w.torch[0],
             "normal": normal,
             "friction": friction,
+            "goal": task.goal_viz.data.root_link_pose_w.torch[0],
+            "gym_reward": reward[0],
+            "critic_history": obs["critic"][0, 146:153],
+            **{key: value[0] for key, value in info["episode_cumulative"].items()},
         }
         frames.append({key: value.clone() for key, value in frame.items()})
         phases.append(phase)
@@ -129,6 +134,7 @@ def grasp(env, output, start, limits, contact, replay):
     np.savez_compressed(
         output / "replay.npz", phase=phases, joints=profile.joint_names,
         body_names=robot.body_names, contacts=contact.filter_paths[0], start=start[0].cpu().numpy(),
+        start_tool=start_tool.cpu().numpy(),
         gravity=task.cfg.sim.gravity, physics_dt=task.physics_dt, step_dt=task.step_dt,
         table=task.table.data.root_link_pose_w.torch[0].cpu().numpy(),
         robot_materials=wp.to_torch(robot.root_view.get_material_properties())[0].numpy(),
