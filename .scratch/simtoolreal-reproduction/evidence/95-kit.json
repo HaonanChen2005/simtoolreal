@@ -1,0 +1,193 @@
+{
+  "hammer": {
+    "source_sha256": {
+      "selection": "0a8bbd9b0127832859123c8e3789f89e636361bd21859a09ba8b44719575b80c",
+      "task": "c6fb38788af7b281e1ac746fea3f869059447cb8b4e8d6579787f29ce985a3de",
+      "switch": "d52f86d086a2bda32c85b36d1e02e72468af6cc053b74f7297e189969d5fb552",
+      "lost": "44f43f43799be4f4c12a2595f895c74eb3379f8de153b2f39f0af3ce1cc745b5",
+      "stale": "952ce95b1f2bafcfd23d0abbe95d88030fb11d7d62d6d593e175de6b831e8a04",
+      "feedback_drop": "9c64db0c3a3fe84d7dd91edb4d5af85d0df6070b81ca18409a4879980936424b",
+      "target_drop": "90133425b0906bf6f1bad3e2e23def81ea9352de8109516f4aaa6ae71950a3ac",
+      "limit": "ac4a19f5851d8d8976dab77f370fb10256c2f20daff6727b77c8534b16b3db41"
+    },
+    "summary": {
+      "status": "aborted",
+      "goals_reached": 0,
+      "total_goals": 37,
+      "progress_pct": 0.0,
+      "threshold_m": 0.015,
+      "physics_hz": 120,
+      "control_hz": 60,
+      "commands": 138,
+      "physics_steps": 276,
+      "sim_seconds": 2.3,
+      "wall_seconds": 2.863068768,
+      "effective_hz": 48.200029821987144,
+      "source_hz": 48.233830665394215,
+      "accepted_hz": 48.25131456427308,
+      "applied_hz": 48.23726348004368,
+      "receive_latency_ms": {
+        "p50": 9.695628,
+        "p95": 11.356641600000001,
+        "maximum": 14.827122
+      },
+      "latency_ms": {
+        "p50": 15.3535165,
+        "p95": 18.035742600000003,
+        "maximum": 20.984258
+      },
+      "over_one_period": 25
+    },
+    "failure": {
+      "node": "policy",
+      "stream": "feedback",
+      "reason": "joint_limit",
+      "stamp_ns": 1797538086160741148,
+      "received_ns": 325272762603684
+    },
+    "limited_commands_by_axis": {},
+    "corrected_measurements_by_axis": {
+      "l_thumb_ip": 13
+    },
+    "max_drive_error_rad": 0.0,
+    "max_sampling_interval_ms": 26.571772,
+    "switch": [
+      0,
+      1
+    ],
+    "probes": {
+      "lost": {
+        "reason": "tracking_lost",
+        "commands": 2,
+        "dropped": 0,
+        "inhibited": false,
+        "ms_from_last_good_sample": 18.381166
+      },
+      "stale": {
+        "reason": "stale",
+        "commands": 2,
+        "dropped": 0,
+        "inhibited": false,
+        "ms_from_last_good_sample": 18.600612
+      },
+      "feedback_drop": {
+        "reason": "timeout",
+        "commands": 1,
+        "dropped": 7,
+        "inhibited": true,
+        "ms_from_last_good_sample": 100.769387
+      },
+      "target_drop": {
+        "reason": "timeout",
+        "commands": 1,
+        "dropped": 7,
+        "inhibited": true,
+        "ms_from_last_good_sample": 104.254278
+      },
+      "limit": {
+        "reason": "joint_limit",
+        "commands": 1,
+        "dropped": 0,
+        "inhibited": true,
+        "ms_from_last_good_sample": 26.108384
+      }
+    }
+  },
+  "eraser": {
+    "source_sha256": {
+      "selection": "de94fef289cfb8ddaca142b12ee7f3024a69273408e7a099e810c8f7ca60b40a",
+      "task": "65686fec6d5a9a8f74ed880a900deb6a491fdd61ec95fc3336b1149d25c61b55",
+      "switch": "56ed7014807c98e9dfef039c5df6e8ef94c0cfac285e339d3641fd1b62c03221",
+      "lost": "6bf7e67875198f26d0e040fc2798e20e5fdb57024eaa584e8248dd53910427dc",
+      "stale": "b443278bad5fc6d19bc37ad7a9651b01a740c377328493a8c84fd9b2e29dcdfe",
+      "feedback_drop": "8fee8d675b469a4a3ab35f8af39c306c84d46f310883d0a2e8ddf2af270415bf",
+      "target_drop": "fdb9747a9211c8e806ab1881e8129d52796496ede50fd7d653890a66ab528ca8",
+      "limit": "822ca6c83d74f871b1cefb4e78a7987081a3d595de427dea24b63cf3a9c0384a"
+    },
+    "summary": {
+      "status": "aborted",
+      "goals_reached": 1,
+      "total_goals": 30,
+      "progress_pct": 3.3333333333333335,
+      "threshold_m": 0.015,
+      "physics_hz": 120,
+      "control_hz": 60,
+      "commands": 309,
+      "physics_steps": 618,
+      "sim_seconds": 5.15,
+      "wall_seconds": 5.907022397,
+      "effective_hz": 52.310619332835415,
+      "source_hz": 52.384596567199786,
+      "accepted_hz": 52.3812732340677,
+      "applied_hz": 52.3789173353022,
+      "receive_latency_ms": {
+        "p50": 8.7377,
+        "p95": 9.5146226,
+        "maximum": 10.411505
+      },
+      "latency_ms": {
+        "p50": 14.108127,
+        "p95": 15.921964599999999,
+        "maximum": 16.737623
+      },
+      "over_one_period": 1
+    },
+    "failure": {
+      "node": "simulation",
+      "stream": "target",
+      "reason": "following_error",
+      "stamp_ns": 1797538110427452821,
+      "received_ns": 325297035672488
+    },
+    "limited_commands_by_axis": {
+      "l_ring_finger_mcp_flex": 1
+    },
+    "corrected_measurements_by_axis": {},
+    "max_drive_error_rad": 0.0,
+    "max_sampling_interval_ms": 23.518092,
+    "switch": [
+      0,
+      1
+    ],
+    "probes": {
+      "lost": {
+        "reason": "tracking_lost",
+        "commands": 2,
+        "dropped": 0,
+        "inhibited": false,
+        "ms_from_last_good_sample": 17.941793
+      },
+      "stale": {
+        "reason": "stale",
+        "commands": 2,
+        "dropped": 0,
+        "inhibited": false,
+        "ms_from_last_good_sample": 18.329389
+      },
+      "feedback_drop": {
+        "reason": "timeout",
+        "commands": 1,
+        "dropped": 7,
+        "inhibited": true,
+        "ms_from_last_good_sample": 101.452409
+      },
+      "target_drop": {
+        "reason": "timeout",
+        "commands": 1,
+        "dropped": 7,
+        "inhibited": true,
+        "ms_from_last_good_sample": 101.120193
+      },
+      "limit": {
+        "reason": "joint_limit",
+        "commands": 1,
+        "dropped": 0,
+        "inhibited": true,
+        "ms_from_last_good_sample": 25.55876
+      }
+    }
+  },
+  "diagnostic_only": true,
+  "source": "/home/daisy/Desktop/simtoolreal-integration/outputs/spec-tickets/95/kit-4c5BynBd",
+  "csv_sha256": "a33b039b8695d9e1e0d582128b610dc98f1d64ac40c7894c4258f3e3c229636e"
+}

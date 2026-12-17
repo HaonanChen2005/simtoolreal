@@ -269,7 +269,7 @@ class WujiPolicy:
         self.player.reset()
         self.previous = None
 
-    def step(self, q, qd, tool, goal):
+    def step(self, q, qd, tool, goal, *, stamp=None, last_sent=None):
         previous = q if self.previous is None else self.previous
         obs = self.inputs.actor(
             q=q, qd=qd, previous=previous, object_pose=tool, goal_pose=goal, box_size_m=self.box_size_m
@@ -278,8 +278,48 @@ class WujiPolicy:
         # takes less time for one sample. Restore the caller's backend flag.
         with torch.backends.mkldnn.flags(enabled=False, allow_tf32=None):
             action = self.player.get_normalized_action(torch.from_numpy(obs[None]))
-        self.previous = self.control(action, torch.as_tensor(previous[None], dtype=action.dtype))[0].numpy()
-        return self.previous.tolist(), {"observation": obs.tolist(), "action": action[0].tolist()}
+        requested = self.control(action, torch.as_tensor(previous[None], dtype=action.dtype))[0].numpy()
+        speed = np.asarray(self.profile.velocity)
+        step = speed / 60
+        intervals = {
+            "joint_limit": (self.profile.command_lower, self.profile.command_upper),
+            "target_step": (previous - step, previous + step),
+        }
+        limited_ns = time.monotonic_ns()
+        if last_sent is not None:
+            position, source, sent = last_sent
+            # On reacquisition the Actor starts at the new measurement,
+            # but the previous command still constrains the next step.
+            intervals["target_step"] = (
+                np.maximum(previous, position) - step, np.minimum(previous, position) + step
+            )
+            # Sender timing is a local bound. The receiver independently uses
+            # the actual arrival interval, which can be shorter under jitter.
+            elapsed = min(stamp - source, limited_ns - sent)
+            delta = speed * (elapsed / NS)
+            intervals["target_rate"] = position - delta, position + delta
+        low = np.maximum.reduce([bounds[0] for bounds in intervals.values()])
+        high = np.minimum.reduce([bounds[1] for bounds in intervals.values()])
+        target = np.clip(requested, low, high).astype(np.float32)
+        # PhysX and the next Actor observation must see the exact ROS command.
+        # If nearest float32 falls outside the interval, round inwards.
+        target = np.where(target < low, np.nextafter(target, np.float32(np.inf)), target)
+        target = np.where(target > high, np.nextafter(target, np.float32(-np.inf)), target)
+        infeasible = np.flatnonzero((target < low) | (target > high))
+        limits = {
+            self.profile.joint_names[i]: [
+                reason for reason, (lo, hi) in intervals.items() if not lo[i] <= requested[i] <= hi[i]
+            ]
+            for i in np.flatnonzero(target != requested)
+        }
+        if not infeasible.size:
+            self.previous = target
+        bounded = None if infeasible.size else target.tolist()
+        return bounded, {
+            "observation": obs.tolist(), "action": action[0].tolist(),
+            "requested": requested.tolist(), "bounded": bounded, "limits": limits,
+            "infeasible": [self.profile.joint_names[i] for i in infeasible], "limited_ns": limited_ns,
+        }
 
 
 class InputNode(TaskNode):
@@ -347,6 +387,7 @@ class PolicyNode(InputNode):
         super().__init__(session, "policy", report, policy.profile, synchronized=synchronized)
         self.policy = policy
         self.last_state = None
+        self.last_sent = None
         self.target = self.create_publisher(JointTrajectory, "target", 10)
 
     def disarm(self):
@@ -362,16 +403,27 @@ class PolicyNode(InputNode):
         stamp = stamp_ns(state)
         if stamp == self.last_state:
             return
-        target, action = self.policy.step(*self.feedback_data, pose_values(tool), pose_values(goal))
+        previous = self.policy.previous
+        target, action = self.policy.step(
+            *self.feedback_data, pose_values(tool), pose_values(goal), stamp=stamp, last_sent=self.last_sent
+        )
         self.expire()
         if not self.ready:
             return
         self.last_state = stamp
-        self.report["actions"].append(dict(stamp_ns=stamp, tool_ns=stamp_ns(tool), **action))
-        self.send_target(joint_target(stamp_ns(tool), stamp, self.profile.joint_names, target))
+        if target is None:
+            self.report["actions"].append(dict(stamp_ns=stamp, tool_ns=stamp_ns(tool), sent_ns=None, **action))
+            return self.reject("target", "no_feasible_target", stamp)
+        sent = self.send_target(joint_target(stamp_ns(tool), stamp, self.profile.joint_names, target))
+        if sent is not None:
+            self.last_sent = np.asarray(target), stamp, sent
+        else:
+            self.policy.previous = previous  # A simulated pre-publication drop.
+        self.report["actions"].append(dict(stamp_ns=stamp, tool_ns=stamp_ns(tool), sent_ns=sent, **action))
 
     def send_target(self, msg):
         self.target.publish(msg)
+        return time.monotonic_ns()
 
 
 class RobotNode(InputNode):
@@ -475,6 +527,23 @@ class SimulationNode(RobotNode):
         super().__init__(session, report, profile, simulation=True)
         self.sim_names = list(sim_names)
         self.order = profile.sim_order(self.sim_names)
+        self.report["feedback_roundoff"] = []
+        # Only the nearest float32 representation of a URDF stop and up to
+        # two outward neighbours are eligible. Never cross a tighter SDK limit.
+        self.stop_values = {}
+        for i, axis in enumerate(self.order.to_sim):
+            for limits, commands, direction in (
+                (profile.lower, profile.command_lower, -1),
+                (profile.upper, profile.command_upper, 1),
+            ):
+                stop = limits[axis]
+                if stop != commands[axis]:
+                    continue
+                raw = np.float32(stop)
+                for _ in range(3):
+                    if 0 < direction * (float(raw) - stop) <= 3e-7:
+                        self.stop_values[i, float(raw)] = stop
+                    raw = np.nextafter(raw, np.float32(direction * np.inf))
         self.tool = self.create_publisher(PoseArray, "tool", 10)
         self.pending = None
 
@@ -487,11 +556,18 @@ class SimulationNode(RobotNode):
             pose[:3] -= env_origin
             poses.append(pose)
         self.tool.publish(pose_array(stamp, poses))
+        positions = list(map(float, q))
+        for i, raw in enumerate(positions):
+            if (i, raw) in self.stop_values:
+                positions[i] = self.stop_values[i, raw]
+                self.report["feedback_roundoff"].append(
+                    dict(stamp_ns=stamp, name=self.sim_names[i], raw=raw, published=positions[i])
+                )
         self.feedback.publish(
             JointState(
                 header=header(stamp),
                 name=self.sim_names,
-                position=list(map(float, q)),
+                position=positions,
                 velocity=list(map(float, qd)),
             )
         )
