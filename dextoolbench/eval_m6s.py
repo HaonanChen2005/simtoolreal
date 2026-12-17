@@ -5,18 +5,39 @@ from __future__ import annotations
 import argparse
 from dataclasses import asdict
 import gzip
+import hashlib
+import io
 from itertools import groupby
 import json
 import math
 from pathlib import Path
+import re
 import subprocess
+import tarfile
 import sys
 
 from dextoolbench.eval_inputs import B20_SHA256, InputFile, check_evaluation_output, resolve_inputs
-from dextoolbench.eval_isaacsim import load_m6s_policy
-from dextoolbench.prepare_sources import TASKS
+from dextoolbench.data_paths import REPO
+from dextoolbench.eval_isaacsim import evaluation_files, load_m6s_policy
+from dextoolbench.prepare_sources import TASKS, run_metadata
 from dextoolbench.trial_report import summarize
 from simtoolreal_shared.task_progress import SIMULATION, keypoint_distance, valid_pose
+
+
+def pinned_evaluator(commit: str) -> dict:
+    """Read the evaluator from Git so a later checkout can audit the same run."""
+    if not isinstance(commit, str) or not re.fullmatch(r"[0-9a-f]{40}", commit):
+        raise ValueError("Missing evaluation commit")
+    files = evaluation_files(m6s=True, trace_goals=True)
+    try:
+        archive = subprocess.check_output(
+            ["git", "archive", "--format=tar", commit, "--", *files], cwd=REPO, stderr=subprocess.PIPE
+        )
+    except (OSError, subprocess.CalledProcessError) as error:
+        raise ValueError(f"Evaluation commit or dependencies are unavailable: {commit}") from error
+    with tarfile.open(fileobj=io.BytesIO(archive)) as tree:
+        hashes = {name: hashlib.sha256(tree.extractfile(name).read()).hexdigest() for name in files}
+    return dict(git_commit=commit, local_changes=False, code_sha256=hashes)
 
 
 def prepare_campaign(
@@ -45,7 +66,12 @@ def prepare_campaign(
                 selected, scope=scope, run_id=run_id, num_episodes=num_episodes,
                 frozen_policy=frozen_policy,
             )
+            metadata = run_metadata(None, evaluation_files(m6s=True, trace_goals=True))
+            metadata.pop("output_dir")
+            if scope != "regression" and metadata != pinned_evaluator(metadata["git_commit"]):
+                raise ValueError("Use a clean, committed evaluation worktree")
             plan = dict(
+                evaluator=metadata,
                 scope=scope, run_id=run_id, diagnostic_only=scope == "regression",
                 output_dir=str(output_dir.resolve()), inputs=binding, policy=policy,
                 trial_seeds=list(range(eval_seed, eval_seed + num_episodes)), tasks={},
@@ -207,7 +233,8 @@ def _verified_result(plan: dict, task: str) -> Path:
         or any(inputs[k] != record for k, record in plan["inputs"].items())
         or any(run[k] != plan[k] for k in ("scope", "run_id", "diagnostic_only", "policy"))
         or run["group_id"] != 0 or run["eval_seed"] != seeds[0]
-        or run["num_episodes"] != len(seeds) or not run["code_sha256"]
+        or run["num_episodes"] != len(seeds)
+        or any(run.get(key) != value for key, value in plan["evaluator"].items())
         or [(r["trial"], r["seed"]) for r in data["resets"]] != list(enumerate(seeds, 1))
     ):
         raise ValueError(f"{path}: evaluation conditions differ from the original plan")
@@ -242,6 +269,9 @@ def campaign_report(plan: dict) -> dict:
         or policy["group_id"] != 0 or policy["diagnostic_only"] is not False
     ):
         raise ValueError("Expected a complete 24-task M6S campaign on b20-v1")
+    evaluator = plan.get("evaluator")
+    if not isinstance(evaluator, dict) or evaluator != pinned_evaluator(evaluator.get("git_commit")):
+        raise ValueError("Evaluation source hashes differ from the pinned commit")
     if plan["scope"] == "checkpoint" and training_binding(inputs, policy) != policy["training"]:
         raise ValueError("Recorded training epoch, archive or launch changed")
     if plan["scope"] == "formal_sim" and formal_binding(

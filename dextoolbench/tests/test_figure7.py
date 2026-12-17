@@ -303,6 +303,8 @@ def test_edited_or_mixed_training_sources_do_not_count(controlled_attempt, fault
 def campaign_files(controlled_attempt, tmp_path):
     """Independent counts made only in pytest's temporary tree. All outputs are discarded."""
     import os
+    import subprocess
+    from dextoolbench.eval_m6s import pinned_evaluator
     from dextoolbench.figure7 import training_binding
     from dextoolbench.prepare_sources import TASKS
     from simtoolreal_shared.task_progress import trial_record
@@ -312,13 +314,14 @@ def campaign_files(controlled_attempt, tmp_path):
     dataset = Path(os.environ["M6S_DATASET"])
     released = json.loads(dataset.read_text())["tasks"]
     paths = []
+    evaluator = pinned_evaluator(subprocess.check_output(["git", "rev-parse", "HEAD"], text=True).strip())
     for index, (inputs, policy) in enumerate(controlled_attempt[1], start=1):
         inputs["dataset"] = descriptor(dataset)
         policy.update(training=training_binding(inputs, policy), actions=27, actor=134, critic=156)
         campaign = tmp_path / f"synthetic-{index}"
         plan = dict(
             scope="checkpoint", run_id=campaign.name, output_dir=str(campaign), inputs=inputs, policy=policy,
-            trial_seeds=[42, 43], diagnostic_only=False, tasks={},
+            trial_seeds=[42, 43], diagnostic_only=False, tasks={}, evaluator=evaluator,
         )
         for i, key in enumerate(TASKS):
             directory = campaign / key
@@ -345,7 +348,7 @@ def campaign_files(controlled_attempt, tmp_path):
             report = dict(
                 run=dict(scope="checkpoint", run_id=campaign.name, num_episodes=2, eval_seed=42,
                          group_id=0, control_hz=60, policy=policy, diagnostic_only=False,
-                         code_sha256={"controlled.py": "f" * 64}),
+                         **evaluator),
                 resets=[dict(trial=1, seed=42), dict(trial=2, seed=43)], inputs=source, trials=rows,
             )
             path = directory / "eval.json"
@@ -517,7 +520,7 @@ def test_plot_refuses_incomplete_or_incomparable_points(reports, tmp_path, fault
                 report["inputs"]["z_offset_m"] = 0.04
             source.write_text(json.dumps(report))
         path.write_text(json.dumps(plan))
-        if fault == "offset":
+        if fault in {"offset", "code"}:
             with pytest.raises(ValueError):
                 campaign_report(plan)
             return
@@ -964,3 +967,28 @@ def test_fixed_goal_in_any_training_attempt_excludes_the_checkpoint(controlled_a
     inputs["config"] = descriptor(child / ".hydra/config.yaml")
     with pytest.raises(ValueError, match="random|procedural"):
         training_binding(inputs, policy)
+
+
+@pytest.mark.parametrize("tamper", ["network", "robot", "commit", "dirty", "missing"])
+def test_campaign_rechecks_all_code_against_the_pinned_commit(campaign_files, tamper):
+    from dextoolbench.eval_m6s import campaign_report
+
+    plan = json.loads(campaign_files[0].read_text())
+    for item in plan["tasks"].values():
+        path = Path(item["path"])
+        raw = json.loads(path.read_text())
+        run = raw["run"]
+        if tamper == "commit":
+            run["git_commit"] = "a" * 40
+        elif tamper == "dirty":
+            run["local_changes"] = True
+        elif tamper == "missing":
+            run["code_sha256"] = {"arbitrary.py": "f" * 64}
+        else:
+            key = ("rl_games/rl_games/algos_torch/network_builder.py" if tamper == "network"
+                   else "isaacsimenvs/tasks/simtoolreal/m6s/__init__.py")
+            run["code_sha256"][key] = "0" * 64
+        plan["evaluator"] = {key: run[key] for key in plan["evaluator"]}
+        path.write_text(json.dumps(raw))
+    with pytest.raises(ValueError):
+        campaign_report(plan)

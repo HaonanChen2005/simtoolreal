@@ -231,7 +231,7 @@ def _comparison(campaigns: list[Path]) -> tuple[list[dict], list[dict], list[dic
         if (
             p["policy"]["training"]["epoch"] != curve[p["epoch"] - 1]
             or p["trial_seeds"] != last["trial_seeds"]
-            or any(p["campaign"][k] != last["campaign"][k] for k in ("code_sha256", "z_offset_m"))
+            or any(p["campaign"][k] != last["campaign"][k] for k in ("git_commit", "code_sha256", "z_offset_m"))
             or any(p["inputs"][k]["sha256"] != last["inputs"][k]["sha256"]
                    for k in ("dataset", "m6s_usd", "model"))
         ):
