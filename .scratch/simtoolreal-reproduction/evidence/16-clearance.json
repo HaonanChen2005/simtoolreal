@@ -1,0 +1,128 @@
+{
+  "pool": 1200,
+  "replaced": 328,
+  "unfiltered": {
+    "geometry_over_edge": 118,
+    "com_over_edge": 3,
+    "table_and_robot_overlaps": [
+      270,
+      17
+    ],
+    "minimum_gaps_m": [
+      -0.13841259638589792,
+      -0.025363803973412376
+    ],
+    "overlap_any": 286,
+    "longest_120_overlap_any": 59,
+    "xyz_min_m": [
+      -0.09997684508562088,
+      -0.09989774972200394,
+      0.6200013160705566
+    ],
+    "xyz_max_m": [
+      0.09987087547779083,
+      0.09999916702508926,
+      0.6399664878845215
+    ],
+    "mean_axis": [
+      -0.006746821773539254,
+      -0.022209815989089794,
+      -0.013705385941631575
+    ],
+    "axis_z_histogram": [
+      125,
+      127,
+      125,
+      114,
+      111,
+      127,
+      113,
+      126,
+      110,
+      122
+    ],
+    "longest_120_z_histogram": [
+      13,
+      14,
+      12,
+      12,
+      7,
+      11,
+      13,
+      16,
+      10,
+      12
+    ]
+  },
+  "filtered": {
+    "geometry_over_edge": 150,
+    "com_over_edge": 3,
+    "table_and_robot_overlaps": [
+      0,
+      0
+    ],
+    "minimum_gaps_m": [
+      0.0001066976509774765,
+      0.003726127476781159
+    ],
+    "overlap_any": 0,
+    "longest_120_overlap_any": 0,
+    "xyz_min_m": [
+      -0.09997684508562088,
+      -0.09989774972200394,
+      0.6200013160705566
+    ],
+    "xyz_max_m": [
+      0.09987087547779083,
+      0.09991557896137238,
+      0.6399664878845215
+    ],
+    "mean_axis": [
+      -0.016855583019035652,
+      -0.02149645022659973,
+      0.14658961609436788
+    ],
+    "axis_z_histogram": [
+      24,
+      33,
+      86,
+      153,
+      179,
+      177,
+      167,
+      153,
+      108,
+      120
+    ],
+    "longest_120_z_histogram": [
+      0,
+      0,
+      2,
+      18,
+      25,
+      25,
+      28,
+      18,
+      4,
+      0
+    ]
+  },
+  "gym": {
+    "samples": 3072,
+    "table_and_robot_overlaps": [
+      0,
+      0
+    ],
+    "minimum_gaps_m": [
+      0.00018098520793093903,
+      0.0066509550203961276
+    ]
+  },
+  "gpu_sampler": {
+    "batch": 24576,
+    "persistent_bytes": 61952,
+    "peak_above_inputs_bytes": 30941696,
+    "elapsed_ms": 235.6664276123047
+  },
+  "impossible_reset": "No collision-free tool reset for 1 rows after 64 attempts"
+}
