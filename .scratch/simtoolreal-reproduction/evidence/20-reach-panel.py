@@ -112,6 +112,12 @@ def draw_panel(rows, plans, report, path):
             label=f"第 {p['policy']['epoch']} 轮",
             zorder=2,
         )
+    labels = {}
+    for i, gap in enumerate(column("surface_gap_after_m") * 1000):
+        if 0 < gap < 10:
+            label = f"{gap:.2f}" if gap >= 0.005 else "<0.01"
+            labels[rows[i]["task"]] = label
+            left.text(gap + 5, i + offset, label, va="center", fontsize=8.5, color=teal)
     left.legend(
         loc="lower left",
         bbox_to_anchor=(-0.045, 1.002),
@@ -163,6 +169,7 @@ def draw_panel(rows, plans, report, path):
         "tasks": len(rows),
         "runs": names,
         "last_overlap_tasks": int(np.sum(share > 0)),
+        "small_gap_mm": labels,
         "last_trials": report["overall"]["measured"],
     }
     with path.open("xb") as stream:

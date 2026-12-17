@@ -107,7 +107,7 @@ def mat(z):
 inputs = plans[0]["inputs"]
 setting = yaml.safe_load(checked(inputs["config"]).read_text())["env"]
 epochs = [plan["policy"]["epoch"] for plan in plans]
-assert epochs == sorted(set(epochs)) and epochs[0] == 10, "Step 60 checks use epoch 10"
+assert epochs == sorted(set(epochs)), "Use increasing epochs. The first supplies the step 60 analysis."
 for plan, report in zip(plans, reports, strict=True):
     assert plan["scope"] == report["scope"] == "checkpoint"
     assert plan["trial_seeds"] == [42] and plan["policy"]["group_id"] == 0
@@ -590,12 +590,12 @@ for i, row in enumerate(rows):
     for j, plan in enumerate(plans):
         obj, initial, stats = audit(i, plan, reports[j])
         if j == 0:
-            obj10 = obj
-            first10 = initial
+            baseline_object = obj
+            baseline_decision = initial
             after60.append(obj[60, :3].copy())
-        np.testing.assert_array_equal(initial["actor"], first10["actor"])
-        stats.update(replay["compare_poses"](obj10, obj))
-        stats["first_action_max_delta"] = abs(np.array(initial["action"]) - first10["action"]).max()
+        np.testing.assert_array_equal(initial["actor"], baseline_decision["actor"])
+        stats.update(replay["compare_poses"](baseline_object, obj))
+        stats["first_action_max_delta"] = abs(np.array(initial["action"]) - baseline_decision["action"]).max()
         row.update({plan["run_id"] + "_" + k: v for k, v in stats.items()})
 print(
     "B >90 degrees vs official",
@@ -760,7 +760,7 @@ def static_checks(q):
 
 
 q60, e60 = solve(m["start"], np.array(after60))
-print("E10 step 60 position residuals max", e60.max())
+print(f"E{epochs[0]} step 60 position residuals max", e60.max())
 goal_end = len(q)
 q = np.vstack([q, q60])
 err = np.r_[err, e60]
@@ -773,7 +773,7 @@ for title, sl in [
     ("resets", slice(24)),
     ("first", slice(24, 48)),
     ("goals", slice(48, goal_end)),
-    ("e10 step 60", slice(goal_end, None)),
+    (f"e{epochs[0]} step 60", slice(goal_end, None)),
 ]:
     print(
         title,

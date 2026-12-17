@@ -247,6 +247,41 @@ class ReachEvidence(unittest.TestCase):
             self.assertIn("CPU audit", p.stderr)
             self.assertFalse(path.exists())
 
+    def test_epoch_200_includes_terminal_pose_after_every_last_action(self):
+        with tempfile.TemporaryDirectory() as work:
+            from PIL import Image
+
+            panel = Path(work) / "single.png"
+            path = Path(work) / "single.csv"
+            source = ROOT.parent / "campaigns-v2/e000200-v2/campaign.json"
+            result = subprocess.run(
+                [sys.executable, SCRIPT, "--campaign", source, "--output", path, "--panel", panel],
+                check=False,
+                capture_output=True,
+                text=True,
+            )
+            self.assertEqual(result.returncode, 0, result.stderr)
+            with path.open() as f:
+                rows = list(csv.DictReader(f))
+            self.assertEqual(len(rows), 24)
+            with Image.open(panel) as image:
+                summary = json.loads(image.info["Description"])
+                self.assertEqual(summary["last_overlap_tasks"], 22)
+                self.assertEqual(
+                    summary["small_gap_mm"],
+                    {
+                        "spatula/flat_spatula/serve_plate": "3.61",
+                        "spatula/spoon_spatula/serve_plate": "0.28",
+                    },
+                )
+            self.assertIn("E200 step 60 position", result.stdout)
+            self.assertEqual(sum(int(x["e000200-v2_terminal"]) for x in rows), 24)
+            self.assertEqual(sum(int(x["e000200-v2_actions"]) for x in rows), 14370)
+            for x in rows:
+                self.assertEqual(int(x["e000200-v2_n"]), 1 + int(x["e000200-v2_actions"]))
+            fallen = next(x for x in rows if x["task"] == "marker/sharpie_marker/write_c")
+            self.assertEqual(int(fallen["e000200-v2_n"]), 592)
+
     def test_original_directions_and_legacy_warmup(self):
         with tempfile.TemporaryDirectory() as work:
             from PIL import Image

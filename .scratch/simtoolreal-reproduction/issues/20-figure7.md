@@ -46,3 +46,6 @@ Blocked by: 09, 18, 19
 - 2026-12-18　[初版 CPU 回放](../evidence/20-figure7.md#本机复查)重新生成的两份 JSON、两张 CSV 和标注版图 7 与首次保存的文件逐字节相同。新脚本须为旧回放显式给出 `--legacy` 和原评估提交。新增的相交和工具运动复查通过 [14 项测试](/home/daisy/Desktop/simtoolreal-integration/outputs/spec-tickets/93/21-green.log)。同时检查临时绘图版面，未把它并入新版统计。
 - 2026-12-18　用 `20-figure7-check.py` 从图表清单、原始 TensorBoard 事件、逐次试验和独立 CPU 复算核对轮初和轮末计数、平均奖励、平均任务进度及预热和动作后的到达数。用首次两轮的原件验证。只核对已计算的曲线，不运行仿真、不冻结策略。
 - 2026-12-18　[图 7 独立核对脚本](../evidence/20-figure7-check.py)通过 [4 项测试](/home/daisy/Desktop/simtoolreal-integration/outputs/spec-tickets/93/25-green.log)。原 16 轮的 15 条奖励和 48 次试验核对一致。临时清单中重复一轮或替换存档的两种情况均未输出统计。
+- 2026-12-18　第 200 轮的 24 条回放先于另外两轮完成。用 `20-reach.py` 单独读取该轮的 CPU 复算和评估报告，核对每次试验多出的一个终止状态、提前终止的 Sharpie 写 C 及第 60 步采样来源。多轮对照仍以第 10 轮为参考，不用首次旧版回放代替新的对照。
+- 2026-12-18　单独查看第 200 轮的逐任务图后，发现两件锅铲装盘时的间距靠近零刻度。用 `20-reach.py --panel` 检查最后一轮小于 $10\,\mathrm{mm}$ 的正间距是否逐项标明。数值取自原始凸包距离，不改变相交判据。
+- 2026-12-18　已完成[第 200 轮独立复算](../evidence/20-e000200-v2.json)。$14\,370$ 次动作和 $14\,394$ 个评分状态均经核对。动作最大绝对差为 $1.13\times10^{-6}$。23 项超时，Sharpie 写 C 在第 591 步掉落。2 次预热到达，动作后到达数为 0。[几何复核](/home/daisy/Desktop/simtoolreal-integration/outputs/spec-tickets/93/28-e200.csv)发现 22 项有手部与工具碰撞体相交。全部 24 项均未观察到稳定抬升。[15 项测试](/home/daisy/Desktop/simtoolreal-integration/outputs/spec-tickets/93/28-green.log)通过。重新标注两项锅铲装盘的非零间距后，逐任务结果和输出日志不变。
