@@ -55,12 +55,26 @@ B max start shoulder distance before 30mm offset 0.8043633754927788
 B >90 degrees vs official 28 4
 B max step 60 shoulder distance 0.8162385536406748
 e000010
+thumb_steps min, median, max 0 0.0 0
+other_finger_steps min, median, max 0 0.0 0
+thumb_plus_other_steps min, median, max 0 0.0 0
+peak_fingers min, median, max 0 0.0 0
+palm_steps min, median, max 0 0.0 0
+arm_steps min, median, max 0 0.0 0
+overlap_steps min, median, max 0 0.0 0
+first_overlap_step min, median, max -1 -1.0 -1
+last_overlap_step min, median, max -1 -1.0 -1
+longest_overlap_steps min, median, max 0 0.0 0
 surface_gap0_m min, median, max 0.10238882922213104 0.15911029391764112 0.17975055749647423
 surface_gap_after_m min, median, max 0.10599272865051247 0.16304168787215972 0.1835717795839214
 closest_step min, median, max 1 1.0 8
 pad0_m min, median, max 0.13794669363187573 0.1945333421658676 0.2501527861685104
 pad_after_m min, median, max 0.1410968746449383 0.19845992126635265 0.25213429040326335
 max_z_from_reset_m min, median, max -0.005620360374450684 -0.005620360374450684 -0.005620360374450684
+peak_clearance_after_1s_m min, median, max -0.0010273514885298374 -0.0003886666091832969 -2.448708600777394e-05
+peak_clearance_step min, median, max 60 60.0 351
+max_xy_from_1s_m min, median, max 0.0 0.0 0.002954205979802128
+max_z_from_1s_m min, median, max 0.0 0.0 3.7550926208496094e-06
 n sum 14378
 actions sum 14378
 terminal sum 0
@@ -90,12 +104,26 @@ max_position_difference_m min, median, max 0.0 0.0 0.0
 max_orientation_difference_deg min, median, max 0.0 0.0 0.0
 first_action_max_delta min, median, max 0.0 0.0 0.0
 e000016
+thumb_steps min, median, max 0 0.0 0
+other_finger_steps min, median, max 0 0.0 0
+thumb_plus_other_steps min, median, max 0 0.0 0
+peak_fingers min, median, max 0 0.0 0
+palm_steps min, median, max 0 0.0 0
+arm_steps min, median, max 0 0.0 0
+overlap_steps min, median, max 0 0.0 0
+first_overlap_step min, median, max -1 -1.0 -1
+last_overlap_step min, median, max -1 -1.0 -1
+longest_overlap_steps min, median, max 0 0.0 0
 surface_gap0_m min, median, max 0.10238882922213104 0.15911029391764112 0.17975055749647423
 surface_gap_after_m min, median, max 0.1060046719658824 0.16284039429671643 0.17755430898946492
 closest_step min, median, max 1 1.0 598
 pad0_m min, median, max 0.13794669363187573 0.1945333421658676 0.2501527861685104
 pad_after_m min, median, max 0.1411362805421595 0.19846477718340388 0.21918315121208862
 max_z_from_reset_m min, median, max -0.005620360374450684 -0.005620360374450684 -0.005620360374450684
+peak_clearance_after_1s_m min, median, max -0.0010273514885298374 -0.0003886666091832969 -2.448708600777394e-05
+peak_clearance_step min, median, max 60 60.0 585
+max_xy_from_1s_m min, median, max 0.0 0.0 0.0029550063566703383
+max_z_from_1s_m min, median, max 0.0 0.0 3.7550926208496094e-06
 n sum 14378
 actions sum 14378
 terminal sum 0

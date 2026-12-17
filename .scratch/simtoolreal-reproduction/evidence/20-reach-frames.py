@@ -55,7 +55,7 @@ def compare_poses(reference, other):
     }
 
 
-def nearest_hulls(robot, tool):
+def nearest_hulls(robot, tool, *, links=None):
     """Find the closest pair of convex surfaces initially and after the warm-up.
 
     Screen disjoint world-aligned boxes using their Euclidean separation. Test
@@ -83,6 +83,8 @@ def nearest_hulls(robot, tool):
     def transform(item, step):
         axes, position = item[1]
         return coal.Transform3s(axes[step], position[step])
+
+    overlaps = {}
 
     def closest(start, end):
         best, step = np.inf, None
@@ -113,16 +115,51 @@ def nearest_hulls(robot, tool):
                 assert np.isfinite(distance)
                 if distance < best:
                     best, step = max(0.0, distance), t
-                    if best == 0:
-                        return best, step
+                if distance <= 0 and t > 0:
+                    overlaps.setdefault(t, set()).add(i)
         return best, step
 
     initial, _ = closest(0, 1)
     after, step = closest(1, len(rmin))
+    times = sorted(overlaps)
+    longest = streak = 0
+    previous = -1
+    for t in times:
+        streak = streak + 1 if t == previous + 1 else 1
+        longest = max(streak, longest)
+        previous = t
+    detail = {}
+    if links is not None:
+        assert len(links) == len(robot)
+        owners = []
+        for name in links:
+            if name in ("l_mount", "l_wrist"):
+                owners.append("palm")
+            elif name.startswith("l_"):
+                owners.append(name.split("_")[1])
+            else:
+                owners.append("arm")
+        groups = [{owners[i] for i in overlaps[t]} for t in times]
+        fingers = {"thumb", "index", "middle", "ring", "pinky"}
+        nonthumb = fingers - {"thumb"}
+        assert set(owners) <= fingers | {"palm", "arm"}
+        detail = {
+            "thumb_steps": sum("thumb" in g for g in groups),
+            "other_finger_steps": sum(bool(nonthumb & g) for g in groups),
+            "thumb_plus_other_steps": sum("thumb" in g and bool(nonthumb & g) for g in groups),
+            "peak_fingers": max((len(g & fingers) for g in groups), default=0),
+            "palm_steps": sum("palm" in g for g in groups),
+            "arm_steps": sum("arm" in g for g in groups),
+        }
     return {
+        **detail,
+        "overlap_steps": len(times),
+        "first_overlap_step": times[0] if times else -1,
+        "last_overlap_step": times[-1] if times else -1,
+        "longest_overlap_steps": longest,
         "surface_gap0_m": initial,
         "surface_gap_after_m": after,
-        "closest_step": step,
+        "closest_step": times[0] if times else step,
     }
 
 
@@ -164,3 +201,14 @@ def closest_face(vertices):
     planes = ConvexHull(vertices).equations
     assert (planes[:, 3] < 0).all()
     return planes[planes[:, 3].argmax(), :3]
+
+
+def tool_motion(origins, bottom):
+    """Report the trajectory after the first second, distinct from the reset drop."""
+    available = len(origins) > 60
+    return {
+        "peak_clearance_after_1s_m": bottom[60:].max() - 0.53 if available else None,
+        "peak_clearance_step": 60 + bottom[60:].argmax() if available else None,
+        "max_xy_from_1s_m": np.linalg.norm(origins[60:, :2] - origins[60, :2], axis=1).max() if available else None,
+        "max_z_from_1s_m": origins[60:, 2].max() - origins[60, 2] if available else None,
+    }

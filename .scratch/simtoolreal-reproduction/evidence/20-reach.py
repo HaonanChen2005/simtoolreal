@@ -41,7 +41,10 @@ parser.add_argument(
     default=Path(__file__).parent,
     help="Directory of independent 20-eNNNNNN-v2.json CPU audits",
 )
+parser.add_argument("--panel", type=Path, help="New PNG comparing the measured campaigns")
 args = parser.parse_args()
+if args.panel and args.panel.exists():
+    raise FileExistsError(args.panel)
 if not __debug__:
     raise RuntimeError("Run without -O for geometry and provenance checks")
 if args.output.exists():
@@ -541,8 +544,11 @@ def audit(i, plan, report):
         rotation, position = T(link)
         return np.broadcast_to(rotation, (len(q), 3, 3)), np.broadcast_to(position, (len(q), 3))
 
-    surface = replay["nearest_hulls"]([(v, transforms(link)) for link, v in hulls], [(v, o) for v in parts])
+    surface = replay["nearest_hulls"](
+        [(v, transforms(link)) for link, v in hulls], [(v, o) for v in parts], links=[link for link, _ in hulls]
+    )
     surface.update(replay["approach"](pad_fk, obj[:, :3], r["start_pose"][2]))
+    surface.update(replay["tool_motion"](obj[:, :3], project_z(o, mesh).min(1)))
     assert surface["surface_gap_after_m"] + 1e-6 >= gap[1:].min()
     assert surface["surface_gap0_m"] + 1e-6 >= gap[0]
     dk = norm(tip_fk - obj[:, None, :3])
@@ -600,7 +606,12 @@ print("B max step 60 shoulder distance", norm(np.array(after60) - shoulder).max(
 for plan in plans:
     print(plan["run_id"])
     for k in stats:
-        v = np.array([r[plan["run_id"] + "_" + k] for r in rows])
+        values = [r[plan["run_id"] + "_" + k] for r in rows]
+        v = np.array([x for x in values if x is not None])
+        if len(v) < len(rows):
+            print(k, "available", len(v))
+            if not len(v):
+                continue
         if k in (
             "n",
             "actions",
@@ -849,3 +860,7 @@ with args.output.open("x", newline="") as fp:
     writer = csv.DictWriter(fp, fieldnames=list(rows[0]), lineterminator="\n")
     writer.writeheader()
     writer.writerows(rows)
+
+if args.panel:
+    panel = runpy.run_path(str(Path(__file__).with_name("20-reach-panel.py")))
+    panel["draw_panel"](rows, plans, reports[-1], args.panel)

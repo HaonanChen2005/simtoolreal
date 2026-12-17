@@ -51,7 +51,7 @@
 | 第 16 轮 | 2 | 0 | 14,378 | $1.79\times10^{-7}$ | $6.77\times10^{-8}\,\mathrm m$ |
 
 1. **初始观测和动作。** 每项复位 LSTM，用记录的 Actor 观测重算动作。共核对 28,756 次，另从工具位姿和目标重算四对关键点的最大距离。24 项的第一个 134 维观测在两轮间逐值相同。第一个 27 维归一化动作均不同。各任务最大分量差的范围为 $0.1254$ 至 $0.1797$。
-2. **靠近。** 按[观测定义](14-observations.md)，将五个指腹相对掌心的位置分别加上掌心位置，计算各指腹到工具原点的最小距离。以第 0 步为起点，比较后续可观测动作步的最小值。第 10 轮无一项更近。第 16 轮有 3 项更近，分别为 Sharpie 画笑脸、长螺丝刀竖直旋转和短螺丝刀竖直旋转。三项最小距离分别为 $214.05$、$206.80$ 和 $199.87\,\mathrm{mm}$。指腹到工具表面的间隙需另外计算。没有接触力记录，无法据此确认抓取。
+2. **靠近。** 按[观测定义](14-observations.md)，将五个指腹相对掌心的位置分别加上掌心位置，计算各指腹到工具原点的最小距离。以第 0 步为起点，比较后续可观测动作步的最小值。第 10 轮无一项更近。第 16 轮有 3 项更近，分别为 Sharpie 画笑脸、长螺丝刀竖直旋转和短螺丝刀竖直旋转。三项最小距离分别为 $214.05$、$206.80$ 和 $199.87\,\mathrm{mm}$。另见[离线复算的手臂、手部与工具表面间距](20-reach.md)。没有接触力记录，无法据此确认抓取。
 3. **抬升和操作。** 两轮所有任务中，动作后的工具原点最高时仍比复位高度低 $5.62\,\mathrm{mm}$。终止步会自动复位，回放未保存终止前的最后一帧位姿。记录范围内没有工具高于复位高度的证据，也没有策略动作后按序到达目标的记录。
 
 ## 阶段判断
@@ -60,7 +60,7 @@
 
 ## 本机复查
 
-从集成工作区运行。以下命令只用 CPU，生成新的复查目录。保留首次绘图和试验目录。
+从集成工作区运行。以下命令仅在 CPU 上复查 **旧版** 结果，生成新的复查目录。保留首次绘图和试验目录。旧回放未保存终止姿态，须使用初版评估提交 `1f69a04493fdf0c8e881622107d860bcfc0ebcc3` 及标注版绘图提交 `891e139ce34c21094cf36c8de5fa4a35c284efad`。工作区路径可换成同一提交的干净检出。新版使用[独立评估协议](../../../docs/checkpoint_evaluation.md)，不将新旧回放混在同一张图里。
 
 ```bash
 set -euo pipefail
@@ -68,12 +68,16 @@ export CUDA_VISIBLE_DEVICES="" OMP_NUM_THREADS=1 MKL_NUM_THREADS=1 OPENBLAS_NUM_
 T="$HOME/Desktop/simtoolreal-integration/outputs/spec-tickets"
 C="$T/20/campaigns"
 E=.scratch/simtoolreal-reproduction/evidence
+LEGACY="$HOME/.cache/simtoolreal-spec/wt-20"
+GRAPH="$HOME/.cache/simtoolreal-spec/wt-91"
+test "$(git -C "$GRAPH" rev-parse HEAD)" = 891e139ce34c21094cf36c8de5fa4a35c284efad
+test -z "$(git -C "$GRAPH" status --porcelain)"
 V10="$T/17/m6s-20261218-02/verified/epoch-000010-best/m6s-20261218-02/verified.json"
 V16="$T/17/m6s-20261218-03/verified/epoch-000016-best/m6s-20261218-03/verified.json"
-scripts/isaac3.sh "$E/20-campaign.py" audit "$V10" | cmp - "$E/20-e000010.json"
-scripts/isaac3.sh "$E/20-campaign.py" audit "$V16" | cmp - "$E/20-e000016.json"
+scripts/isaac3.sh "$E/20-campaign.py" audit "$V10" --legacy --evaluator "$LEGACY" | cmp - "$E/20-e000010.json"
+scripts/isaac3.sh "$E/20-campaign.py" audit "$V16" --legacy --evaluator "$LEGACY" | cmp - "$E/20-e000016.json"
 work=$(mktemp -d "$T/20/checks/figure7-XXXXXXXX")
-scripts/isaac3.sh -m dextoolbench.figure7 plot \
+"$GRAPH/scripts/isaac3.sh" -m dextoolbench.figure7 plot \
     --campaign "$C/e000010/campaign.json" "$C/e000016/campaign.json" \
     --output-dir "$work/figure7"
 for file in epochs.csv trials.csv figure7.png; do

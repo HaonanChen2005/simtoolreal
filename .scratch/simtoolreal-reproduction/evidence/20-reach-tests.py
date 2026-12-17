@@ -106,6 +106,65 @@ class ReachEvidence(unittest.TestCase):
         self.assertAlmostEqual(result["surface_gap_after_m"], 0.005)
         self.assertEqual(result["closest_step"], 2)
 
+    def test_overlap_counts_each_state_once_even_with_multiple_convex_parts(self):
+        from itertools import product
+
+        import numpy as np
+
+        nearest = runpy.run_path(str(SCRIPT.with_name("20-reach-frames.py")))["nearest_hulls"]
+        cube = np.array(list(product((-0.01, 0.01), repeat=3)))
+        axes = np.broadcast_to(np.eye(3), (4, 3, 3))
+        location = lambda offsets: (cube, (axes, np.array([[x, 0.0, 0.0] for x in offsets])))
+        robot = [location([0.1, 0.018, 0.04, 0.015]), location([0.2, 0.03, 0.03, -0.015])]
+        tool = [location([0.0] * 4), location([0.0] * 4)]
+        result = nearest(robot, tool)
+        self.assertEqual(result["surface_gap_after_m"], 0.0)
+        self.assertEqual(result["overlap_steps"], 2)
+        self.assertEqual(result["first_overlap_step"], 1)
+        self.assertEqual(result["last_overlap_step"], 3)
+        self.assertEqual(result["longest_overlap_steps"], 1)
+
+    def test_several_shapes_on_one_finger_are_one_contacting_digit(self):
+        from itertools import product
+
+        import numpy as np
+
+        nearest = runpy.run_path(str(SCRIPT.with_name("20-reach-frames.py")))["nearest_hulls"]
+        cube = np.array(list(product((-0.01, 0.01), repeat=3)))
+        axes = np.broadcast_to(np.eye(3), (4, 3, 3))
+
+        def shape(xs):
+            return cube, (axes, np.array([[x, 0, 0] for x in xs]))
+
+        robot = [
+            shape([0.1, 0.015, 0.015, 0.04]),
+            shape([0.1, 0.014, 0.02, 0.05]),
+            shape([0.2, 0.05, -0.017, 0.04]),
+            shape([0.1, 0.1, 0.1, 0.01]),
+        ]
+        owners = ["l_thumb_tip", "l_thumb_tip", "l_index_finger_tip", "Link5_L"]
+        result = nearest(robot, [shape([0.0] * 4)], links=owners)
+        self.assertEqual(result["thumb_steps"], 2)
+        self.assertEqual(result["other_finger_steps"], 1)
+        self.assertEqual(result["thumb_plus_other_steps"], 1)
+        self.assertEqual(result["arm_steps"], 1)
+        self.assertEqual(result["peak_fingers"], 2)
+
+    def test_one_second_tool_motion_excludes_drop_and_preserves_terminal_height(self):
+        import numpy as np
+
+        summarize = runpy.run_path(str(SCRIPT.with_name("20-reach-frames.py")))["tool_motion"]
+        origins = np.tile([0.0, 0.0, 0.64], (62, 1))
+        origins[60] = [0, 0, 0.54]
+        origins[61] = [0.03, 0.04, 0.56]
+        bottom = origins[:, 2] - 0.01
+        result = summarize(origins, bottom)
+        self.assertAlmostEqual(result["peak_clearance_after_1s_m"], 0.02)
+        self.assertAlmostEqual(result["max_xy_from_1s_m"], 0.05)
+        self.assertAlmostEqual(result["max_z_from_1s_m"], 0.02)
+        self.assertEqual(result["peak_clearance_step"], 61)
+        self.assertIsNone(summarize(origins[:20], bottom[:20])["peak_clearance_after_1s_m"])
+
     def test_terminal_height_and_finger_pads_are_included_in_approach(self):
         import numpy as np
 
@@ -190,12 +249,17 @@ class ReachEvidence(unittest.TestCase):
 
     def test_original_directions_and_legacy_warmup(self):
         with tempfile.TemporaryDirectory() as work:
+            from PIL import Image
+
             path = Path(work) / "reach.csv"
+            panel = Path(work) / "reach.png"
             p = subprocess.run(
                 [
                     sys.executable,
                     SCRIPT,
                     "--legacy",
+                    "--panel",
+                    panel,
                     "--campaign",
                     *HISTORY,
                     "--output",
@@ -206,6 +270,12 @@ class ReachEvidence(unittest.TestCase):
                 text=True,
             )
             self.assertEqual(p.returncode, 0, p.stderr)
+            with Image.open(panel) as plotted:
+                meta = json.loads(plotted.info["Description"])
+                self.assertEqual(meta["tasks"], 24)
+                self.assertEqual(meta["runs"], ["e000010", "e000016"])
+                self.assertEqual(meta["last_overlap_tasks"], 0)
+                self.assertEqual(meta["last_trials"], 24)
             with path.open() as f:
                 rows = list(csv.DictReader(f))
             self.assertEqual(len(rows), 24)
@@ -230,6 +300,8 @@ class ReachEvidence(unittest.TestCase):
             # As measured in the original #20 records, all surfaces after warm-up
             # must be at least 101 mm apart in the vertical direction alone.
             for x in rows:
+                self.assertEqual(int(x["e000010_overlap_steps"]), 0)
+                self.assertEqual(int(x["e000016_thumb_plus_other_steps"]), 0)
                 self.assertGreaterEqual(float(x["e000010_surface_gap_after_m"]), 0.101)
                 self.assertGreaterEqual(float(x["e000016_surface_gap_after_m"]), 0.101)
 
