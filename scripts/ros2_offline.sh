@@ -26,5 +26,13 @@ exec env -i HOME="$HOME" PATH=/usr/sbin:/usr/bin:/bin LANG=C.UTF-8 \
     bash -euc '
         mount -t tmpfs -o mode=1777,nosuid,nodev tmpfs /dev/shm
         ip link set lo up
+        if [[ "$1" == --sim2sim ]]; then
+            shift
+            if [[ " $* " != *" --check-inputs "* ]]; then
+                # This process is root only inside the private user namespace.
+                export CUDA_VISIBLE_DEVICES=0 OMNI_KIT_ALLOW_ROOT=1
+            fi
+            exec scripts/isaac3.sh -m deployment.ros2.sim2sim "$@"
+        fi
         exec scripts/isaac3.sh "$@"
     ' offline "$@"
