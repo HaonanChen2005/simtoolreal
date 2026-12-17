@@ -109,3 +109,21 @@ def test_batch_keeps_the_original_plan_but_never_scores_an_isaac_startup_failure
     assert not (output / "campaign.json").exists()
     with pytest.raises(FileExistsError):
         run_campaign(plan, launcher=no_isaac)
+
+
+def test_evaluation_fingerprints_policy_builder_and_initial_robot_poses():
+    from types import SimpleNamespace
+    from dextoolbench.data_paths import REPO
+    from dextoolbench.eval_isaacsim import EvaluationLog
+
+    log = EvaluationLog(SimpleNamespace(m6s_usd="m6s.usdc"), scope="checkpoint", num_episodes=1, trace_goals=True)
+    sources = log.summary()["run"]["code_sha256"]
+    for path in (
+        "rl_games/rl_games/algos_torch/model_builder.py",
+        "rl_games/rl_games/algos_torch/network_builder.py",
+        "rl_games/rl_games/common/layers/recurrent.py",
+        "isaacsimenvs/tasks/simtoolreal/m6s/__init__.py",
+        "isaacsimenvs/tasks/simtoolreal/utils/termination_utils.py",
+        "dextoolbench/eval_m6s.py",
+    ):
+        assert sources[path] == sha256(REPO / path)

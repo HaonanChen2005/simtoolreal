@@ -373,6 +373,42 @@ def _verify_reset(inner, obs, inputs: EvaluationInputs, *, trace_goals: bool = F
     return result
 
 
+def evaluation_files(*, m6s: bool, trace_goals: bool) -> list[str]:
+    """One source inventory for the evaluator, preflight and replay audit."""
+    task = "isaacsimenvs/tasks/simtoolreal"
+    files = [
+        "dextoolbench/eval_isaacsim.py", "dextoolbench/eval_inputs.py", "dextoolbench/prepare_sources.py",
+        "simtoolreal_shared/task_progress.py", "deployment/rl_player.py",
+        "isaacsimenvs/cfg/task/SimToolReal.yaml", f"{task}/simtoolreal_env_cfg.py",
+        f"{task}/utils/obs_utils.py", f"{task}/utils/reset_utils.py", f"{task}/utils/scene_utils.py",
+    ]
+    if trace_goals:
+        files.extend([
+            f"{task}/pose_viewer.py", f"{task}/simtoolreal_env.py", f"{task}/utils/logging_utils.py",
+            f"{task}/utils/termination_utils.py", "dextoolbench/eval_geometry.py",
+        ])
+    if m6s:
+        files.extend(["isaacsimenvs/cfg/task/SimToolRealM6S.yaml", "scripts/isaac3.sh"])
+        modules = {
+            "dextoolbench": "data_paths eval_m6s figure7 mesh_geometry metadata objects trial_report",
+            "deployment": "wuji_sapg rl_player_utils",
+            "simtoolreal_shared": "action_config joint_control observation_layout policy_inputs robot_profile",
+            task: "__init__",
+            f"{task}/m6s": "__init__ asset drives geometry inertia observation reset transforms training_tools",
+            f"{task}/utils": "__init__ action_utils goal_sampling reward_utils generate_objects object_size_distributions",
+            "rl_games/rl_games/algos_torch": (
+                "__init__ d2rl layers model_builder models moving_mean_std network_builder running_mean_std "
+                "sac_helper torch_ext"
+            ),
+            "rl_games/rl_games/common": (
+                "common_losses divergence extensions/distributions layers/recurrent layers/value object_factory"
+            ),
+        }
+        for folder, names in modules.items():
+            files.extend(f"{folder}/{name}.py" for name in names.split())
+    return files
+
+
 class EvaluationLog:
     """Retain the completed prefix, an interrupted trial and any unstarted slots."""
 
@@ -388,38 +424,7 @@ class EvaluationLog:
         self.trials: list[dict] = []
         self.resets: list[dict] = []
         self.goal_trace: list[dict] | None = [] if trace_goals else None
-        code_files = [
-            "dextoolbench/eval_isaacsim.py",
-            "dextoolbench/eval_inputs.py",
-            "dextoolbench/prepare_sources.py",
-            "simtoolreal_shared/task_progress.py",
-            "deployment/rl_player.py",
-            "isaacsimenvs/cfg/task/SimToolReal.yaml",
-            "isaacsimenvs/tasks/simtoolreal/simtoolreal_env_cfg.py",
-            "isaacsimenvs/tasks/simtoolreal/utils/obs_utils.py",
-            "isaacsimenvs/tasks/simtoolreal/utils/reset_utils.py",
-            "isaacsimenvs/tasks/simtoolreal/utils/scene_utils.py",
-        ]
-        if trace_goals:
-            code_files.extend([
-                "isaacsimenvs/tasks/simtoolreal/pose_viewer.py",
-                "isaacsimenvs/tasks/simtoolreal/simtoolreal_env.py",
-                "isaacsimenvs/tasks/simtoolreal/utils/logging_utils.py",
-                "isaacsimenvs/tasks/simtoolreal/utils/termination_utils.py",
-                "dextoolbench/eval_geometry.py",
-            ])
-        if inputs.m6s_usd:
-            code_files.extend([
-                "deployment/wuji_sapg.py",
-                "isaacsimenvs/cfg/task/SimToolRealM6S.yaml",
-                "isaacsimenvs/tasks/simtoolreal/m6s/observation.py",
-                "isaacsimenvs/tasks/simtoolreal/m6s/asset.py",
-                "isaacsimenvs/tasks/simtoolreal/utils/action_utils.py",
-                "isaacsimenvs/tasks/simtoolreal/utils/reward_utils.py",
-                "simtoolreal_shared/joint_control.py",
-                "simtoolreal_shared/robot_profile.py",
-                "simtoolreal_shared/observation_layout.py",
-            ])
+        code_files = evaluation_files(m6s=bool(inputs.m6s_usd), trace_goals=trace_goals)
         self.run = run_metadata(output_dir, code_files)
         self.run.update(scope=scope, num_episodes=num_episodes, control_hz=CONTROL_HZ)
         if run_id is not None:
