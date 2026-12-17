@@ -53,6 +53,7 @@ def _build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--platform", default="kuka-sharpa")
     parser.add_argument("--scope", choices=["regression", "checkpoint", "formal_sim"],
                         default="regression")
+    parser.add_argument("--run_id", help="Campaign identifier shared by all tasks in a trial report.")
     parser.add_argument("--config_path", type=Path, default=OFFICIAL_POLICY / "config.yaml")
     parser.add_argument("--checkpoint_path", type=Path, default=OFFICIAL_POLICY / "model.pth")
     parser.add_argument("--object_urdf", type=Path, help="Single-link decomposed tool URDF.")
@@ -78,6 +79,8 @@ def _build_parser() -> argparse.ArgumentParser:
 
 
 def _select(parser: argparse.ArgumentParser, args: argparse.Namespace) -> tuple[EvaluationInputs, dict]:
+    if args.scope != "regression" and not (args.run_id or "").strip():
+        parser.error("--run_id is required for checkpoint and formal_sim campaigns")
     if args.num_episodes < 1:
         parser.error("--num_episodes must be positive")
     if args.trace_goals and not args.output_dir:
@@ -118,7 +121,7 @@ def main() -> None:
     inputs, weights = _select(parser, args)
     log = EvaluationLog(
         inputs, scope=args.scope, num_episodes=args.num_episodes, output_dir=args.output_dir,
-        trace_goals=args.trace_goals,
+        trace_goals=args.trace_goals, run_id=args.run_id,
     )
     log.run.update(
         capture_video=getattr(args, "capture_video", False),
@@ -271,6 +274,7 @@ class EvaluationLog:
         self, inputs: EvaluationInputs, *, scope: str, num_episodes: int,
         output_dir: str | Path | None = None,
         trace_goals: bool = False,
+        run_id: str | None = None,
     ):
         self.inputs = inputs
         self.scope = scope
@@ -299,6 +303,8 @@ class EvaluationLog:
             ])
         self.run = run_metadata(output_dir, code_files)
         self.run.update(scope=scope, num_episodes=num_episodes, control_hz=CONTROL_HZ)
+        if run_id is not None:
+            self.run["run_id"] = run_id
         if trace_goals:
             self.run["trace_goals"] = True
 

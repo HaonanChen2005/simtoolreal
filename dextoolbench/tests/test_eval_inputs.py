@@ -626,3 +626,26 @@ def test_pre_sampled_trajectory_cannot_be_downsampled_again(policy, alternate):
     assert len(selected.goals) == 3
     with pytest.raises(ValueError, match="already sampled"):
         resolve_inputs(TASK, **policy, **alternate, downsample_factor=2)
+
+
+def test_per_task_reports_preserve_the_explicit_campaign_id(policy):
+    from dextoolbench.eval_isaacsim import EvaluationLog
+
+    log = EvaluationLog(
+        resolve_inputs(TASK, **policy), scope="checkpoint", num_episodes=1,
+        run_id="epoch-3000-first",
+    )
+    log.interrupt(0, None)
+    assert log.summary()["run"]["run_id"] == "epoch-3000-first"
+
+
+@pytest.mark.parametrize("scope", ["formal_sim", "checkpoint"])
+def test_preflight_rejects_unidentifiable_campaigns(policy, alternate, scope):
+    result = subprocess.run(
+        [*command(policy, alternate), "--scope", scope],
+        check=False,
+        text=True,
+        capture_output=True,
+    )
+    assert result.returncode == 2
+    assert "--run_id" in result.stderr.split("error:")[-1]
