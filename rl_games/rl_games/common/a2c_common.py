@@ -4,6 +4,7 @@ import os
 from omegaconf import DictConfig
 
 from rl_games.common import vecenv
+from rl_games.common.checkpoint_log import CheckpointLog
 
 from rl_games.algos_torch.moving_mean_std import GeneralizedMovingStats
 from rl_games.algos_torch.self_play_manager import SelfPlayManager
@@ -131,6 +132,7 @@ class A2CBase(BaseAlgorithm):
         if self.vec_env is None:
             self.vec_env = vecenv.create_vec_env(self.env_name, self.num_actors, **self.env_config)
         self.env_info = config.get('env_info') or self.vec_env.get_env_info()
+        self.resume_at_episode_boundary = getattr(self.vec_env, 'resume_at_episode_boundary', False)
 
         self.ppo_device = config.get('device', 'cuda:0') # DEBUG
         self.value_size = self.env_info.get('value_size',1)
@@ -267,6 +269,7 @@ class A2CBase(BaseAlgorithm):
 
         # a folder inside of train_dir containing everything related to a particular experiment
         self.experiment_dir = os.path.join(self.train_dir, self.experiment_name)
+        self.checkpoint_log = CheckpointLog(self.experiment_dir) if self.resume_at_episode_boundary else None
 
         # folders inside <train_dir>/<experiment_dir> for a specific purpose
         self.nn_dir = os.path.join(self.experiment_dir, 'nn')
@@ -677,6 +680,43 @@ class A2CBase(BaseAlgorithm):
     def train_central_value(self):
         return self.central_value_net.train_net()
 
+    def _resume_config(self):
+        block = getattr(self, 'intr_coef_block_size', None)
+        ids = self.intr_reward_coef_embd[::block, 0].tolist() if block else []
+        return dict(
+            num_actors=self.num_actors, horizon_length=self.horizon_length,
+            expl_type=self.expl_type, block_size=block, group_ids=ids,
+            expl_reward_coef_scale=self.config.get('expl_reward_coef_scale'),
+        )
+
+    def _validate_episode_resume(self, weights):
+        if self.has_central_value and not weights.get('central_value_train') and not weights.get('env_state'):
+            raise ValueError("Legacy checkpoint lacks critic Adam, learning rate, counters and curriculum. "
+                             "Use weights mode for initialization only.")
+        lineage = weights.get('lineage')
+        if not isinstance(lineage, dict) or not all(lineage.get(k) for k in ('experiment_id', 'attempt_id')):
+            raise ValueError("Missing checkpoint lineage")
+        if weights.get('resume_config') != self._resume_config():
+            raise ValueError("Missing or incompatible resume configuration. Check SAPG groups and sampling.")
+        if self.intr_reward_coef_embd is not None and weights.get('obs') is not None:
+            ids = self.intr_reward_coef_embd.cpu()
+            for key, width in (('obs', self.obs_shape[0]), ('states', self.state_shape[0])):
+                sample = weights['obs'].get(key)
+                if (not isinstance(sample, torch.Tensor) or sample.shape != (self.num_actors, width + ids.size(1))
+                        or not torch.equal(sample[:, width:].cpu(), ids)):
+                    raise ValueError(f"Saved {key} width or SAPG groups disagree with the current trainer")
+        epoch, frame = weights.get('epoch'), weights.get('frame')
+        env = weights.get('env_state')
+        if (type(epoch) is not int or epoch < 0 or type(frame) is not int
+                or frame != epoch * self.batch_size or not isinstance(env, dict)
+                or env.get('policy_steps') != epoch * self.horizon_length):
+            raise ValueError("Checkpoint epoch, training interactions and curriculum steps disagree")
+        if self.has_central_value:
+            critic = weights.get('central_value_train')
+            if (not isinstance(critic, dict) or critic.get('epoch') != epoch or critic.get('frame') != frame
+                    or 'optimizer' not in critic or 'lr' not in critic):
+                raise ValueError("Missing critic Adam or inconsistent critic training counters")
+
     def get_full_state_weights(self):
         state = self.get_weights()
         state['epoch'] = self.epoch_num
@@ -684,7 +724,13 @@ class A2CBase(BaseAlgorithm):
         state['optimizer'] = self.optimizer.state_dict()
 
         if self.has_central_value:
-            state['assymetric_vf_nets'] = self.central_value_net.state_dict()
+            critic = self.central_value_net
+            state['assymetric_vf_nets'] = critic.state_dict()
+            # Keep the strict inference state_dict independent of training state.
+            state['central_value_train'] = dict(
+                optimizer=critic.optimizer.state_dict(), lr=critic.lr,
+                epoch=critic.epoch_num, frame=critic.frame,
+            )
 
         # This is actually the best reward ever achieved. last_mean_rewards is perhaps not the best variable name
         # We save it to the checkpoint to prevent overriding the "best ever" checkpoint upon experiment restart
@@ -701,6 +747,14 @@ class A2CBase(BaseAlgorithm):
 
         if self.intr_reward_model is not None:
             state['intr_reward_model'] = self.intr_reward_model.state_dict()
+
+        if self.resume_at_episode_boundary:
+            state['resume_config'] = self._resume_config()
+            state['lineage'] = self.checkpoint_log.lineage.copy()
+            # The deployment loader checks the saved SAPG columns. Never resume
+            # sampling from these observations in a newly created physics scene.
+            state['obs'] = self.obs
+            return state
         
         state['rnn_states'] = self.rnn_states
         state['dones'] = self.dones
@@ -713,13 +767,24 @@ class A2CBase(BaseAlgorithm):
 
     def set_full_state_weights(self, weights, set_epoch=True):
 
+        if self.resume_at_episode_boundary:
+            self._validate_episode_resume(weights)
         self.set_weights(weights)
         if set_epoch:
             self.epoch_num = weights['epoch']
             self.frame = weights['frame']
 
         if self.has_central_value:
-            self.central_value_net.load_state_dict(weights['assymetric_vf_nets'])
+            critic = self.central_value_net
+            critic.load_state_dict(weights['assymetric_vf_nets'])
+            if 'central_value_train' in weights:
+                saved = weights['central_value_train']
+                critic.optimizer.load_state_dict(saved['optimizer'])
+                critic.lr = saved['lr']
+                if set_epoch:
+                    critic.epoch_num, critic.frame = saved['epoch'], saved['frame']
+            else:
+                print("WARNING: legacy checkpoint lacks critic Adam, learning rate, epoch and frame")
 
         self.optimizer.load_state_dict(weights['optimizer'])
         self.last_lr = weights['optimizer']['param_groups'][0]['lr']
@@ -742,16 +807,18 @@ class A2CBase(BaseAlgorithm):
             env_state = weights.get('env_state', None)
             self.vec_env.set_env_state(env_state)
 
-        # Skip loading if the shapes don't match
-        SKIP = "current_rewards" not in weights or weights["current_rewards"].shape[0] != self.num_actors
-        if SKIP:
-            print("Skipping loading of many things in a2c_common.set_full_state_weights because the shapes don't match")
-            print(f"self.num_actors = {self.num_actors}, weights['current_rewards'].shape = {weights['current_rewards'].shape if 'current_rewards' in weights else 'not in weights'}")
-
-        for key in ['rnn_states', 'dones', 'obs', 'current_rewards', 'current_shaped_rewards', 'current_lengths']:
-            if key in weights:
-                if not SKIP:
+        rollout = ('rnn_states', 'dones', 'obs', 'current_rewards', 'current_shaped_rewards', 'current_lengths')
+        if self.resume_at_episode_boundary:
+            # A newly constructed physics scene cannot continue a partial rollout.
+            # init_tensors and env_reset will create matching observations and h/c.
+            for key in rollout:
+                setattr(self, key, None)
+        elif 'current_rewards' in weights and weights['current_rewards'].shape[0] == self.num_actors:
+            for key in rollout:
+                if key in weights:
                     setattr(self, key, weights[key])
+        else:
+            print("Skipping rollout state: environment count differs or no episode data was saved.")
         
         if self.intr_reward_model is not None:
             if 'intr_reward_model' in weights:
@@ -1532,6 +1599,9 @@ class ContinuousA2CBase(A2CBase):
             self.central_value_net.update_dataset(dataset_dict)
 
     def train(self):
+        if ((self.max_epochs != -1 and self.epoch_num >= self.max_epochs)
+                or (self.max_frames != -1 and self.frame >= self.max_frames)):
+            return self.last_mean_rewards, self.epoch_num
         self.init_tensors()
         start_time = time.time()
         total_time = 0
@@ -1586,6 +1656,19 @@ class ContinuousA2CBase(A2CBase):
                 if self.has_soft_aug:
                     self.writer.add_scalar('losses/aug_loss', np.mean(aug_losses), frame)
 
+                # All snapshots from this epoch must agree, including a rolling
+                # checkpoint written in the same epoch as a new best.
+                new_best = False
+                mean_reward = None
+                if self.game_rewards.current_size > 0:
+                    mean_rewards = self.game_rewards.get_mean()
+                    mean_reward = float(mean_rewards[0])
+                    new_best = epoch_num >= 10 and mean_reward > self.last_mean_rewards
+                    if new_best:
+                        self.last_mean_rewards = mean_reward
+                if self.checkpoint_log:
+                    self.checkpoint_log.epoch(epoch_num, frame, self.frame, mean_reward, self.vec_env.success_tolerance)
+
                 if self.multi_gpu:
                     # gather state from all gpus
                     state = self.get_full_state_weights()
@@ -1596,7 +1679,6 @@ class ContinuousA2CBase(A2CBase):
                     all_state_dict = None
 
                 if self.game_rewards.current_size > 0:
-                    mean_rewards = self.game_rewards.get_mean()
                     mean_shaped_rewards = self.game_shaped_rewards.get_mean()
                     mean_lengths = self.game_lengths.get_mean()
                     self.mean_rewards = mean_rewards[0]
@@ -1642,24 +1724,21 @@ class ContinuousA2CBase(A2CBase):
 
                     if self.save_freq > 0:
                         if int(math.sqrt(epoch_num // self.save_freq)) ** 2 == epoch_num // self.save_freq and epoch_num % self.save_freq == 0:
-                            self.save(os.path.join(self.nn_dir, 'last_' + checkpoint_name), all_state_dict)
+                            self.save(os.path.join(self.nn_dir, 'last_' + checkpoint_name), all_state_dict, kind='history')
                         if epoch_num % 200 == 0:    
                             torch_ext.safe_filesystem_op(os.makedirs, os.path.join(self.experiment_dir, 'last'), exist_ok=True)
-                            if os.path.exists(os.path.join(self.experiment_dir, 'last', 'model.pth')):
-                                os.system(f"cp {os.path.join(self.experiment_dir, 'last', 'model.pth')} {os.path.join(self.experiment_dir, 'last', 'model.pth.old')}")
-                            self.save(os.path.join(self.experiment_dir, 'last', 'model'), all_state_dict)
+                            self.save(os.path.join(self.experiment_dir, 'last', 'model'), all_state_dict, kind='last')
 
-                    if mean_rewards[0] > self.last_mean_rewards and epoch_num >= 10:
+                    if new_best:
                         print('saving next best rewards: ', mean_rewards)
-                        self.last_mean_rewards = mean_rewards[0]
-                        self.save(os.path.join(self.nn_dir, self.config['name']), all_state_dict)
+                        self.save(os.path.join(self.nn_dir, self.config['name']), all_state_dict, kind='best')
                         torch_ext.safe_filesystem_op(os.makedirs, os.path.join(self.experiment_dir, 'best'), exist_ok=True)
                         torch_ext.safe_symlink(os.path.relpath(os.path.join(self.nn_dir, self.config['name'] + '.pth'), start=os.path.join(self.experiment_dir, 'best')), os.path.join(self.experiment_dir, 'best', 'model.pth'))
 
                         if 'score_to_win' in self.config:
                             if self.last_mean_rewards > self.config['score_to_win']:
                                 print('Maximum reward achieved. Network won!')
-                                self.save(os.path.join(self.nn_dir, checkpoint_name), all_state_dict)
+                                self.save(os.path.join(self.nn_dir, checkpoint_name), all_state_dict, kind='score_to_win')
                                 should_exit = True
 
                 if epoch_num >= self.max_epochs and self.max_epochs != -1:
@@ -1668,7 +1747,7 @@ class ContinuousA2CBase(A2CBase):
                         mean_rewards = -np.inf
 
                     self.save(os.path.join(self.nn_dir, 'last_' + self.config['name'] + '_ep_' + str(epoch_num) \
-                        + '_rew_' + str(mean_rewards).replace('[', '_').replace(']', '_')), all_state_dict)
+                        + '_rew_' + str(mean_rewards).replace('[', '_').replace(']', '_')), all_state_dict, kind='final_epoch')
                     print('MAX EPOCHS NUM!')
                     should_exit = True
 
@@ -1678,7 +1757,7 @@ class ContinuousA2CBase(A2CBase):
                         mean_rewards = -np.inf
 
                     self.save(os.path.join(self.nn_dir, 'last_' + self.config['name'] + '_frame_' + str(self.frame) \
-                        + '_rew_' + str(mean_rewards).replace('[', '_').replace(']', '_')), all_state_dict)
+                        + '_rew_' + str(mean_rewards).replace('[', '_').replace(']', '_')), all_state_dict, kind='final_frame')
                     print('MAX FRAMES NUM!')
                     should_exit = True
 

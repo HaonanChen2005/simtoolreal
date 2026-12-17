@@ -294,10 +294,13 @@ def register_rlgames_env(
         wrapper_cls = _DAggerRlGamesVecEnvWrapper
 
     wrapped = wrapper_cls(env, rl_device, clip_obs, clip_actions)
-    vecenv.register(
-        "IsaacRlgWrapper",
-        lambda config_name, num_actors, **kw: RlGamesGpuEnv(config_name, num_actors, **kw),
-    )
+    env_type = RlGamesGpuEnv
+    profile = getattr(env.unwrapped, "robot_profile", None)
+    if getattr(profile, "name", None) == "m6s-wuji" and env.unwrapped.cfg.termination.eval_success_tolerance is None:
+        from .m6s_training_env import M6STrainingEnv
+
+        env_type = M6STrainingEnv
+    vecenv.register("IsaacRlgWrapper", env_type)
     env_configurations.register(
         name,
         {
