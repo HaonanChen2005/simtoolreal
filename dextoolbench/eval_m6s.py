@@ -4,7 +4,10 @@ from __future__ import annotations
 
 import argparse
 from dataclasses import asdict
+import gzip
+from itertools import groupby
 import json
+import math
 from pathlib import Path
 import subprocess
 import sys
@@ -13,6 +16,7 @@ from dextoolbench.eval_inputs import B20_SHA256, InputFile, check_evaluation_out
 from dextoolbench.eval_isaacsim import load_m6s_policy
 from dextoolbench.prepare_sources import TASKS
 from dextoolbench.trial_report import summarize
+from simtoolreal_shared.task_progress import SIMULATION, keypoint_distance, valid_pose
 
 
 def prepare_campaign(
@@ -60,6 +64,116 @@ def _write(path: Path, contents: dict) -> None:
         json.dump(contents, stream, indent=2, allow_nan=False)
 
 
+def _same_pose(actual: list, goal: list) -> bool:
+    # The simulator stores float32 poses and may reverse a quaternion's sign.
+    return (
+        valid_pose(actual) and math.isclose(math.hypot(*actual[3:]), 1, abs_tol=1e-5)
+        and keypoint_distance(actual, goal) <= 2e-6
+    )
+
+
+def _check_goals(row: dict, trace: list, goals: list) -> None:
+    reached, steps = row["goals_reached"], row["policy_steps"]
+    reasons = row["termination_reason"].split("+")
+    if row["status"] == "aborted":
+        valid = reasons == ["operator_stop"]
+    else:
+        valid = (
+            len(reasons) == len(set(reasons))
+            and set(reasons) <= {"fall", "hand_far", "timeout", "max_successes"}
+            and ("max_successes" in reasons) == (reached == len(goals))
+            and not ("max_successes" in reasons and "timeout" in reasons)
+        )
+    if not valid:
+        raise ValueError(f"Inconsistent termination in trial {row['trial']}")
+    previous = None
+    for index, entry in enumerate(trace, 1):
+        distance, arrival = entry["minimum_distance_m"], entry["arrival_policy_step"]
+        if (
+            entry["goal_index"] != index or index > len(goals)
+            or not _same_pose(entry["pose"], goals[index - 1])
+            or entry["activated_after_policy_step"] != previous
+            or type(distance) not in (int, float) or not math.isfinite(distance) or distance < 0
+            or SIMULATION.accepts(distance) != (index <= reached)
+        ):
+            raise ValueError(f"Invalid goal {index} in trial {row['trial']}")
+        if index <= reached:
+            # A single hit advances the target, so the arrival is the minimum.
+            if (
+                type(arrival) is not int or not 0 <= arrival <= steps
+                or previous is not None and arrival <= previous
+                or entry["arrival_distance_m"] != distance
+            ):
+                raise ValueError(f"Invalid goal arrival in trial {row['trial']}")
+            previous = arrival
+        elif arrival is not None or entry["arrival_distance_m"] is not None:
+            raise ValueError("Unexpected arrival for an unreached goal")
+    # A simultaneous hit and termination does not activate the next goal.
+    if len(trace) != reached + int(previous != steps):
+        raise ValueError(f"Inconsistent final goal in trial {row['trial']}")
+
+
+def _check_motion(stream, row: dict, trace: list, goals: list) -> None:
+    # At step 0 the zero-action warm-up has just finished. The terminal
+    # sample is in the goal trace only: Isaac has already reset the scene.
+    active = 0
+    for step in range(row["policy_steps"]):
+        frame = json.loads(next(stream, "{}"))
+        if frame.get("trial") != row["trial"] or frame.get("step") != step:
+            raise ValueError(f"Missing motion in trial {row['trial']}, step {step}")
+        entry = trace[active]
+        distance, pose = frame["distance_m"], frame["object_pose"]
+        hit = SIMULATION.accepts(distance)
+        if (
+            frame["goal_index"] != active + 1 or frame["action_goal_index"] != active + 1 + int(hit)
+            or hit != (entry["arrival_policy_step"] == step)
+            or not math.isfinite(distance) or distance < entry["minimum_distance_m"]
+            or hit and distance != entry["arrival_distance_m"]
+            or not valid_pose(pose) or not math.isclose(math.hypot(*pose[3:]), 1, abs_tol=1e-5)
+            or abs(keypoint_distance(pose, goals[active]) - distance) > 1e-5
+            or any(len(frame[k]) != n or not all(map(math.isfinite, frame[k]))
+                   for k, n in (("q_rad", 27), ("actor", 134), ("action", 27)))
+        ):
+            raise ValueError(f"Motion disagrees with goal {active + 1} at trial {row['trial']}, step {step}")
+        active += int(hit)
+
+
+def _check_formal_trace(data: dict, motion: Path) -> None:
+    inputs = data["inputs"]
+    for source in (inputs["object_urdf"], inputs["visual_mesh"], inputs["grasp_box"],
+                   inputs["table_urdf"], *inputs["collision_meshes"]):
+        InputFile.verify(source)
+    path = InputFile.verify(inputs["trajectory"])
+    trajectory = json.loads(path.read_text())
+    start, goals = trajectory["start_pose"], trajectory["goals"]
+    start[2] += 0.03
+    scale = json.loads(Path(inputs["grasp_box"]["path"]).read_text())["policy_scale"]
+    if (
+        inputs["z_offset_m"] != 0.03 or inputs["start_pose"] != start
+        or inputs["first_goal"] != goals[0] or inputs["last_goal"] != goals[-1]
+        or inputs["policy_scale"] != scale
+    ):
+        raise ValueError("Simulation start, goals or grasp scale differ from the released inputs")
+    for reset in data["resets"]:
+        if (
+            reset["object_urdf"] != inputs["object_urdf"]["path"]
+            or reset["collision_shapes"] != len(inputs["collision_meshes"])
+            or not _same_pose(reset["start_pose"], start) or not _same_pose(reset["first_goal"], goals[0])
+            or not all(math.isclose(a, b, abs_tol=1e-6) for a, b in zip(reset["policy_scale"], scale, strict=True))
+        ):
+            raise ValueError(f"Unexpected tool or pose at reset {reset['trial']}")
+    by_trial = groupby(data["goal_trace"], key=lambda event: event["trial"])
+    with gzip.open(motion, "rt", encoding="utf-8") as stream:
+        for number, (row, (trial, events)) in enumerate(zip(data["trials"], by_trial, strict=True), 1):
+            if trial != number or row["trial"] != trial or row["status"] == "missing":
+                raise ValueError(f"Missing or reordered goal trace in trial {number}")
+            trace = list(events)
+            _check_goals(row, trace, goals)
+            _check_motion(stream, row, trace, goals)
+        if next(stream, None) is not None:
+            raise ValueError("Extra motion after the last trial")
+
+
 def _verified_result(plan: dict, task: str) -> Path:
     item = plan["tasks"][task]
     path = Path(item["path"])
@@ -76,7 +190,20 @@ def _verified_result(plan: dict, task: str) -> Path:
         or [(r["trial"], r["seed"]) for r in data["resets"]] != list(enumerate(seeds, 1))
     ):
         raise ValueError(f"{path}: evaluation conditions differ from the original plan")
-    InputFile.verify(run["motion"])
+    motion = InputFile.verify(run["motion"])
+    if plan["scope"] == "formal_sim":
+        if run.get("trace_goals") is not True or not data.get("goal_trace"):
+            raise ValueError(f"{path}: missing goal trace")
+        folder = Path(plan["output_dir"]) / task
+        if (
+            run["output_dir"] != str(folder) or path.resolve() != folder / "eval.json"
+            or motion.resolve() != folder / "motion.jsonl.gz"
+        ):
+            raise ValueError(f"{path}: expected a separate formal task and motion file")
+        try:
+            _check_formal_trace(data, motion)
+        except (EOFError, OSError, KeyError, IndexError, TypeError, ValueError) as error:
+            raise ValueError(f"{motion}: {error}") from error
     return path
 
 
@@ -89,6 +216,7 @@ def campaign_report(plan: dict) -> dict:
     seeds = plan["trial_seeds"]
     if (
         plan["scope"] not in ("checkpoint", "formal_sim") or plan["diagnostic_only"] is not False
+        or plan.get("test_only")
         or set(plan["tasks"]) != set(TASKS) or inputs["dataset"]["sha256"] != B20_SHA256
         or not seeds or seeds != list(range(seeds[0], seeds[0] + len(seeds)))
         or policy["group_id"] != 0 or policy["diagnostic_only"] is not False
@@ -116,10 +244,14 @@ def verify_formal_campaign(campaign_path: Path) -> dict:
     if plan.get("scope") != "formal_sim":
         raise ValueError("Expected a formal_sim campaign")
     try:
+        if campaign_path.resolve() != Path(plan["output_dir"]) / "campaign.json":
+            raise ValueError("Use the original campaign.json and plan.json")
         report = campaign_report(plan)
     except (AttributeError, KeyError, IndexError, TypeError) as error:
         raise ValueError(f"{campaign_path}: invalid formal campaign field {error}") from error
-    if InputFile.read(campaign_path).json_object() != report:
+    # Python equality would silently accept false in place of SAPG group 0.
+    saved = InputFile.read(campaign_path).json_object()
+    if json.dumps(saved, sort_keys=True, allow_nan=False) != json.dumps(report, sort_keys=True, allow_nan=False):
         raise ValueError(f"{campaign_path}: summary differs from raw trials")
     return report
 
@@ -154,7 +286,18 @@ def run_campaign(plan: dict, *, launcher=subprocess.run) -> None:
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description=__doc__, allow_abbrev=False)
+    parser = argparse.ArgumentParser(
+        description=__doc__, allow_abbrev=False,
+        epilog="To recheck a completed formal run, use eval_m6s verify PATH/TO/campaign.json.",
+    )
+    if sys.argv[1:2] == ["verify"]:
+        parser.add_argument("campaign", type=Path, help="Formal campaign.json with adjacent plan.json")
+        args = parser.parse_args(sys.argv[2:])
+        try:
+            print(json.dumps(verify_formal_campaign(args.campaign), indent=2, allow_nan=False))
+        except (OSError, ValueError) as exc:
+            parser.error(str(exc))
+        return
     parser.add_argument("--scope", choices=("regression", "checkpoint", "formal_sim"), required=True)
     parser.add_argument("--run-id", required=True)
     for key in ("dataset", "m6s-usd", "config-path", "checkpoint-path", "output-dir"):
