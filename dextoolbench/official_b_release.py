@@ -355,7 +355,7 @@ def verify_task(root: Path, work: Path, task: str, track: Path, path: Path) -> d
         "table_normal_tilt_deg": trajectory["calibration"].get("table_normal_tilt_deg"),
         "box_size_m": box["size_m"],
         "box_center_H_m": box["center_m"],
-        "box_axes_H": box["R_H_box"],
+        "box_axes_H": box.get("R_H_box", np.eye(3).tolist()),
         "official_box_size_m": [scale * 0.04 for scale in official.policy_scale],
         "collision_parts": len(evaluation.collision_meshes),
         "official_collision_parts": len(official.collision_meshes),
