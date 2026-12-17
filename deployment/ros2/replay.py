@@ -1,0 +1,207 @@
+"""Replay time-stamped M6S/Wuji samples through the four offline ROS 2 nodes."""
+
+from __future__ import annotations
+
+import argparse
+import hashlib
+import json
+import math
+import time
+from pathlib import Path
+
+from omegaconf import OmegaConf
+from rclpy.executors import SingleThreadedExecutor
+from sensor_msgs.msg import JointState
+
+from .isolation import offline_session, verify_graph
+from .nodes import (
+    GoalNode,
+    PerceptionNode,
+    PolicyNode,
+    RobotNode,
+    WujiPolicy,
+    check_goals,
+    header,
+    new_report,
+    pose_array,
+    stamp_ns,
+)
+
+
+class ReplayPerception(PerceptionNode):
+    """Publish corrupt test packets unchanged to exercise both independent receivers."""
+
+    def publish_sample(self, stamp, poses, frame="task"):
+        msg = pose_array(stamp, poses, frame)
+        try:
+            self.check("tool", msg)
+            self.remember("tool", msg)
+        except ValueError as exc:
+            self.reject("tool", str(exc), stamp)
+        self.tool.publish(msg)
+
+
+class ReplayGoal(GoalNode):
+    """Drop or alter the outgoing goal while keeping its source tool packet intact."""
+
+    def __init__(self, session, report, goals):
+        super().__init__(session, report, goals)
+        self.faults = {}
+
+    def send_goal(self, stamp, poses):
+        fault = self.faults.pop(stamp, {})
+        if fault is None:
+            self.report["drops"].append({"stream": "goal", "stamp_ns": stamp})
+            return
+        stamp += round(fault.get("offset_ms", 0) * 1e6)
+        super().send_goal(stamp, fault.get("poses", poses))
+
+
+class ReplayPolicy(PolicyNode):
+    """Corrupt selected outgoing packets only when a replay requests a fault."""
+
+    def __init__(self, session, report, policy):
+        super().__init__(session, report, policy)
+        self.faults = {}
+
+    def send_target(self, msg):
+        stamp = stamp_ns(msg)
+        if stamp in self.faults:
+            fault = self.faults.pop(stamp)
+            if fault is None:
+                self.report["drops"].append({"stream": "target", "stamp_ns": stamp})
+                return
+            patch = dict(fault)
+            stamp += round(patch.pop("offset_ms", 0) * 1e6)
+            msg.header = header(stamp, patch.pop("frame", "task"))
+            for field, values in patch.items():
+                if field not in ("name", "position", "velocity", "effort"):
+                    raise ValueError(f"Unsupported target fault {field}")
+                setattr(msg, field, values)
+        super().send_target(msg)
+
+
+def spin_until(executor, deadline_ns):
+    while (remaining := deadline_ns - time.monotonic_ns()) > 0:
+        executor.spin_once(timeout_sec=remaining / 1e9)
+
+
+def run_replay(recording, *, config, checkpoint, urdf, group_id):
+    check_goals(recording["goals"])
+    if not recording["samples"] or not 0 < recording["tail_ms"] < math.inf:
+        raise ValueError("Expected a non-empty recording and a positive drain interval")
+    previous = -1
+    for sample in recording["samples"]:
+        at_ms = sample["at_ms"]
+        if not 0 <= at_ms < math.inf or round(at_ms * 1e6) <= previous:
+            raise ValueError("Sample delivery times must be finite, nonnegative and strictly increasing")
+        previous = round(at_ms * 1e6)
+    policy = WujiPolicy(
+        config=config, checkpoint=checkpoint, urdf=urdf, group_id=group_id, box_size_m=recording["box_size_m"]
+    )
+    with offline_session() as session:
+        report = new_report(session)
+        report["policy"] = {
+            "profile": policy.profile.name,
+            "cpu_lstm": "native",
+            "group_id": policy.player.group_id,
+            "epoch": int(policy.player.epoch),
+            "frame": int(policy.player.frame),
+            "base_pose": policy.base_pose,
+            "box_size_m": policy.box_size_m,
+        }
+        executor = SingleThreadedExecutor(context=session.context)
+        perception = ReplayPerception(session, report)
+        goal_type = ReplayGoal if any("goal_fault" in row for row in recording["samples"]) else GoalNode
+        actor_type = (
+            ReplayPolicy if any("target_fault" in row for row in recording["samples"]) else PolicyNode
+        )
+        goal = goal_type(session, report, recording["goals"])
+        actor = actor_type(session, report, policy)
+        robot = RobotNode(session, report, policy.profile)
+        nodes = (perception, goal, actor, robot)
+        try:
+            for node in nodes:
+                executor.add_node(node)
+            spin_until(executor, time.monotonic_ns() + 50_000_000)
+            report["graph"] = verify_graph(
+                perception,
+                {
+                    "tool": ("geometry_msgs/msg/PoseArray", "perception", ("goal", "policy", "robot")),
+                    "goal": ("geometry_msgs/msg/PoseArray", "goal", ("policy", "robot")),
+                    "feedback": ("sensor_msgs/msg/JointState", "robot", ("policy", "robot")),
+                    "target": ("sensor_msgs/msg/JointState", "policy", ("robot",)),
+                },
+            )
+            start = time.monotonic_ns()
+            epoch = perception.get_clock().now().nanoseconds
+            report.update(epoch_ns=epoch, start_monotonic_ns=start)
+            for sample in recording["samples"]:
+                delta = round(sample["at_ms"] * 1e6)
+                spin_until(executor, start + delta)
+                if "tool" in sample:
+                    tool = dict(sample["tool"])
+                    stamp = epoch + delta + round(tool.pop("offset_ms", 0) * 1e6)
+                    if isinstance(goal, ReplayGoal) and "goal_fault" in sample:
+                        goal.faults[stamp] = sample["goal_fault"]
+                    perception.publish_sample(stamp, **tool)
+                if "feedback" in sample:
+                    # Use a constant phase relative to each sample, including
+                    # feedback-only frames between consecutive camera samples.
+                    spin_until(executor, start + delta + 2_000_000)
+                    feedback = dict(sample["feedback"])
+                    stamp = epoch + delta + round(feedback.pop("offset_ms", 0) * 1e6)
+                    if isinstance(actor, ReplayPolicy) and "target_fault" in sample:
+                        actor.faults[stamp] = sample["target_fault"]
+                    robot.feedback.publish(
+                        JointState(header=header(stamp, feedback.pop("frame", "task")), **feedback)
+                    )
+            spin_until(executor, time.monotonic_ns() + round(recording["tail_ms"] * 1e6))
+            report["end_monotonic_ns"] = time.monotonic_ns()
+        finally:
+            executor.shutdown()
+            for node in nodes:
+                node.destroy_node()
+        return report
+
+
+def replay_file(source, output, *, config, checkpoint, urdf, group_id):
+    """Keep the exact source file and the selected policy identity alongside the event trace."""
+    source, output = Path(source), Path(output)
+    if output.exists():
+        raise FileExistsError(output)
+    usd = Path(OmegaConf.load(config).env.assets.m6s_usd).resolve(strict=True)
+
+    def describe(path):
+        path = Path(path).resolve(strict=True)
+        with path.open("rb") as file:
+            return {"path": str(path), "sha256": hashlib.file_digest(file, "sha256").hexdigest()}
+
+    inputs = {
+        "recording": source,
+        "config": config,
+        "checkpoint": checkpoint,
+        "urdf": urdf,
+        "usd": usd,
+        "model": usd.with_name("model.json"),
+    }
+    sources = {key: describe(path) for key, path in inputs.items()}
+    report = run_replay(
+        json.loads(source.read_text()), config=config, checkpoint=checkpoint, urdf=urdf, group_id=group_id
+    )
+    report["sources"] = sources
+    with output.open("x") as file:
+        json.dump(report, file, allow_nan=False, indent=2)
+        file.write("\n")
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    for key in ("source", "output", "config", "checkpoint", "urdf"):
+        parser.add_argument("--" + key, type=Path, required=True)
+    parser.add_argument("--group-id", type=int, required=True)
+    replay_file(**vars(parser.parse_args()))
+
+
+if __name__ == "__main__":
+    main()
