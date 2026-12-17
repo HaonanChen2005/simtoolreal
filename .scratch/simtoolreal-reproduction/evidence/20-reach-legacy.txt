@@ -1,0 +1,172 @@
+e000010 config 27fba1a56de716a28d4662ac23630ff3c9c59a276ce0514467268047f78a85b9 checkpoint 6ec31d6297f39b944e0e7fda4367a38e42c9a2c3585040095eb434fddabf1dc1
+e000016 config 27fba1a56de716a28d4662ac23630ff3c9c59a276ce0514467268047f78a85b9 checkpoint b071e0eeed1443c50acfb1add259ba0ca50419d53620c7a72ba5e8439f2deae8
+evaluator historical, missing terminal poses
+nominal [-0.35 -0.1   0.68] [0.35 0.2  1.05] z jitter 0.01
+fixed reward size [0.141, 0.03025, 0.0271] scale 1.5
+object reset XYZ half-width 0.1 0.1 0.0
+shoulder [-0.06969365  0.54958299  1.121     ] wrist [[0.06923664 0.24043006 0.92901864]] grip reference [[0.09       0.07999993 0.76399998]]
+#13 known pose FK max error m 1.0654647358263728e-06 N 1151
+wrist and #13 grip-reference upper radii 0.6020794723418887 0.8331640874120156
+moving collision hulls 59 fingers {'thumb': np.float64(0.8733414713818026), 'index': np.float64(0.9221115747014316), 'middle': np.float64(0.9251232848955259), 'ring': np.float64(0.9176244198916528), 'pinky': np.float64(0.9041579443125012)}
+hammer/claw_hammer/swing_down # 37 outside 14 over reference 0 over thumb box 0 max r and box 0.68497 0.66309
+hammer/claw_hammer/swing_side # 40 outside 3 over reference 0 over thumb box 0 max r and box 0.69484 0.67088
+hammer/mallet_hammer/swing_down # 36 outside 5 over reference 0 over thumb box 0 max r and box 0.693 0.66875
+hammer/mallet_hammer/swing_side # 33 outside 5 over reference 0 over thumb box 0 max r and box 0.66505 0.64285
+marker/sharpie_marker/draw_smile # 36 outside 1 over reference 0 over thumb box 0 max r and box 0.70956 0.68837
+marker/sharpie_marker/write_c jumps over 90 degrees 2 max long-axis change on jumps 5.34044155370179
+marker/sharpie_marker/write_c # 25 outside 3 over reference 0 over thumb box 0 max r and box 0.72616 0.69923
+marker/staples_marker/draw_smile jumps over 90 degrees 1 max long-axis change on jumps 1.0309872666599076
+marker/staples_marker/draw_smile # 49 outside 3 over reference 0 over thumb box 0 max r and box 0.68873 0.6693
+marker/staples_marker/write_c # 29 outside 1 over reference 0 over thumb box 0 max r and box 0.73829 0.72226
+eraser/flat_eraser/wipe_smile # 33 outside 2 over reference 0 over thumb box 0 max r and box 0.71573 0.68198
+eraser/flat_eraser/wipe_c # 35 outside 21 over reference 0 over thumb box 0 max r and box 0.76667 0.72842
+eraser/handle_eraser/wipe_smile # 30 outside 1 over reference 0 over thumb box 0 max r and box 0.71514 0.66609
+eraser/handle_eraser/wipe_c # 31 outside 1 over reference 0 over thumb box 0 max r and box 0.71569 0.67083
+brush/blue_brush/sweep_forward # 34 outside 19 over reference 5 over thumb box 0 max r and box 0.86515 0.84954
+brush/blue_brush/sweep_right # 22 outside 1 over reference 0 over thumb box 0 max r and box 0.71288 0.68361
+brush/red_brush/sweep_forward # 38 outside 28 over reference 5 over thumb box 0 max r and box 0.87861 0.85528
+brush/red_brush/sweep_right # 38 outside 29 over reference 15 over thumb box 4 max r and box 0.90467 0.88312
+spatula/flat_spatula/serve_plate # 33 outside 13 over reference 0 over thumb box 0 max r and box 0.71959 0.7004
+spatula/flat_spatula/flip_over # 46 outside 10 over reference 0 over thumb box 0 max r and box 0.71067 0.67483
+spatula/spoon_spatula/serve_plate # 48 outside 2 over reference 0 over thumb box 0 max r and box 0.71187 0.68178
+spatula/spoon_spatula/flip_over # 40 outside 3 over reference 0 over thumb box 0 max r and box 0.73182 0.70397
+screwdriver/long_screwdriver/spin_vertical jumps over 90 degrees 14 max long-axis change on jumps 10.081928741635695
+screwdriver/long_screwdriver/spin_vertical # 100 outside 2 over reference 0 over thumb box 0 max r and box 0.74117 0.69644
+screwdriver/long_screwdriver/spin_horizontal # 31 outside 1 over reference 0 over thumb box 0 max r and box 0.69631 0.66083
+screwdriver/short_screwdriver/spin_vertical jumps over 90 degrees 10 max long-axis change on jumps 8.528280423636296
+screwdriver/short_screwdriver/spin_vertical # 76 outside 2 over reference 0 over thumb box 0 max r and box 0.74095 0.6903
+screwdriver/short_screwdriver/spin_horizontal jumps over 90 degrees 1 max long-axis change on jumps 7.260121453651041
+screwdriver/short_screwdriver/spin_horizontal # 38 outside 1 over reference 0 over thumb box 0 max r and box 0.70277 0.65904
+B 958 ranges [-0.32442499 -0.23526664  0.59279086] [0.25583881 0.19374034 0.86599572] first z 0.6360174871701275 0.6538049653296174
+dz 0 axis counts [  0  39 152] union 171 first 24
+dz 0.01 axis counts [  0  39 121] union 140 first 24
+distance ranges 0.5166132268774121 0.9046736672900255 first 0.665054439567699 0.7318240119598068
+beyond #13 reference 25 beyond +15mm 19
+official 954 ranges [-0.31508759 -0.24225948  0.6142625 ] [0.2580494  0.21303723 0.87429895] first z 0.6503780147508085 0.6717288299036839
+dz 0 axis counts [  0  53 144] union 164 first 24
+dz 0.01 axis counts [  0  53 103] union 126 first 23
+distance ranges 0.5265014349172654 0.9129129987998058 first 0.6581539971850254 0.7242944607449242
+beyond #13 reference 25 beyond +15mm 19
+B steps n, >100mm, >90deg, max m, max deg [934.   0.  28.] [9.85026690e-02 1.79624721e+02]
+B starts out of XY reset 5
+B first relative z 0.11047629429926564 0.11631635440869514
+B box offset min/max 0.0012154393505074842 0.016156418351665307
+B max start shoulder distance before 30mm offset 0.8043633754927788
+B >90 degrees vs official 28 4
+B max step 60 shoulder distance 0.8162385536406748
+e000010
+thumb_steps min, median, max 0 0.0 0
+other_finger_steps min, median, max 0 0.0 0
+thumb_plus_other_steps min, median, max 0 0.0 0
+peak_fingers min, median, max 0 0.0 0
+palm_steps min, median, max 0 0.0 0
+arm_steps min, median, max 0 0.0 0
+overlap_steps min, median, max 0 0.0 0
+first_overlap_step min, median, max -1 -1.0 -1
+last_overlap_step min, median, max -1 -1.0 -1
+longest_overlap_steps min, median, max 0 0.0 0
+surface_gap0_m min, median, max 0.10238882922213104 0.15911029391764112 0.17975055749647423
+surface_gap_after_m min, median, max 0.10599272865051247 0.16304168787215972 0.1835717795839214
+closest_step min, median, max 1 1.0 8
+pad0_m min, median, max 0.13794669363187573 0.1945333421658676 0.2501527861685104
+pad_after_m min, median, max 0.1410968746449383 0.19845992126635265 0.25213429040326335
+max_z_from_reset_m min, median, max -0.005620360374450684 -0.005620360374450684 -0.005620360374450684
+peak_clearance_after_1s_m min, median, max -0.0010273514885298374 -0.0003886666091832969 -2.448708600777394e-05
+peak_clearance_step min, median, max 60 60.0 351
+max_xy_from_1s_m min, median, max 0.0 0.0 0.002954205979802128
+max_z_from_1s_m min, median, max 0.0 0.0 3.7550926208496094e-06
+n sum 14378
+actions sum 14378
+terminal sum 0
+min_z_gap min, median, max 0.09731156520710493 0.14377905765096216 0.16119431087528024
+argmin_z_gap min, median, max 0 0.0 0
+gap0 min, median, max 0.09731156520710493 0.14377905765096216 0.16119431087528024
+gap_after min, median, max 0.10142539851586241 0.14788751130083377 0.16531597217132066
+gap_last min, median, max 0.1607706732112052 0.18589012767533614 0.22460887025557918
+min_arm_hand_z min, median, max 0.736082457788039 0.7486702170007937 0.7487953038106131
+max_tool_z min, median, max 0.5889959291298382 0.6064111823541563 0.6528786747980135
+tip_mean0 min, median, max 0.15488370322791184 0.19266848891160698 0.26709531964800126
+tip_meanbest min, median, max 0.157014957866653 0.19614869243059047 0.26938029091840204
+tip_meanend min, median, max 0.24061981095328616 0.2765371498275889 0.36237935718679365
+ref_z_change min, median, max -0.009722179236957285 0.02121861616231019 0.036079446471307786
+ref_z_min min, median, max -0.009722179236957285 -2.7850628591175042e-05 -1.620434805404969e-05
+palm_z_change min, median, max -0.009362457192571894 0.021171632255989448 0.03543017752507305
+palm_z_min min, median, max -0.009362457192571894 -2.5290655492116176e-05 -1.4874054256375224e-05
+arm_abs_change min, median, max 0.12537741661071777 0.16585947573184967 0.20502027869224548
+hand_err min, median, max 8.576765030820499e-07 1.0127532370572293e-06 1.176476195686233e-06
+kp_err min, median, max 5.0413064722754086e-08 7.414475884648386e-08 1.331019461314753e-07
+score_err min, median, max 1.4340171869409168e-08 2.7538063801513246e-08 6.767314413014258e-08
+post_warmup_hits sum 0
+warmup_hits sum 2
+paired_states sum 14378
+same_object_frames sum 14378
+max_position_difference_m min, median, max 0.0 0.0 0.0
+max_orientation_difference_deg min, median, max 0.0 0.0 0.0
+first_action_max_delta min, median, max 0.0 0.0 0.0
+e000016
+thumb_steps min, median, max 0 0.0 0
+other_finger_steps min, median, max 0 0.0 0
+thumb_plus_other_steps min, median, max 0 0.0 0
+peak_fingers min, median, max 0 0.0 0
+palm_steps min, median, max 0 0.0 0
+arm_steps min, median, max 0 0.0 0
+overlap_steps min, median, max 0 0.0 0
+first_overlap_step min, median, max -1 -1.0 -1
+last_overlap_step min, median, max -1 -1.0 -1
+longest_overlap_steps min, median, max 0 0.0 0
+surface_gap0_m min, median, max 0.10238882922213104 0.15911029391764112 0.17975055749647423
+surface_gap_after_m min, median, max 0.1060046719658824 0.16284039429671643 0.17755430898946492
+closest_step min, median, max 1 1.0 598
+pad0_m min, median, max 0.13794669363187573 0.1945333421658676 0.2501527861685104
+pad_after_m min, median, max 0.1411362805421595 0.19846477718340388 0.21918315121208862
+max_z_from_reset_m min, median, max -0.005620360374450684 -0.005620360374450684 -0.005620360374450684
+peak_clearance_after_1s_m min, median, max -0.0010273514885298374 -0.0003886666091832969 -2.448708600777394e-05
+peak_clearance_step min, median, max 60 60.0 585
+max_xy_from_1s_m min, median, max 0.0 0.0 0.0029550063566703383
+max_z_from_1s_m min, median, max 0.0 0.0 3.7550926208496094e-06
+n sum 14378
+actions sum 14378
+terminal sum 0
+min_z_gap min, median, max 0.09731156520710493 0.14374455968642352 0.16119431087528024
+argmin_z_gap min, median, max 0 0.0 598
+gap0 min, median, max 0.09731156520710493 0.14377905765096216 0.16119431087528024
+gap_after min, median, max 0.10142735254206325 0.14580464974497054 0.1653131396050892
+gap_last min, median, max 0.1312360817058964 0.16580484758389508 0.1965572823399031
+min_arm_hand_z min, median, max 0.710749241352117 0.7455052789373302 0.748857580511906
+max_tool_z min, median, max 0.5889959291298382 0.6064111823541563 0.6528786747980135
+tip_mean0 min, median, max 0.15488370322791184 0.19266848891160698 0.26709531964800126
+tip_meanbest min, median, max 0.15704911723304268 0.1961590909600237 0.23110587556571938
+tip_meanend min, median, max 0.18438641296521782 0.22662282320726468 0.30832572168320443
+ref_z_change min, median, max -0.032749224345617 -0.0005510911642261918 0.02927026676940181
+ref_z_min min, median, max -0.032749224345617 -0.0015883259785239856 -7.448893196593254e-06
+palm_z_change min, median, max -0.03232433844071969 -0.00037063337496773263 0.028856485009607913
+palm_z_min min, median, max -0.03232433844071969 -0.0014566974107509956 -6.1806318971679985e-06
+arm_abs_change min, median, max 0.11875215172767639 0.21953606605529785 0.2854486107826233
+hand_err min, median, max 9.08578161309838e-07 1.0065436999035674e-06 1.1309957306147679e-06
+kp_err min, median, max 5.0413064722754086e-08 7.414475884648386e-08 1.331019461314753e-07
+score_err min, median, max 1.4340171869409168e-08 2.7538063801513246e-08 6.767314413014258e-08
+post_warmup_hits sum 0
+warmup_hits sum 2
+paired_states sum 14378
+same_object_frames sum 13784
+max_position_difference_m min, median, max 0.0 0.0 9.639844959888957e-06
+max_orientation_difference_deg min, median, max 0.0 0.0 0.031500964509053264
+first_action_max_delta min, median, max 0.12538153678178787 0.16098245047032833 0.17969493195414543
+static IK reset,first goals max residual (m) 3.5652682413747997e-16 4.528924144620228e-16
+B all goals with residual < 0.1 mm 933 not witnessed 25
+B within radius and residual <0.1mm 933 933
+max error in radius 2.186665376879398e-10
+max delta per joint [0.293816   0.36579122 0.29005334 0.93891703 0.18931216 0.08711023
+ 0.50139934]
+minimum table top z margin (m) 0.019805892801916358
+E10 step 60 position residuals max 1.92626722215055e-08
+resets solutions 24 clear 24 min self/table (m) capped at 0.01 [0.0027316 0.01     ]
+first solutions 24 clear 24 min self/table (m) capped at 0.01 [0.00264863 0.01      ]
+goals solutions 933 clear 933 min self/table (m) capped at 0.01 [0.00244173 0.01      ]
+e10 step 60 solutions 24 clear 11 min self/table (m) capped at 0.01 [ 0.00277827 -0.01012787]
+Step 60, alternate seeds, static witnesses 15 min self/table@10mm [ 0.00251621 -0.00849612]
+unresolved samples ['hammer/claw_hammer/swing_down', 'hammer/claw_hammer/swing_side', 'marker/sharpie_marker/draw_smile', 'marker/sharpie_marker/write_c', 'marker/staples_marker/draw_smile', 'marker/staples_marker/write_c', 'spatula/flat_spatula/serve_plate', 'spatula/flat_spatula/flip_over', 'spatula/spoon_spatula/serve_plate']
+Fixed-finger support radius, infinite plane (m) 0.011249619913514019
+Step 60 excluded by fixed-finger table bound ['marker/staples_marker/write_c', 'spatula/flat_spatula/flip_over']
+Step 60 fixed fingers, after aligning closest face 22
+Step 60 still unresolved []
