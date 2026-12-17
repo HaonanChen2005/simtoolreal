@@ -145,6 +145,8 @@ def load_m6s_policy(
             raise ValueError("An untrained policy is only valid for --scope regression")
         if not player.lineage:
             raise ValueError("A SAPG training checkpoint with experiment and attempt IDs is required")
+        if not player.has_optimizer_updates:
+            raise ValueError("Expected a training archive with both optimizer updates and no diagnostic flags")
     policy = dict(
         group_id=player.group_id, epoch=player.epoch, frame=player.frame,
         actions=player.num_actions, actor=player.num_observations, critic=player.num_states,

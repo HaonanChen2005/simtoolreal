@@ -22,10 +22,10 @@ flock /tmp/simtoolreal-spec-gpu.lock "${BATCH[@]}" "${CANDIDATE[@]}"
 ```
 
 - `--check-inputs` 在 CPU 上预检，不启动 Kit，也不创建结果目录。输入为 [B 评估版 b20-v1](../.scratch/simtoolreal-reproduction/evidence/20-input.md) 的 24 项、958 个目标及 [13 的 USD](../.scratch/simtoolreal-reproduction/evidence/13-robot-validation.md) 和同目录 `model.json`。B 清单的 SHA-256 为 `83907479f7239bdb9c16ebb61a0849fccf300b233e05d0b07666291e8cb99e92`。保留清单相对于复现目录的文件布局。
-- 用 [WujiSapgPlayer](../deployment/wuji_sapg.py) 读取训练配置和选定的存档。按条件值 `group_id=0` 推理。核对 [18 的逐轮及存档日志](../.scratch/simtoolreal-reproduction/evidence/18-checkpoints.md)、运行编号和文件散列。优先使用 `history`。滚动存档先复制到独立文件并核对 SHA-256。禁止把改名的旧版本当成当前存档。
+- 用 [WujiSapgPlayer](../deployment/wuji_sapg.py) 读取训练配置和选定的存档。按条件值 `group_id=0` 推理。存档须有 Actor 和 Critic 的 Adam 更新记录。拒绝测试或诊断标记。核对 [18 的逐轮及存档日志](../.scratch/simtoolreal-reproduction/evidence/18-checkpoints.md)、运行编号和文件散列。优先使用 `history`。滚动存档先复制到独立文件并核对 SHA-256。禁止把改名的旧版本当成当前存档。
 - 每项任务在独立进程里执行。复位 LSTM 和仿真环境。第 $i$ 次试验的种子为 $42+i-1$，从 1 开始编号。保持起始工具高度偏移 $0.03\,\mathrm m$，完整目标顺序和 $60\,\mathrm{Hz}$ 控制频率。用固定尺寸的四对关键点，以 $d\leq 0.015\,\mathrm m$ 推进目标。预热的零动作单独执行一次，不计入策略步。
 - `plan.json` 保存运行编号、评估范围、输入、存档和种子。单任务记录位于 `类别/工具/任务/eval.json`。保留 `run.run_id`、`run.group_id`、`run.policy`、`resets`、`trials`、`goal_trace` 和旁边的 `console.log`。每份 `motion.jsonl.gz` 按决策记录回合、策略步、实际关节位置、工具位姿、到达距离、Actor 观测和动作。切换时 `goal_index` 是刚判定的目标，`action_goal_index` 是下一次决策使用的目标。终止后环境自动复位，末次判据和原因从复位前的记录读取。复位后的姿态不追加到上回合动作序列。
-- 全量完成后生成 `campaign.json`，内容与 [trial_report.summarize](../dextoolbench/trial_report.py) 相同。缺项不填零。中断后保留已完成文件，使用 `trial_report` 清点缺项。首次结果和复测原因各自保留。
+- 全量完成后生成 `campaign.json`，内容与 [trial_report.summarize](../dextoolbench/trial_report.py) 相同。用 `dextoolbench.eval_m6s.campaign_report` 读取 `plan.json` 解析后的字典，可以核对回放、种子和策略来源并重算汇总。缺项不填零。中断后保留已完成文件，使用 `trial_report` 清点缺项。首次结果和复测原因各自保留。
 
 单任务共用入口为 `scripts/isaac3.sh -m dextoolbench.eval_isaacsim`。选项使用下划线。给出 `--platform m6s-wuji --scope checkpoint --run_id ... --m6s_usd ... --dataset ... --config_path ... --checkpoint_path ... --object_category hammer --object_name claw_hammer --task_name swing_down --num_episodes ... --eval_seed 42 --output_dir ...`。仿真加 `--viz none`，只预检时改用 `--check_inputs`。KUKA 与 Sharpa 保持原有的 `regression` 入口和条件值 50。
 

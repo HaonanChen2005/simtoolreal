@@ -11,7 +11,7 @@ import shutil
 from pathlib import Path
 from statistics import fmean
 
-from dextoolbench.eval_inputs import InputFile, check_evaluation_output
+from dextoolbench.eval_inputs import B20_SHA256, InputFile, check_evaluation_output
 
 STEPS_PER_EPOCH = 24_576 * 16
 
@@ -262,6 +262,11 @@ def _review(notes: dict) -> InputFile:
     return first
 
 
+def _candidates(points: list[dict]) -> list[dict]:
+    fields = ("run_id", "frame", "mean_reward", "mean_progress_pct", "success_tolerance", "report")
+    return [{key: point[key] for key in fields} for point in points]
+
+
 def selection_record(*, figure: Path, run_id: str, review: Path) -> dict:
     """Record an explicit decision. Do not rank candidates or control training."""
     source = InputFile.read(figure)
@@ -282,8 +287,7 @@ def selection_record(*, figure: Path, run_id: str, review: Path) -> dict:
         run_id=run_id, frame=choice["frame"], epoch=choice["epoch"], policy=choice["policy"],
         inputs=choice["inputs"], figure=asdict(source), review=notes,
         first_run=asdict(first), review_source=asdict(review_source),
-        candidates=[{k: p[k] for k in ("run_id", "frame", "mean_reward", "mean_progress_pct",
-                                        "success_tolerance", "report")} for p in points],
+        candidates=_candidates(points),
     )
 
 
@@ -301,6 +305,8 @@ def freeze(*, figure: Path, run_id: str, review: Path, output_dir: Path) -> None
     player = WujiSapgPlayer(
         inputs["config"]["path"], inputs["checkpoint"]["path"], profile=profile, group_id=0
     )
+    if not player.has_optimizer_updates:
+        raise ValueError("Cannot freeze diagnostic weights or an archive without both optimizer updates")
     if (
         not player.lineage or player.lineage != record["policy"]["lineage"]
         or (player.epoch, player.frame) != (record["epoch"], record["frame"])
@@ -326,6 +332,11 @@ def read_frozen_policy(path: Path) -> dict:
     review = json.loads(InputFile.verify(record["review_source"]).read_text())
     if (
         record["platform"] != "m6s-wuji" or record["scope"] != "checkpoint"
+        or any(d.get("test_only") or d.get("diagnostic_only")
+               for d in (record, record["policy"], record["inputs"], *record["inputs"].values()))
+        or record["candidates"] != _candidates(chart["points"]) or len(chart["points"]) < 2
+        or record["inputs"]["dataset"]["sha256"] != B20_SHA256
+        or record["inputs"]["checkpoint"]["sha256"] != record["policy"]["training"]["archive"]["sha256"]
         or record["group_id"] != 0 or record["policy"]["group_id"] != 0
         or record["policy"]["diagnostic_only"] is not False or record["epoch"] <= 0
         or record["frame"] != record["epoch"] * STEPS_PER_EPOCH

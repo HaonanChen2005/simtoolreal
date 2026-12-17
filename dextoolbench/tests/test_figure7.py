@@ -102,7 +102,7 @@ def descriptor(path):
 def controlled_attempt(archive_log, request):
     """Isolated identities for arithmetic tests. No simulator or learned weights."""
     logs, epochs, archives = archive_log
-    if getattr(request, "param", None) == "cpu-writer":
+    if getattr(request, "param", None) in ("cpu-writer", "empty-writer"):
         return cpu_writer_attempt(logs.parent, epochs, request)
     run = logs.parent
     files = {
@@ -487,6 +487,16 @@ def cpu_writer_attempt(directory, epochs, request):
     policies = []
     try:
         mark_episode(agent)
+        if request.param == "cpu-writer":
+            # Just as in Issue 18, inject known moments to test serialization.
+            # The training and optimizer step hooks still raise if called.
+            import torch
+            for owner in (agent, agent.central_value_net):
+                tensor = next(owner.model.parameters())
+                owner.optimizer.state[tensor] = dict(
+                    step=torch.tensor(16.), exp_avg=torch.full_like(tensor, .03),
+                    exp_avg_sq=torch.full_like(tensor, .005),
+                )
         for row in epochs:
             epoch, frame = row["epoch"], row["frame"]
             agent.checkpoint_log.epoch(epoch, row["log_frame"], frame, row["mean_reward"], row["success_tolerance"])
@@ -642,3 +652,31 @@ def test_formal_preflight_accepts_only_the_frozen_cpu_control(selection, control
     ], capture_output=True, text=True)
     assert one.returncode == 0, one.stderr
     assert json.loads(one.stdout)["policy"] == plan["policy"]
+
+
+@pytest.mark.parametrize("controlled_attempt", ["empty-writer"], indirect=True)
+def test_zero_adam_updates_cannot_be_frozen_even_with_full_networks_and_injected_epoch_logs(selection, tmp_path):
+    from dextoolbench.figure7 import freeze
+
+    figure, review = selection
+    output = tmp_path / "rejected-control"
+    with pytest.raises(ValueError, match="optimizer"):
+        freeze(figure=figure, run_id="synthetic-1", review=review, output_dir=output)
+    assert not output.exists()
+
+
+@pytest.mark.parametrize("fault", ["test_only", "diagnostic_only", "candidates", "source"])
+def test_policy_reader_refuses_diagnostic_flags_and_changed_candidate_lists(formal_plan, fault):
+    from dextoolbench.figure7 import read_frozen_policy
+
+    path = Path(formal_plan["policy"]["frozen_policy"]["path"])
+    saved = json.loads(path.read_text())
+    if fault == "candidates":
+        saved["candidates"].pop()
+    elif fault == "source":
+        saved["inputs"]["checkpoint"]["diagnostic_only"] = True
+    else:
+        saved[fault] = True
+    path.write_text(json.dumps(saved))
+    with pytest.raises(ValueError):
+        read_frozen_policy(path)
