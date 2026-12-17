@@ -315,12 +315,15 @@ class A2CBuilder(NetworkBuilder):
                 else:
                     sigma_init(self.sigma.weight)  
 
-        def _forward_mlp(self, inputs):
+        def _forward_mlp(self, inputs, norm=None):
             if self.activation_checkpointing and torch.is_grad_enabled():
                 from torch.utils.checkpoint import checkpoint_sequential
 
-                return checkpoint_sequential(self.actor_mlp, len(self.units), inputs, use_reentrant=False)
-            return self.actor_mlp(inputs)
+                layers = list(self.actor_mlp)
+                if norm is not None:
+                    layers[0] = lambda x: self.actor_mlp[0](norm(x))
+                return checkpoint_sequential(layers, len(self.units), inputs, use_reentrant=False)
+            return self.actor_mlp(inputs if norm is None else norm(inputs))
 
         def forward(self, obs_dict):
             obs = obs_dict['obs']
@@ -447,19 +450,17 @@ class A2CBuilder(NetworkBuilder):
                     if dones is not None:
                         dones = dones.reshape(num_seqs, seq_length, -1)
                         dones = dones.transpose(0, 1)
-                    if self.activation_checkpointing and torch.is_grad_enabled():
-                        from torch.utils.checkpoint import checkpoint
-
-                        out, states = checkpoint(self.rnn, out, states, dones, bptt_len, use_reentrant=False)
+                    if self.activation_checkpointing and self.rnn_name == 'lstm' and torch.is_grad_enabled():
+                        out, states = self.rnn(out, states, dones, bptt_len, checkpoint_segments=True)
                     else:
                         out, states = self.rnn(out, states, dones, bptt_len)
                     out = out.transpose(0, 1)
                     out = out.contiguous().reshape(out.size()[0] * out.size()[1], -1)
 
-                    if self.rnn_ln:
-                        out = self.layer_norm(out)
                     if self.is_rnn_before_mlp:
-                        out = self._forward_mlp(out)
+                        out = self._forward_mlp(out, self.layer_norm if self.rnn_ln else None)
+                    elif self.rnn_ln:
+                        out = self.layer_norm(out)
                     if type(states) is not tuple:
                         states = (states,)
                 else:

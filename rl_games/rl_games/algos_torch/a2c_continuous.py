@@ -86,7 +86,10 @@ class A2CAgent(a2c_common.ContinuousA2CBase):
         if self.checkpoint_log:
             self.checkpoint_log.check_destination(fn + '.pth', kind)
         state = {self.global_rank: self.get_full_state_weights()} if override_state is None else override_state
-        torch_ext.save_checkpoint(fn, state, backup=kind == 'last')
+        if kind == 'recovery':
+            # Distinguish this copy from a best saved at the same epoch.
+            state[self.global_rank]['recovery_only'] = True
+        torch_ext.save_checkpoint(fn, state, backup=kind in ('last', 'recovery'))
         if self.checkpoint_log:
             self.checkpoint_log.checkpoint(fn + '.pth', kind, self.epoch_num, self.frame)
 

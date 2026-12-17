@@ -21,7 +21,7 @@ class RnnWithDones(nn.Module):
 
 
     #got idea from ikostrikov :)
-    def forward(self, input, states, done_masks=None, bptt_len = 0):
+    def forward(self, input, states, done_masks=None, bptt_len=0, *, checkpoint_segments=False):
         # ignoring bptt_ln for now
         if done_masks == None:
             return self.rnn(input, states)
@@ -46,14 +46,25 @@ class RnnWithDones(nn.Module):
         has_zeros = [0] + has_zeros + [max_steps]
         out_batch = []
 
-        for i in range(len(has_zeros) - 1):
-            start_idx = has_zeros[i]
-            end_idx = has_zeros[i + 1]
-            not_done = not_dones[start_idx].float().unsqueeze(0)
-            states = multiply_hidden(states, not_done)
-            out, states = self.rnn(input[start_idx:end_idx], states)
+        def run_spans(sequence, hidden, cuts):
+            spans = []
+            for start, stop in cuts:
+                hidden = multiply_hidden(hidden, not_dones[start].float().unsqueeze(0))
+                output, hidden = self.rnn(sequence[start:stop], hidden)
+                spans.append(output)
+            return (spans[0] if len(spans) == 1 else torch.cat(spans, dim=0)), hidden
+
+        # Preserve the original calls and resets. Recompute a few existing
+        # spans at a time so backward need not retain all cuDNN workspaces.
+        cuts = list(zip(has_zeros, has_zeros[1:]))
+        if not checkpoint_segments:
+            return run_spans(input, states, cuts)
+        from torch.utils.checkpoint import checkpoint
+
+        for i in range(0, len(cuts), 4):
+            out, states = checkpoint(run_spans, input, states, cuts[i:i + 4], use_reentrant=False)
             out_batch.append(out)
-        return torch.cat(out_batch, dim=0), states
+        return (out_batch[0] if len(out_batch) == 1 else torch.cat(out_batch, dim=0)), states
     """
     def forward(self, input, states, done_masks=None, bptt_len = 0):
         max_steps = input.size()[0]

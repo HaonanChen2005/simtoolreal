@@ -34,6 +34,8 @@ def check_weights(path, cfg, expected, run_id, profile):
     ):
         raise ValueError("Invalid inference output")
     state = torch.load(path, map_location="cpu", weights_only=True)[0]
+    if bool(state.get("recovery_only", False)) != (expected["kind"] == "recovery"):
+        raise ValueError("The checkpoint role differs from its recorded kind")
     critic = state["central_value_train"]
     env = state["env_state"]
     epoch = expected["epoch"]
@@ -106,7 +108,7 @@ def preserve(run, epoch, kind, source):
             if (logs / name).is_file():
                 (base / experiment / name).write_text("".join(retained_lines(logs / name, epoch)))
         profile = load_robot_profile("m6s-wuji", m6s_usd=usd)
-        proof = check_weights(dest, base / ".hydra/config.yaml", record, run.name, profile)
+        proof = check_weights(dest, base / ".hydra/config.yaml", {**record, "kind": kind}, run.name, profile)
         proof.update({**selected, **record, "source_run": str(run), "stored": str(target / relative),
                       "config_sha256": manifest["config_sha256"], "commit": manifest["commit"]})
         (base / "verified.json").write_text(json.dumps(proof, indent=2) + "\n")
@@ -123,7 +125,7 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("run", type=Path)
     parser.add_argument("--epoch", type=int, required=True)
-    parser.add_argument("--kind", choices=["best", "last", "history"], required=True)
+    parser.add_argument("--kind", choices=["best", "last", "history", "recovery"], required=True)
     parser.add_argument("--source", type=Path, help="Existing copy with the exact recorded digest")
     args = parser.parse_args()
     preserve(args.run.resolve(), args.epoch, args.kind, args.source)

@@ -1,0 +1,122 @@
+{
+  "rows": 32,
+  "first": {
+    "experiment_id": "m6s-20261218-02",
+    "attempt_id": "m6s-20261218-03",
+    "epoch": 11,
+    "log_frame": 3932160,
+    "frame": 4325376,
+    "mean_reward": -2.292583703994751,
+    "success_tolerance": 0.075
+  },
+  "last": {
+    "experiment_id": "m6s-20261218-02",
+    "attempt_id": "m6s-20261218-03",
+    "epoch": 42,
+    "log_frame": 16121856,
+    "frame": 16515072,
+    "mean_reward": -17.397645950317383,
+    "success_tolerance": 0.075
+  },
+  "parent": {
+    "path": "/home/daisy/Desktop/simtoolreal-integration/outputs/spec-tickets/17/m6s-20261218-02/verified/epoch-000010-best/m6s-20261218-02/0_m6s_wuji_sapg/nn/0_m6s_wuji_sapg.pth",
+    "sha256": "6ec31d6297f39b944e0e7fda4367a38e42c9a2c3585040095eb434fddabf1dc1",
+    "attempt_id": "m6s-20261218-02",
+    "epoch": 10,
+    "frame": 3932160
+  },
+  "matched_state_fields": [
+    "assymetric_vf_nets",
+    "central_value_train",
+    "env_state",
+    "epoch",
+    "frame",
+    "last_mean_rewards",
+    "model",
+    "optimizer",
+    "resume_config",
+    "scaler",
+    "trackers"
+  ],
+  "nonfinite": [
+    [
+      "auxiliary_stats/off_on_grad_similarity",
+      3932160
+    ]
+  ],
+  "metrics": {
+    "info/epochs": {
+      "tensorboard": 32,
+      "wandb": 32,
+      "matched": 32,
+      "wandb_last_step": 16121856
+    },
+    "rewards/step": {
+      "tensorboard": 32,
+      "wandb": 32,
+      "matched": 32,
+      "wandb_last_step": 16121856
+    },
+    "losses/a_loss": {
+      "tensorboard": 32,
+      "wandb": 32,
+      "matched": 32,
+      "wandb_last_step": 16121856
+    },
+    "losses/c_loss": {
+      "tensorboard": 32,
+      "wandb": 32,
+      "matched": 32,
+      "wandb_last_step": 16121856
+    },
+    "losses/cval_loss": {
+      "tensorboard": 33,
+      "wandb": 32,
+      "matched": 32,
+      "wandb_last_step": 16515072
+    },
+    "info/kl": {
+      "tensorboard": 32,
+      "wandb": 32,
+      "matched": 32,
+      "wandb_last_step": 16121856
+    }
+  },
+  "returned_mib": {
+    "min": 50.0,
+    "median": 4410.0,
+    "max": 5566.0
+  },
+  "phase_free_mib": {
+    "after_actor": {
+      "min": 81.0625,
+      "median": 1506.0625,
+      "max": 1885.0625
+    },
+    "after_critic": {
+      "min": 69.0625,
+      "median": 1313.0625,
+      "max": 2349.0625
+    },
+    "after_sampling": {
+      "min": 649.0625,
+      "median": 3233.0625,
+      "max": 3479.0625
+    },
+    "before_actor": {
+      "min": 3751.0625,
+      "median": 5355.0625,
+      "max": 5613.0625
+    },
+    "before_reclaim": {
+      "min": 81.0625,
+      "median": 1525.0625,
+      "max": 7081.0625
+    },
+    "before_sampling": {
+      "min": 4393.0625,
+      "median": 5953.0625,
+      "max": 7131.0625
+    }
+  }
+}

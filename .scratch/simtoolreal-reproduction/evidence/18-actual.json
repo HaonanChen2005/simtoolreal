@@ -1,0 +1,137 @@
+{
+  "parent": {
+    "sha256": "6ec31d6297f39b944e0e7fda4367a38e42c9a2c3585040095eb434fddabf1dc1",
+    "file": "/home/daisy/Desktop/simtoolreal-integration/outputs/spec-tickets/17/m6s-20261218-02/verified/epoch-000010-best/m6s-20261218-02/0_m6s_wuji_sapg/nn/0_m6s_wuji_sapg.pth",
+    "epoch": 10,
+    "frame": 3932160,
+    "lineage": {
+      "experiment_id": "m6s-20261218-02",
+      "attempt_id": "m6s-20261218-02"
+    },
+    "scaler": {
+      "scale": 32768.0,
+      "growth_factor": 2.0,
+      "backoff_factor": 0.5,
+      "growth_interval": 2000,
+      "_growth_tracker": 63
+    },
+    "course_steps": 160,
+    "tolerance": 0.075,
+    "state_sha256": {
+      "model": "d6cc3a6f8c426203f3561c775c0ae0f21901587dfb5116dcbc5ee62508d6acdf",
+      "assymetric_vf_nets": "4126bc42d71f4087fc566aa81c3844d7e557e2ba57520f3768c27da725273267",
+      "optimizer": "0a660b320884b88ca996952ac71817048a35d08e3e68d1f69654896a09a0547d",
+      "central_value_train": "b0c0815ec1c4e381a876c4e4f6a07eebc603d2598324a20844611b3be43fca90",
+      "env_state": "b8044ecdeaf12bef59d0b3205271762dfba87072e8b265fa7e9e0a2ef1a55115",
+      "scaler": "181289d26b520460d4f971bdeb64eca78f91f59fcb8cd65f653576b1f8dc5bec",
+      "trackers": "9e1dcb735ba7dede7ce23ee902466a3dadbaaa149e8f8c1af611d88e47264a30",
+      "epoch": "4a44dc15364204a80fe80e9039455cc1608281820fe2b24f1e5233ade6af1dd5",
+      "frame": "2fdf650e8c7ddfa39031512cadae31a07ca66b1f52bea0beca26e5744dcb1274",
+      "last_mean_rewards": "fd63043a3457deb51ee88656a73ba267ae239bb92d491d23eb4ddccbbaaa728e",
+      "resume_config": "7ce11ab2c3e46ed8abc1b80d40d9f4ed12122f2120d0f3e27e7cf54cec75c4f8"
+    },
+    "actor": {
+      "tensors": 26,
+      "all_finite": true,
+      "normalization_counts": {
+        "value_mean_std.count": 1.0,
+        "running_mean_std.count": 4587521.0
+      },
+      "adam_steps": [
+        79
+      ],
+      "lr": 0.00050625
+    },
+    "critic": {
+      "tensors": 17,
+      "all_finite": true,
+      "normalization_counts": {
+        "model.value_mean_std.count": 9175041.0,
+        "model.running_mean_std.count": 9175041.0
+      },
+      "adam_steps": [
+        80
+      ],
+      "lr": 0.0001
+    }
+  },
+  "restored_matches": [
+    "assymetric_vf_nets",
+    "central_value_train",
+    "env_state",
+    "epoch",
+    "frame",
+    "last_mean_rewards",
+    "model",
+    "optimizer",
+    "resume_config",
+    "scaler",
+    "trackers"
+  ],
+  "first_resumed_epoch": {
+    "experiment_id": "m6s-20261218-02",
+    "attempt_id": "m6s-20261218-03",
+    "epoch": 11,
+    "log_frame": 3932160,
+    "frame": 4325376,
+    "mean_reward": -2.292583703994751,
+    "success_tolerance": 0.075
+  },
+  "child": {
+    "sha256": "87a5c94eb159e2f965c395abae777e05b8604ab378ae4c453f82a3fac65c01e2",
+    "file": "/home/daisy/Desktop/simtoolreal-integration/outputs/spec-tickets/17/m6s-20261218-03/verified/epoch-000013-best/m6s-20261218-03/0_m6s_wuji_sapg/nn/0_m6s_wuji_sapg.pth",
+    "epoch": 13,
+    "frame": 5111808,
+    "lineage": {
+      "experiment_id": "m6s-20261218-02",
+      "attempt_id": "m6s-20261218-03"
+    },
+    "scaler": {
+      "scale": 16384.0,
+      "growth_factor": 2.0,
+      "backoff_factor": 0.5,
+      "growth_interval": 2000,
+      "_growth_tracker": 20
+    },
+    "course_steps": 208,
+    "tolerance": 0.075,
+    "state_sha256": {
+      "model": "c8e08acb2d4e328cf699d83d5563938e21259a589388c43dbb127b88b085d598",
+      "assymetric_vf_nets": "411a9eef07fd6d1dc6b5c30eeff05363f3a1b8f0e7c8d9522d78c779726a8cb3",
+      "optimizer": "f07988e6005fd90ee1465532911ce99d20c851c5e8c025c74e5866588bcbbf0c",
+      "central_value_train": "b8e0e26605111ae5656816f01061f14c7c02187e22216df3e6996e1adb4c7891",
+      "env_state": "b80fe878b45d8493434cedef6e37b57121616cbc36e7811bd6c7cc6cc1856dbf",
+      "scaler": "d38a594cdca91edb4659970c8c84d008b456dec993a190f7a91e674f219e9ec3",
+      "trackers": "187d7ecad90a05ecdbf198c0ac57671d208ccf3223a1121addb8c4db28db39c4",
+      "epoch": "3fdba35f04dc8c462986c992bcf875546257113072a909c162f7e470e581e278",
+      "frame": "459c2e3b44e4641a2d1a43719b3f75e6c674899614b051189e929317f6257fa7",
+      "last_mean_rewards": "f29e4eeb4aa685a86dc21e38d9c865f858b763b20437e38d1cfdfa51d5d12ebb",
+      "resume_config": "7ce11ab2c3e46ed8abc1b80d40d9f4ed12122f2120d0f3e27e7cf54cec75c4f8"
+    },
+    "actor": {
+      "tensors": 26,
+      "all_finite": true,
+      "normalization_counts": {
+        "value_mean_std.count": 1.0,
+        "running_mean_std.count": 5963777.0
+      },
+      "adam_steps": [
+        102
+      ],
+      "lr": 0.000759375
+    },
+    "critic": {
+      "tensors": 17,
+      "all_finite": true,
+      "normalization_counts": {
+        "model.value_mean_std.count": 11927553.0,
+        "model.running_mean_std.count": 11927553.0
+      },
+      "adam_steps": [
+        104
+      ],
+      "lr": 0.0001
+    }
+  },
+  "unique_epochs": 13
+}

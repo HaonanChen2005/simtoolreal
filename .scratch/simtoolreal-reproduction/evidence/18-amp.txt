@@ -1,0 +1,17 @@
+LOG_OFF_POLICY_GRADS present: False
+epoch 10 frame 3932160 scaler {'scale': 32768.0, 'growth_factor': 2.0, 'backoff_factor': 0.5, 'growth_interval': 2000, '_growth_tracker': 63}
+lineage {'experiment_id': 'm6s-20261218-02', 'attempt_id': 'm6s-20261218-02'}
+model tensors 26 all finite True
+assymetric_vf_nets tensors 17 all finite True
+actor Adam counts [79] all finite True
+critic Adam counts [80] all finite True
+input columns finite True
+epoch 13 frame 5111808 scaler {'scale': 16384.0, 'growth_factor': 2.0, 'backoff_factor': 0.5, 'growth_interval': 2000, '_growth_tracker': 20}
+lineage {'experiment_id': 'm6s-20261218-02', 'attempt_id': 'm6s-20261218-03'}
+model tensors 26 all finite True
+assymetric_vf_nets tensors 17 all finite True
+actor Adam counts [102] all finite True
+critic Adam counts [104] all finite True
+input columns finite True
+Figure 7 lineage count 13 boundary [('m6s-20261218-02', 10, 3538944, 3932160), ('m6s-20261218-03', 11, 3932160, 4325376), ('m6s-20261218-03', 12, 4325376, 4718592), ('m6s-20261218-03', 13, 4718592, 5111808)]
+Synthetic diagnostic similarity with zeros [nan, 0.0]

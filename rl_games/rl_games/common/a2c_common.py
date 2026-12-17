@@ -1463,7 +1463,9 @@ class ContinuousA2CBase(A2CBase):
         with torch.no_grad():
             orig_batch_dict, ps_extras = self.play_steps()
             if track_cuda:
-                self.checkpoint_log.gpu_usage(self.epoch_num, 'after_sampling', self.ppo_device)
+                self.checkpoint_log.gpu_usage(
+                    self.epoch_num, 'after_sampling', self.ppo_device, physics=self.vec_env.physics_usage()
+                )
             
             if self.expl_type.startswith('mixed_expl') and self.use_others_experience != 'none':
                 batch_dict = self.augment_batch_for_mixed_expl(orig_batch_dict, ps_extras)
@@ -1492,6 +1494,10 @@ class ContinuousA2CBase(A2CBase):
             return ret_val
         
         if self.has_central_value:
+            if track_cuda:
+                torch.cuda.empty_cache()
+                torch.cuda.reset_peak_memory_stats(self.ppo_device)
+                self.checkpoint_log.gpu_usage(self.epoch_num, 'before_critic', self.ppo_device)
             self.train_central_value()
             if release_storage:
                 self.central_value_net.dataset.update_values_dict(None)
@@ -1801,8 +1807,17 @@ class ContinuousA2CBase(A2CBase):
                     print('MAX FRAMES NUM!')
                     should_exit = True
 
-                if (not should_exit and not self.multi_gpu and self.checkpoint_log and self.save_freq > 0
-                        and epoch_num % 200 == 0 and mean_reward is not None
+                # Optional, explicitly labelled recovery only. Regular last,
+                # best, history and final checkpoints keep their original rules.
+                recovery_interval = self.config.get('recovery_interval', 0)
+                rolling = self.save_freq > 0 and epoch_num % 200 == 0 and mean_reward is not None
+                if (not should_exit and not self.multi_gpu and self.checkpoint_log and not rolling
+                        and recovery_interval > 0 and epoch_num % recovery_interval == 0):
+                    recovery_dir = os.path.join(self.experiment_dir, 'recovery')
+                    os.makedirs(recovery_dir, exist_ok=True)
+                    self.save(os.path.join(recovery_dir, 'model'), kind='recovery')
+
+                if (not should_exit and not self.multi_gpu and self.checkpoint_log and rolling
                         and self.checkpoint_log.requested_pause(
                             epoch_num, self.frame, self.max_epochs, self._validate_episode_resume)):
                     self.writer.flush()

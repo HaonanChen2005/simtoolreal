@@ -31,6 +31,7 @@ def main():
     parser.add_argument("output", type=Path)
     parser.add_argument("--check-config", action="store_true")
     parser.add_argument("--resume", type=Path)
+    parser.add_argument("--recovery-copies", action="store_true")
     args = parser.parse_args()
     run = args.output.resolve()
     logs = run.with_name(run.name + "-monitor")
@@ -43,6 +44,8 @@ def main():
     command = ["scripts/train_m6s.sh", str(args.asset.resolve()), str(run)]
     if args.check_config:
         command.append("--check-config")
+    if args.recovery_copies:
+        command.append("--recovery-copies")
     if args.resume:
         command.extend(["--resume", str(args.resume.resolve(strict=True))])
     scope = [
