@@ -2,13 +2,14 @@
 
 from __future__ import annotations
 
+import gc
 import os
+import tempfile
+import unittest
 from pathlib import Path
 from types import SimpleNamespace
 
 import gymnasium as gym
-import tempfile
-import unittest
 import torch
 from isaaclab.envs import DirectRLEnv
 from omegaconf import OmegaConf
@@ -96,6 +97,7 @@ class TestSapgCheckpoints(unittest.TestCase):
     def setUp(self):
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
+        self.addCleanup(gc.collect)
         self.root = Path(tmp.name)
         self.config = load_config()
 
@@ -122,6 +124,8 @@ class TestSapgCheckpoints(unittest.TestCase):
             else:
                 owner.lr = 6e-5
             for param in owner.model.parameters():
+                with torch.no_grad():
+                    param.add_(index * .001)
                 owner.optimizer.state[param] = dict(
                     step=torch.tensor(float(16 * index)),
                     exp_avg=torch.full_like(param, .03 * index),
@@ -251,3 +255,217 @@ class TestSapgCheckpoints(unittest.TestCase):
         bad = dict(archive, resume_config=dict(archive["resume_config"], group_ids=[0, 10, 20, 30, 40, 50]))
         with self.assertRaises(ValueError):
             target.set_full_state_weights(bad)
+
+    def test_recent_and_backup_capture_the_best_reward_from_their_own_epoch(self):
+        agent, scene = self.agent("output with spaces")
+        directory = Path(agent.experiment_dir)
+        last = directory / "last/model.pth"
+        best = directory / "best/model.pth"
+        # The run already has an earlier best.
+        best.parent.mkdir()
+        best.symlink_to("../nn/previous.pth")
+        agent.last_mean_rewards = 10.
+        control_epochs(agent, scene, 199, [10, 23, 11])
+        first = file_hash(last)
+        assert read_state(last)["last_mean_rewards"] == 23
+        assert read_state(best)["epoch"] == 200
+        control_epochs(agent, scene, 400, [22])
+        assert file_hash(last.with_suffix(".pth.old")) == first
+        assert read_state(last)["epoch"] == 400
+        assert read_state(last)["last_mean_rewards"] == 23
+        assert read_state(best)["epoch"] == 200
+
+
+    def test_publishing_a_new_version_keeps_the_previous_file_readable(self):
+        agent, scene = self.agent("initial")
+        mark_episode(agent)
+        path = self.root / "initial" / "controlled"
+        agent.save(str(path))
+        current = path.with_suffix(".pth")
+        previous = self.root / "preserved.pth"
+        previous.hardlink_to(current)
+        digest = file_hash(previous)
+        agent.epoch_num = agent.central_value_net.epoch_num = 1
+        agent.frame = agent.central_value_net.frame = 393_216
+        scene._frame_counter = 16
+        agent.save(str(path))
+        self.assertEqual(file_hash(previous), digest)
+        assert (read_state(previous)["epoch"], read_state(current)["epoch"]) == (0, 1)
+
+
+    def test_final_archive_at_either_limit_does_not_execute_an_extra_epoch_on_resume(self):
+        for label, epoch, max_frames in (("ep", 1_000_000, -1), ("frame", 3, 1_179_648)):
+            with self.subTest(limit=label):
+                agent, scene = self.agent(label)
+                agent.max_frames = max_frames
+                result = control_epochs(agent, scene, epoch, [None])
+                assert result[1] == epoch
+                checkpoint, = Path(agent.nn_dir).glob(f"last_*_{label}_*_rew_-inf.pth")
+                assert read_state(checkpoint)["frame"] == epoch * 393_216
+                assert not (Path(agent.experiment_dir) / "last/model.pth").exists()
+                resumed, _ = self.agent(label + "-resume")
+                resumed.max_frames = max_frames
+                resumed.restore(str(checkpoint))
+                resumed.train_epoch = lambda: self.fail("A completed run must not collect another batch")
+                self.assertEqual(resumed.train(), result)
+                del agent, resumed
+                gc.collect()
+
+
+    def test_best_starts_at_ten_and_records_real_log_and_archive_times(self):
+        agent, scene = self.agent("initial")
+        directory = Path(agent.experiment_dir)
+        control_epochs(agent, scene, 9, [99, 20, 20, 19, 30])
+        self.assertEqual(read_state(directory / "best/model.pth")["epoch"], 13)
+        rows = read_rows(directory, "epochs")
+        from tensorboard.backend.event_processing.event_accumulator import EventAccumulator
+
+        agent.writer.flush()
+        events = EventAccumulator(agent.summaries_dir).Reload()
+        for tag, field in (("info/epochs", "epoch"), ("rewards/step", "mean_reward")):
+            self.assertEqual([(x.step, x.value) for x in events.Scalars(tag)],
+                             [(r["log_frame"], r[field]) for r in rows])
+        self.assertEqual([(r["epoch"], r["log_frame"], r["frame"], r["mean_reward"]) for r in rows], [
+            (9, 3_145_728, 3_538_944, 99), (10, 3_538_944, 3_932_160, 20),
+            (11, 3_932_160, 4_325_376, 20), (12, 4_325_376, 4_718_592, 19),
+            (13, 4_718_592, 5_111_808, 30),
+        ])
+        assert all(r["success_tolerance"] == .075 for r in rows)
+        saved = read_rows(directory, "checkpoints")
+        self.assertEqual([(r["kind"], r["epoch"]) for r in saved], [("best", 10), ("best", 13)])
+        self.assertEqual(saved[-1]["sha256"], file_hash(directory / "best/model.pth"))
+        assert saved[-1]["attempt_id"] == saved[-1]["experiment_id"] == "initial"
+        assert saved[-1]["frame"] == rows[-1]["frame"]
+        assert (self.root / "initial" / saved[-1]["path"]).samefile(directory / "best/model.pth")
+
+
+    def test_explicit_history_restores_in_a_separate_attempt_with_a_verified_parent(self):
+        agent, scene = self.agent("first")
+        control_epochs(agent, scene, 3000, [50])
+        experiment = Path(agent.experiment_dir)
+        historical, = Path(agent.nn_dir).glob("last_*_ep_3000_*")
+        digest = file_hash(historical)
+        self.assertEqual(read_state(historical)["last_mean_rewards"], 50)
+        for epoch in (6000, 12000):
+            control_epochs(agent, scene, epoch, [49])
+        self.assertEqual([r["epoch"] for r in read_rows(experiment, "checkpoints") if r["kind"] == "history"],
+                         [3000, 12000])
+        self.assertEqual(len(list(Path(agent.nn_dir).glob("last_*"))), 2)
+        self.assertEqual(file_hash(historical), digest)
+        if os.environ.get("M6S_TRAIN_CONFIG") and os.environ.get("M6S_USD"):
+            from deployment.wuji_sapg import WujiSapgPlayer
+            from simtoolreal_shared.robot_profile import load_robot_profile
+
+            profile = load_robot_profile("m6s-wuji", m6s_usd=os.environ["M6S_USD"])
+            player = WujiSapgPlayer(os.environ["M6S_TRAIN_CONFIG"], historical, profile=profile, group_id=0)
+            self.assertEqual((player.epoch, player.frame), (3000, 1_179_648_000))
+        resumed, _ = self.agent("next")
+        resumed.restore(str(historical))
+        self.assertEqual((resumed.epoch_num, resumed.frame), (3000, 1_179_648_000))
+        parent, = read_rows(Path(resumed.experiment_dir), "resume")
+        self.assertEqual((parent["attempt_id"], parent["experiment_id"]), ("next", "first"))
+        self.assertEqual(parent["parent"], dict(attempt_id="first", epoch=3000, frame=1_179_648_000,
+                                               path=str(historical), sha256=digest))
+        self.assertEqual(file_hash(historical), digest)
+
+
+    def test_source_attempt_is_protected_and_backup_selection_is_explicit(self):
+        agent, scene = self.agent("first")
+        mark_episode(agent)
+        source = self.root / "first" / "example"
+        agent.save(str(source))
+        path = source.with_suffix(".pth")
+        digest = file_hash(path)
+        with self.assertRaises(FileExistsError):
+            self.agent("first")
+        with self.assertRaises(ValueError):
+            agent.restore(str(path))
+        other, _ = self.agent("next")
+        with self.assertRaises(ValueError):
+            other.save(str(source))
+        self.assertEqual(file_hash(path), digest)
+        selected = self.root / "damaged.pth"
+        selected.write_bytes(b"broken archive")
+        backup = selected.with_suffix(".pth.old")
+        backup.hardlink_to(path)
+        with self.assertRaises(ValueError):
+            other.restore(str(selected))
+        other.restore(str(backup))
+        parent, = read_rows(Path(other.experiment_dir), "resume")
+        assert parent["parent"]["path"] == str(backup)
+        self.assertEqual(parent["parent"]["sha256"], digest)
+
+
+    def test_legacy_or_mislabeled_archive_cannot_be_counted_as_a_complete_resume(self):
+        source, _ = self.agent("first")
+        mark_episode(source)
+        saved = source.get_full_state_weights()
+        target, _ = self.agent("next")
+        legacy = {key: value for key, value in saved.items()
+                  if key not in {"lineage", "resume_config", "central_value_train"}}
+        legacy["env_state"] = None
+        with self.assertRaisesRegex(ValueError, "critic.*curriculum"):
+            target.set_full_state_weights(legacy)
+        with self.assertRaisesRegex(ValueError, "lineage"):
+            target.set_full_state_weights(dict(saved, lineage={}))
+        for label in ("obs", "states"):
+            with self.subTest(label=label):
+                obs = saved["obs"][label].clone()
+                obs[0, -1] = 0
+                altered = dict(saved, obs={**saved["obs"], label: obs})
+                with self.assertRaisesRegex(ValueError, "SAPG"):
+                    target.set_full_state_weights(altered)
+
+
+def file_hash(path):
+    from hashlib import file_digest
+
+    with path.open("rb") as stream:
+        return file_digest(stream, "sha256").hexdigest()
+
+
+def read_state(path):
+    return torch.load(path, map_location="cpu", weights_only=False)[0]
+
+
+def control_epochs(agent, scene, start, rewards):
+    """Only inject epoch summaries. Keep the real counter, writer, save and stop paths."""
+    class EndOfControls(Exception):
+        pass
+
+    agent.epoch_num = start - 1
+    agent.frame = (start - 1) * 393_216
+    inputs = iter(rewards)
+
+    def stats():
+        try:
+            reward = next(inputs)
+        except StopIteration:
+            raise EndOfControls from None
+        agent.central_value_net.epoch_num = agent.epoch_num
+        agent.central_value_net.frame = agent.frame + 393_216
+        scene._frame_counter = agent.epoch_num * 16
+        if reward is not None:
+            for meter, value in ((agent.game_rewards, reward), (agent.game_shaped_rewards, .01 * reward),
+                                 (agent.game_lengths, 600)):
+                meter.clear()
+                meter.update(torch.tensor([[float(value)]]))
+        loss = [torch.tensor(1.)]
+        diagnostics = dict(
+            on_policy_contrib=[.75], off_policy_contrib=[.25],
+            on_policy_grads=[torch.tensor([1., 2.])], off_policy_grads=[torch.tensor([2., 1.])],
+            mb_intr_rewards=None, entropies=[],
+        )
+        return 1., 2., 2., 4., loss, loss, [], loss, loss, agent.last_lr, 1., diagnostics
+
+    agent.train_epoch = stats
+    try:
+        return agent.train()
+    except EndOfControls:
+        return None
+
+
+def read_rows(directory, name):
+    import json
+
+    return [json.loads(line) for line in (directory / (name + ".jsonl")).read_text().splitlines()]

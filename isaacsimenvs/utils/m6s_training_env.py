@@ -12,6 +12,10 @@ class M6STrainingEnv(RlGamesGpuEnv):
     resume_at_episode_boundary = True
     _resume_successes = None
 
+    @property
+    def success_tolerance(self):
+        return self.env.unwrapped._current_success_tolerance
+
     def _curriculum_config(self):
         task = self.env.unwrapped
         term = task.cfg.termination

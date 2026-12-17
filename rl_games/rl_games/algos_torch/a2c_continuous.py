@@ -82,14 +82,19 @@ class A2CAgent(a2c_common.ContinuousA2CBase):
         self.epoch_num += 1
         return self.epoch_num
         
-    def save(self, fn, override_state=None):
-        state = {self.global_rank: self.get_full_state_weights()}
-        if override_state is not None:
-            state = override_state
-        torch_ext.save_checkpoint(fn, state)
+    def save(self, fn, override_state=None, *, kind='manual'):
+        if self.checkpoint_log:
+            self.checkpoint_log.check_destination(fn + '.pth', kind)
+        state = {self.global_rank: self.get_full_state_weights()} if override_state is None else override_state
+        torch_ext.save_checkpoint(fn, state, backup=kind == 'last')
+        if self.checkpoint_log:
+            self.checkpoint_log.checkpoint(fn + '.pth', kind, self.epoch_num, self.frame)
 
     def restore(self, fn, set_epoch=True):
-        checkpoint = torch_ext.load_checkpoint(fn)
+        if self.checkpoint_log:
+            checkpoint, source = self.checkpoint_log.load(fn)
+        else:
+            checkpoint = torch_ext.load_checkpoint(fn)
         if self.global_rank in checkpoint:
             weights = checkpoint[self.global_rank]
         elif 0 in checkpoint:
@@ -98,6 +103,8 @@ class A2CAgent(a2c_common.ContinuousA2CBase):
         else:
             weights = checkpoint
         self.set_full_state_weights(weights, set_epoch=set_epoch)
+        if self.checkpoint_log:
+            self.checkpoint_log.resumed(source, weights)
 
     def get_masked_action_values(self, obs, action_masks):
         assert False
