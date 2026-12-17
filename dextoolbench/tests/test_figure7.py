@@ -73,23 +73,95 @@ def test_inconsistent_training_and_checkpoint_counts_are_rejected(archive_log, c
         training_curve(logs, checkpoint_sha256="b" * 64)
 
 
-def test_resume_keeps_the_parent_prefix_and_never_splices_in_a_later_sibling(archive_log):
-    from dextoolbench.figure7 import training_curve
-
+@pytest.fixture
+def resumed_log(archive_log):
     logs, epochs, archives = archive_log
     child = logs.parents[1] / "retry-only" / logs.name
     child.mkdir(parents=True)
     retry = dict(experiment_id="fixture-only", attempt_id="retry-only")
-    parent = {**archives[0], "path": str(logs.parent / archives[0]["path"])}
+    source = logs.parent / archives[0]["path"]
+    source.parent.mkdir()
+    source.write_text("fixture epoch 2")
+    archives[0]["sha256"] = descriptor(source)["sha256"]
+    write_jsonl(logs, "checkpoints.jsonl", archives)
+    parent = dict(attempt_id="fixture-only", epoch=2, frame=786432, **descriptor(source))
+    launch = dict(run_id="retry-only", checkpoint_load_mode="resume",
+                  checkpoint=str(source), checkpoint_sha256=parent["sha256"])
+    (child.parent / "run.json").write_text(json.dumps(launch))
     write_jsonl(child, "resume.jsonl", [dict(**retry, parent=parent)])
+    hashes = dict.fromkeys(("model", "assymetric_vf_nets", "optimizer", "central_value_train", "env_state",
+                            "scaler", "trackers", "epoch", "frame", "last_mean_rewards", "resume_config"), "e" * 64)
+    # SHA-256 of the serialized parent counters 2 and 786432.
+    hashes.update(epoch="d4735e3a265e16eee03f59718b9b5d03019c07d8b6c51f90da3a666eec13ab35",
+                  frame="aa1e50acc912c068b32084afd413707c0df309829e6f9cf24d5bb382ff6841f3")
+    write_jsonl(child, "restore-state.jsonl", [dict(**retry, source=hashes, restored=hashes)])
     write_jsonl(child, "epochs.jsonl", [{**epochs[-1], **retry, "mean_reward": 22.0}])
     write_jsonl(child, "checkpoints.jsonl", [{**archives[-1], **retry, "sha256": "d" * 64}])
+    return child
+
+
+def test_resume_keeps_the_parent_prefix_and_never_splices_in_a_later_sibling(resumed_log):
+    from dextoolbench.figure7 import training_curve
+
+    child = resumed_log
     rows = training_curve(child, checkpoint_sha256="d" * 64)
     assert [r["mean_reward"] for r in rows] == [None, 12.5, 22.0]
     assert [r["attempt_id"] for r in rows] == ["fixture-only", "fixture-only", "retry-only"]
-    write_jsonl(child, "resume.jsonl", [dict(**retry, parent={**parent, "sha256": "b" * 64})])
+    resume = json.loads((child / "resume.jsonl").read_text())
+    resume["parent"]["sha256"] = "b" * 64
+    write_jsonl(child, "resume.jsonl", [resume])
     with pytest.raises(ValueError):
         training_curve(child, checkpoint_sha256="d" * 64)
+
+
+def test_weights_only_launch_is_not_a_resumed_curve(resumed_log):
+    from dextoolbench.figure7 import training_curve
+
+    launch = resumed_log.parent / "run.json"
+    launch.write_text(json.dumps({**json.loads(launch.read_text()), "checkpoint_load_mode": "weights"}))
+    with pytest.raises(ValueError, match="resume"):
+        training_curve(resumed_log, checkpoint_sha256="d" * 64)
+
+
+@pytest.mark.parametrize("field", ["run_id", "checkpoint", "checkpoint_sha256", "parent_bytes"])
+def test_resume_requires_the_exact_archive_selected_at_launch(resumed_log, field):
+    from dextoolbench.figure7 import training_curve
+
+    path = resumed_log.parent / "run.json"
+    launch = json.loads(path.read_text())
+    if field == "parent_bytes":
+        Path(launch["checkpoint"]).write_text("fixture epoch 3")
+    else:
+        launch[field] = "c" * 64 if field == "checkpoint_sha256" else "different"
+        path.write_text(json.dumps(launch))
+    with pytest.raises(ValueError):
+        training_curve(resumed_log, checkpoint_sha256="d" * 64)
+
+
+@pytest.mark.parametrize("fault", ["wrong_attempt", "missing_critic", "changed_curriculum", "missing_proof",
+                                   "wrong_counters", "empty_digests"])
+def test_resume_requires_matching_model_optimizer_and_curriculum_state(resumed_log, fault):
+    from dextoolbench.figure7 import training_curve
+
+    path = resumed_log / "restore-state.jsonl"
+    state = json.loads(path.read_text())
+    if fault == "wrong_attempt":
+        state["attempt_id"] = "other"
+    elif fault == "missing_critic":
+        for state_key in ("source", "restored"):
+            del state[state_key]["central_value_train"]
+    elif fault == "changed_curriculum":
+        state["restored"]["env_state"] = "f" * 64
+    elif fault == "wrong_counters":
+        state["restored"]["frame"] = state["source"]["frame"] = "f" * 64
+    elif fault == "empty_digests":
+        state["restored"]["model"] = state["source"]["model"] = ""
+    if fault == "missing_proof":
+        path.rename(path.with_suffix(".hold"))
+    else:
+        write_jsonl(resumed_log, path.name, [state])
+    with pytest.raises(ValueError, match="restore"):
+        training_curve(resumed_log, checkpoint_sha256="d" * 64)
 
 
 def descriptor(path):
@@ -159,6 +231,31 @@ def test_policy_binding_reconciles_the_chosen_archive_and_hydra_attempt(controll
     assert training["epoch"]["log_frame"] == 393216
     assert training["epoch"]["frame"] == 786432
     assert training["epoch"]["mean_reward"] == 12.5
+
+
+@pytest.mark.parametrize("mode", ["weights", "resume"])
+def test_loading_a_checkpoint_cannot_be_reported_as_a_fresh_experiment(controlled_attempt, mode):
+    from dextoolbench.figure7 import training_binding
+
+    run, policies = controlled_attempt
+    parent = policies[0][0]["checkpoint"]
+    path = run / "run.json"
+    launch = json.loads(path.read_text())
+    launch.update(checkpoint=parent["path"], checkpoint_sha256=parent["sha256"], checkpoint_load_mode=mode)
+    path.write_text(json.dumps(launch))
+    with pytest.raises(ValueError, match="resume"):
+        training_binding(*policies[1])
+
+
+def test_recovery_archive_is_for_lineage_only(controlled_attempt, archive_log):
+    from dextoolbench.figure7 import training_binding, training_curve
+
+    logs, _, archives = archive_log
+    archives[0]["kind"] = "recovery"
+    write_jsonl(logs, "checkpoints.jsonl", archives)
+    assert training_curve(logs, checkpoint_sha256=archives[0]["sha256"])[-1]["epoch"] == 2
+    with pytest.raises(ValueError, match="recovery"):
+        training_binding(*controlled_attempt[1][0])
 
 
 @pytest.mark.parametrize("fault", [
@@ -356,7 +453,35 @@ def test_plot_cli_aligns_both_curves_and_keeps_each_trial_without_choosing_a_pol
     assert trials[-1]["source_sha256"] == descriptor(Path(trials[-1]["source"]))["sha256"]
     with Image.open(output / "figure7.png") as image:
         assert image.width >= 1200 and image.height >= 450
+        labels = image.info["Description"]
+        assert "12.500%" in labels and "25.000%" in labels and "*" not in labels
     assert not (output / "policy.json").exists()
+
+
+@pytest.mark.parametrize("arrival", [0, 1])
+def test_small_progress_is_marked_as_warmup_only_when_recorded_at_step_zero(reports, tmp_path, arrival):
+    from PIL import Image
+    from dextoolbench.eval_m6s import campaign_report
+    from dextoolbench.figure7 import plot
+
+    plan = json.loads(reports[0].with_name("plan.json").read_text())
+    for task, item in plan["tasks"].items():
+        path = Path(item["path"])
+        data = json.loads(path.read_text())
+        # One hit out of the 37 claw-hammer poses in one of 48 trials.
+        k = int(task == "hammer/claw_hammer/swing_down")
+        data["trials"][0].update(goals_reached=k, progress_pct=100 * k / 37,
+                                 status="failed", termination_reason="timeout")
+        if k:
+            data["goal_trace"] = [dict(trial=1, goal_index=1, arrival_policy_step=arrival)]
+        path.write_text(json.dumps(data))
+    reports[0].write_text(json.dumps(campaign_report(plan)))
+    output = tmp_path / "early-test-only"
+    plot(reports, output)
+    with Image.open(output / "figure7.png") as image:
+        text = image.info["Description"]
+        assert "0.056%" in text and ("0.056%*" in text) == (arrival == 0)
+        assert "25.000%*" not in text
 
 
 @pytest.mark.parametrize("fault", ["one", "duplicate", "seeds", "code", "changed_summary", "offset", "missing_reward"])
@@ -734,4 +859,46 @@ def test_policy_reader_refuses_diagnostic_flags_and_changed_candidate_lists(form
         saved[fault] = True
     path.write_text(json.dumps(saved))
     with pytest.raises(ValueError):
+        read_frozen_policy(path)
+
+
+@pytest.mark.parametrize("source", ["run.json", "resolved.yaml", "epochs.jsonl", "checkpoints.jsonl"])
+def test_frozen_reader_rechecks_the_reviewed_training_branch(formal_plan, source):
+    from dextoolbench.figure7 import read_frozen_policy
+
+    path = Path(formal_plan["policy"]["frozen_policy"]["path"])
+    run = Path(formal_plan["policy"]["training"]["run"]["path"]).parent
+    if source.endswith(".jsonl"):
+        logs = run / "0_m6s_wuji_sapg"
+        rows = [json.loads(line) for line in (logs / source).read_text().splitlines()]
+        for row in rows:
+            if row["epoch"] == 2:
+                if source == "epochs.jsonl":
+                    row["mean_reward"] = 99
+                else:
+                    row["kind"] = "other"
+        write_jsonl(logs, source, rows)
+    else:
+        (run / source).write_text("{}")
+    with pytest.raises(ValueError):
+        read_frozen_policy(path)
+
+
+def test_old_frozen_manifest_cannot_promote_recovery_weights_to_a_candidate(formal_plan):
+    from dextoolbench.figure7 import read_frozen_policy
+
+    path = Path(formal_plan["policy"]["frozen_policy"]["path"])
+    record = json.loads(path.read_text())
+    training = record["policy"]["training"]
+    logs = Path(training["run"]["path"]).parent / "0_m6s_wuji_sapg"
+    rows = [json.loads(s) for s in (logs / "checkpoints.jsonl").read_text().splitlines()]
+    rows[0]["kind"] = training["archive"]["kind"] = "recovery"
+    write_jsonl(logs, "checkpoints.jsonl", rows)
+    figure = Path(record["figure"]["path"])
+    chart = json.loads(figure.read_text())
+    chart["points"][0]["policy"] = record["policy"]
+    figure.write_text(json.dumps(chart))
+    record["figure"] = descriptor(figure)
+    path.write_text(json.dumps(record))
+    with pytest.raises(ValueError, match="recovery"):
         read_frozen_policy(path)

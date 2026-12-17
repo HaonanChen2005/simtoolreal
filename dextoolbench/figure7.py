@@ -5,8 +5,10 @@ from __future__ import annotations
 import argparse
 import csv
 from dataclasses import asdict
+import hashlib
 import json
 import math
+import re
 import shutil
 from pathlib import Path
 from statistics import fmean
@@ -29,9 +31,35 @@ def _archive(logs: Path, digest: str) -> dict:
     raise ValueError(f"{logs}: no training checkpoint for SHA-256 {digest}")
 
 
+def _candidate_archive(logs: Path, digest: str) -> dict:
+    archive = _archive(logs, digest)
+    if archive["kind"] == "recovery":
+        raise ValueError("A recovery checkpoint can only be used to resume training")
+    return archive
+
+
 def training_curve(logs: Path, *, checkpoint_sha256: str) -> list[dict]:
     """Read the training branch through one exact archive, including null rewards."""
     return _branch(logs.resolve(), checkpoint_sha256, set())
+
+
+def _check_restored_state(logs: Path, resume: dict) -> None:
+    """Use the before/after digests recorded by CheckpointLog.resumed."""
+    path = logs / "restore-state.jsonl"
+    if not path.is_file():
+        raise ValueError(f"Missing restore evidence: {path}")
+    state, = _rows(path)
+    source = state.get("source")
+    required = {"model", "assymetric_vf_nets", "optimizer", "central_value_train", "env_state",
+                "scaler", "trackers", "epoch", "frame", "last_mean_rewards", "resume_config"}
+    if (
+        any(state.get(k) != resume[k] for k in ("experiment_id", "attempt_id"))
+        or not isinstance(source, dict) or not required.issubset(source) or source != state.get("restored")
+        or any(not isinstance(s, str) or not re.fullmatch("[0-9a-f]{64}", s) for s in source.values())
+        or any(source[k] != hashlib.sha256(json.dumps(resume["parent"][k]).encode()).hexdigest()
+               for k in ("epoch", "frame"))
+    ):
+        raise ValueError(f"{path}: incomplete or mismatched restored training state")
 
 
 def _branch(logs: Path, digest: str, visited: set[Path]) -> list[dict]:
@@ -42,13 +70,21 @@ def _branch(logs: Path, digest: str, visited: set[Path]) -> list[dict]:
     result = []
     experiment = logs.parent.name
     resume_path = logs / "resume.jsonl"
+    launch_path = logs.parent / "run.json"
     if resume_path.exists():
         resume, = _rows(resume_path)
         parent = resume["parent"]
         experiment = resume["experiment_id"]
+        launch = InputFile.read(launch_path).json_object()
+        if (
+            launch.get("checkpoint_load_mode") != "resume" or launch.get("run_id") != logs.parent.name
+            or launch.get("checkpoint") != parent["path"] or launch.get("checkpoint_sha256") != parent["sha256"]
+        ):
+            raise ValueError(f"{resume_path}: resume launch differs from the recorded parent")
+        _check_restored_state(logs, resume)
         # Each attempt has a distinct Hydra directory. The selected archive can
         # be an explicit .old backup, whose original rolling path has changed.
-        source = Path(parent["path"]).resolve()
+        source = InputFile.verify(parent).resolve()
         root = next((p for p in source.parents if p.name == parent["attempt_id"]), None)
         if root is None or resume["attempt_id"] != logs.parent.name:
             raise ValueError(f"{resume_path}: invalid parent or attempt")
@@ -57,6 +93,8 @@ def _branch(logs: Path, digest: str, visited: set[Path]) -> list[dict]:
             result[-1][key] != parent[key] for key in ("attempt_id", "epoch", "frame")
         ):
             raise ValueError(f"{resume_path}: inconsistent parent checkpoint")
+    elif launch_path.exists() and InputFile.read(launch_path).json_object().get("checkpoint"):
+        raise ValueError(f"{launch_path}: a launch with a checkpoint requires a resume record")
     for row in _rows(logs / "epochs.jsonl"):
         epoch = len(result) + 1
         reward, tolerance = row["mean_reward"], row["success_tolerance"]
@@ -133,7 +171,7 @@ def training_binding(inputs: dict, policy: dict) -> dict:
     logs = run_dir / launch["experiment"]
     digest = inputs["checkpoint"]["sha256"]
     curve = training_curve(logs, checkpoint_sha256=digest)
-    archive = _archive(logs, digest)
+    archive = _candidate_archive(logs, digest)
     if (
         any(archive[k] != policy[k] for k in ("epoch", "frame"))
         or any(archive[k] != policy["lineage"][k] for k in ("attempt_id", "experiment_id"))
@@ -194,7 +232,44 @@ def _comparison(campaigns: list[Path]) -> tuple[list[dict], list[dict], list[dic
     return curve, points, trials
 
 
-def _draw(path: Path, curve: list[dict], points: list[dict]) -> None:
+def _warmup_only(trials: list[dict], run_id: str) -> bool:
+    hits = [row for row in trials if row["run_id"] == run_id and row["goals_reached"]]
+    for row in hits:
+        if row["goals_reached"] != 1:
+            return False
+        source = InputFile.verify(dict(path=row["source"], sha256=row["source_sha256"]))
+        trace = json.loads(source.read_text()).get("goal_trace") or []
+        arrivals = [t.get("arrival_policy_step") for t in trace
+                    if t.get("trial") == row["trial"] and t.get("goal_index") == 1]
+        if arrivals != [0] or type(arrivals[0]) is not int:
+            return False
+    return bool(hits)
+
+
+def _label_progress(axis, points: list[dict], trials: list[dict]) -> list[str]:
+    # Keep the full percentage axis, even when all observed progress is below 1%.
+    # Use axes coordinates so early checkpoints can share an x pixel in long runs.
+    marked = points if len(points) <= 6 else [points[0], points[-1]]
+    labels, placed = [], []
+    for point in marked:
+        frame, pct = point["frame"], point["mean_progress_pct"]
+        label = f"e{point['epoch']}   {pct:.3f}%"
+        if _warmup_only(trials, point["run_id"]):
+            label += "*"
+        x = min(0.87, max(0.13, frame / axis.get_xlim()[1]))
+        y = (pct - axis.get_ylim()[0]) / (axis.get_ylim()[1] - axis.get_ylim()[0])
+        slots = [v / 10 for v in range(1, 10) if abs(v / 10 - y) >= 0.067]
+        free = [v for v in slots if all(v != b or abs(x - a) > 0.26 for a, b in placed)]
+        placed.append((x, min(free, key=lambda v: abs(v - y))))
+        axis.annotate("", (frame, pct), xytext=placed[-1], textcoords="axes fraction", zorder=3,
+                      arrowprops=dict(arrowstyle="-", color="#569987", lw=0.9, shrinkB=5))
+        axis.text(*placed[-1], label, transform=axis.transAxes, ha="center", va="center", zorder=4,
+                  color="#175d50", fontsize=9, bbox=dict(facecolor="white", edgecolor="none", pad=1.8))
+        labels.append(label)
+    return labels
+
+
+def _draw(path: Path, curve: list[dict], points: list[dict], trials: list[dict]) -> None:
     from matplotlib.figure import Figure
     from matplotlib.font_manager import FontProperties
     from matplotlib.ticker import MaxNLocator, PercentFormatter
@@ -221,7 +296,12 @@ def _draw(path: Path, curve: list[dict], points: list[dict]) -> None:
         axis.spines[["top", "right"]].set_visible(False)
         axis.set_xlim(0, curve[-1]["frame"] * 1.04)
         axis.xaxis.set_major_locator(MaxNLocator(nbins=5))
-    fig.savefig(path, dpi=170)
+    annotations = _label_progress(right, points, trials)
+    if any(label.endswith("*") for label in annotations):
+        note = "* 仅在零动作预热时到达目标" if cjk.is_file() else "* All hits occurred in the zero-action warm-up"
+        right.set_xlabel(labels[-1] + "\n" + note, fontproperties=font, labelpad=8, linespacing=1.65)
+        annotations.append(note)
+    fig.savefig(path, dpi=170, metadata={"Description": " | ".join(annotations)})
 
 
 def plot(campaigns: list[Path], output_dir: Path) -> None:
@@ -234,7 +314,7 @@ def plot(campaigns: list[Path], output_dir: Path) -> None:
             writer = csv.DictWriter(stream, fieldnames=list(rows[0]))
             writer.writeheader()
             writer.writerows(rows)
-    _draw(output_dir / "figure7.png", curve, points)
+    _draw(output_dir / "figure7.png", curve, points, trials)
     result = dict(
         points=points, steps_per_epoch=STEPS_PER_EPOCH,
         files=[asdict(InputFile.read(output_dir / name)) for name in ("epochs.csv", "trials.csv", "figure7.png")],
@@ -351,6 +431,16 @@ def read_frozen_policy(path: Path) -> dict:
             raise ValueError(f"Frozen {key} differs from the selected version")
         if key in ("config", "checkpoint") and actual.parent != path.parent:
             raise ValueError(f"Expected the frozen copy of {key}")
+    # Read the frozen weights, but retain the provenance of the reviewed training branch.
+    training = record["policy"]["training"]
+    logs = InputFile.verify(training["run"]).parent / "0_m6s_wuji_sapg"
+    InputFile.verify(training["resolved"])
+    digest = record["inputs"]["checkpoint"]["sha256"]
+    if (
+        training_curve(logs, checkpoint_sha256=digest)[-1] != training["epoch"]
+        or _candidate_archive(logs, digest) != training["archive"]
+    ):
+        raise ValueError("Frozen policy differs from its reviewed training history")
     return record
 
 
