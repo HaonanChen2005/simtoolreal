@@ -2,6 +2,8 @@
 
 [任务 17](../issues/17-train.md) · [规模和存档要求](../../../docs/adr/0011-training-scale-and-tracking.md) · [训练入口](../../../scripts/train_m6s.sh) · [首轮目录](/home/daisy/Desktop/simtoolreal-integration/outputs/spec-tickets/17/m6s-20261218-01) · [独立监测记录](/home/daisy/Desktop/simtoolreal-integration/outputs/spec-tickets/17/m6s-20261218-01-monitor)
 
+[第 200 轮核验和资源曲线](17-e200.md) · [SAPG 组号问题及第 200 轮后的版本边界](17-transition.md) · [真实恢复核验](18-checkpoints.md#真实存档恢复通过)
+
 ## 首次启动遇到显存不足
 
 [场景日志](/home/daisy/Desktop/simtoolreal-integration/outputs/spec-tickets/17/m6s-20261218-01-monitor/console.log)读回 24,576 个环境。创建场景用了 $712.75\,\mathrm s$，启动物理仿真用了 $282.81\,\mathrm s$。程序进入 SAPG 训练器，输出独立价值网络、序列长度 16 和四个小批量。第一轮没有完成。[错误摘录](17-attempt01.txt)和[资源及追溯记录](17-attempt01.json)保留原始读数与散列。
