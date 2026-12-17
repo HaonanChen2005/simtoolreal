@@ -134,3 +134,33 @@ def approach(pads, origins, reset_z):
         "pad_after_m": distances[1:].min(),
         "max_z_from_reset_m": origins[1:, 2].max() - reset_z,
     }
+
+
+def hand_envelope(vertices):
+    """Radius of the ball centered at the reference inside the fixed-hand hull."""
+    from scipy.spatial import ConvexHull
+
+    planes = ConvexHull(vertices).equations
+    return max(0.0, (-planes[:, 3] / np.linalg.norm(planes[:, :3], axis=1)).min())
+
+
+def contained_support(vertices, origin, table_size):
+    """Only vertices guaranteed to stay inside the sides and above the base."""
+    margins = [
+        table_size[0] / 2 - abs(origin[0]),
+        table_size[1] / 2 - abs(origin[1]),
+        origin[2] - (0.38 - table_size[2] / 2),
+    ]
+    points = vertices[np.linalg.norm(vertices, axis=1) < min(margins) - 1e-4]
+    if len(points) < 4 or np.linalg.matrix_rank(points - points[0]) < 3:
+        return 0.0
+    return hand_envelope(points)
+
+
+def closest_face(vertices):
+    """Outward unit normal at the hull face nearest the interior reference."""
+    from scipy.spatial import ConvexHull
+
+    planes = ConvexHull(vertices).equations
+    assert (planes[:, 3] < 0).all()
+    return planes[planes[:, 3].argmax(), :3]

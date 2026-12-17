@@ -120,6 +120,39 @@ class ReachEvidence(unittest.TestCase):
         self.assertAlmostEqual(result["pad_after_m"], 0.005)
         self.assertAlmostEqual(result["max_z_from_reset_m"], 0.02)
 
+    def test_low_reference_point_bound_uses_every_orientation_of_a_hand(self):
+        from itertools import product
+
+        import numpy as np
+
+        bound = runpy.run_path(str(SCRIPT.with_name("20-reach-frames.py")))["hand_envelope"]
+        # For a 40 mm cube shifted 5 mm along x, the nearest face is 15 mm
+        # from the origin, whatever axis is used for the global vertical.
+        vertices = np.array(list(product((-0.020, 0.020), repeat=3)))
+        self.assertAlmostEqual(bound(vertices + [0.005, 0, 0]), 0.015)
+        self.assertEqual(bound(vertices + [0.03, 0, 0]), 0.0)
+
+    def test_world_down_can_follow_the_closest_hand_face(self):
+        from itertools import product
+
+        import numpy as np
+
+        direction = runpy.run_path(str(SCRIPT.with_name("20-reach-frames.py")))["closest_face"]
+        cube = np.array(list(product((-0.02, 0.02), repeat=3)))
+        np.testing.assert_allclose(direction(cube + [0.005, 0, 0]), [-1, 0, 0])
+
+    def test_table_edge_excludes_vertices_that_can_overhang(self):
+        from itertools import product
+
+        import numpy as np
+
+        bound = runpy.run_path(str(SCRIPT.with_name("20-reach-frames.py")))["contained_support"]
+        cube = np.array(list(product((-0.020, 0.020), repeat=3)))
+        # A centered 40 mm cube fits within the footprint. A reference point
+        # 5 mm from an edge cannot use those vertices to exclude a placement.
+        self.assertAlmostEqual(bound(cube, [0, 0, 0.54], [0.475, 0.4, 0.3]), 0.02)
+        self.assertEqual(bound(cube, [0, 0.195, 0.54], [0.475, 0.4, 0.3]), 0.0)
+
     def test_missing_terminal_poses_never_enter_fresh_statistics(self):
         with tempfile.TemporaryDirectory() as work:
             path = Path(work) / "reach.csv"
@@ -176,6 +209,17 @@ class ReachEvidence(unittest.TestCase):
             with path.open() as f:
                 rows = list(csv.DictReader(f))
             self.assertEqual(len(rows), 24)
+            self.assertEqual(sum(x["step60_wrist_grid"] == "clear" for x in rows), 15)
+            for x in rows:
+                if x["step60_wrist_grid"] == "clear":
+                    self.assertLessEqual(float(x["step60_support_m"]), float(x["step60_height_m"]) + 1e-4)
+            excluded = {x["task"] for x in rows if x["step60_fixed_fingers"] == "excluded"}
+            self.assertEqual(excluded, {"marker/staples_marker/write_c", "spatula/flat_spatula/flip_over"})
+            for x in rows:
+                if x["step60_fixed_fingers"] == "clear":
+                    self.assertGreater(float(x["step60_self_m"]), 0)
+                    self.assertGreater(float(x["step60_table_m"]), 0)
+                    self.assertLess(float(x["step60_error_m"]), 0.0001)
             self.assertEqual(sum(int(x["K"]) for x in rows), 958)
             self.assertIn("brush/red_brush/sweep_right", {x["task"] for x in rows})
             self.assertEqual(sum(int(x["e000010_n"]) for x in rows), 14378)

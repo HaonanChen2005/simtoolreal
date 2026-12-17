@@ -626,19 +626,25 @@ limits = np.array(
 )
 
 
-def solve(seed, targets):
+def solve(seed, targets, down=None):
     q = np.broadcast_to(seed, (len(targets), 27)).astype(float).copy()
     for it in range(60):
         T = fk(q)
         point = apply(T("l_mount"), grip)
         err = targets - point
-        if not (norm(err) > 1e-7).any():
+        if down is None and not (norm(err) > 1e-7).any():
             break
         J = np.stack(
             [np.cross(A[:, :, 2], point - p) for A, p in [T(f"Link{i}_L") for i in range(1, 8)]],
             axis=2,
         )
-        direction = mat(J) @ np.linalg.solve(J @ mat(J) + 0.0004 * np.eye(3), err[:, :, None])
+        if down is not None:
+            direction_world = T("l_mount")[0] @ down
+            axes = np.stack([T(f"Link{i}_L")[0][:, :, 2] for i in range(1, 8)], axis=1)
+            orientation = np.cross(axes, direction_world[:, None, :])
+            J = np.concatenate([J, 0.1 * mat(orientation)], axis=1)
+            err = np.column_stack([err, 0.1 * (np.array([0.0, 0.0, -1.0]) - direction_world)])
+        direction = mat(J) @ np.linalg.solve(J @ mat(J) + 0.0004 * np.eye(J.shape[1]), err[:, :, None])
         q[:, :7] = np.clip(q[:, :7] + np.clip(direction[:, :, 0], -0.1, 0.1), *limits.T)
     T = fk(q)
     return q, norm(apply(T("l_mount"), grip) - targets)
@@ -790,6 +796,54 @@ print(
 )
 print("unresolved samples", [rows[i]["task"] for i in np.where(good.min(1) <= 0)[0]])
 assert ok[:48].all() and ok[48:goal_end].sum() == 933
+
+# At the recorded step 60 origins, the reference must leave room for each
+# hand vertex inside the tabletop footprint. Test a conservative subset that
+# cannot overhang, regardless of orientation. Keep the #13 reset finger angles.
+size = vec(table.find(".//collision/geometry/box").get("size"))
+np.testing.assert_allclose(size, [0.475, 0.4, 0.3])
+hand_vertices = []
+for link, vertices_local in hulls:
+    if link.startswith("l_"):
+        axes, position = T0(link)
+        hand_vertices.append(vertices_local @ axes[0].T + position[0] - apply(T0("l_mount"), grip)[0])
+relative = np.vstack(hand_vertices)
+print("Fixed-finger support radius, infinite plane (m)", replay["hand_envelope"](relative))
+excluded = []
+for i, point in enumerate(after60):
+    height = point[2] - 0.53
+    support = replay["contained_support"](relative, point, size)
+    witness = good[i].min() > 0
+    if support > height + 1e-4:
+        assert not witness
+        excluded.append(rows[i]["task"])
+    rows[i].update(
+        step60_height_m=height, step60_support_m=support, step60_wrist_grid="clear" if witness else "unresolved"
+    )
+print("Step 60 excluded by fixed-finger table bound", excluded)
+
+# Try to align the closest support plane to the table without changing fingers.
+down = T0("l_mount")[0][0].T @ replay["closest_face"](relative)
+aligned, residual = solve(m["start"], np.array(after60), down)
+position = qc.reshape(len(candidates), 24, 27)[best_idx, np.arange(24)]
+replace = (good.min(1) <= 0) & (residual < 1e-4)
+position[replace] = aligned[replace]
+margin = static_checks(position)
+error = norm(apply(fk(position)("l_mount"), grip) - np.array(after60))
+assert np.all(position[:, :7] >= limits[:, 0]) and np.all(position[:, :7] <= limits[:, 1])
+assert np.all(error < 1e-4)
+for i, row in enumerate(rows):
+    witness = margin[i].min() > 0
+    if row["task"] in excluded:
+        assert not witness
+        label = "excluded"
+    else:
+        label = "clear" if witness else "unresolved"
+    row.update(
+        step60_fixed_fingers=label, step60_self_m=margin[i, 0], step60_table_m=margin[i, 1], step60_error_m=error[i]
+    )
+print("Step 60 fixed fingers, after aligning closest face", sum(margin.min(1) > 0))
+print("Step 60 still unresolved", [r["task"] for r in rows if r["step60_fixed_fingers"] == "unresolved"])
 
 with args.output.open("x", newline="") as fp:
     writer = csv.DictWriter(fp, fieldnames=list(rows[0]), lineterminator="\n")

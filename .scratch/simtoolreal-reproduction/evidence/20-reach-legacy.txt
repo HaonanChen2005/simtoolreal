@@ -138,3 +138,7 @@ goals solutions 933 clear 933 min self/table (m) capped at 0.01 [0.00244173 0.01
 e10 step 60 solutions 24 clear 11 min self/table (m) capped at 0.01 [ 0.00277827 -0.01012787]
 Step 60, alternate seeds, static witnesses 15 min self/table@10mm [ 0.00251621 -0.00849612]
 unresolved samples ['hammer/claw_hammer/swing_down', 'hammer/claw_hammer/swing_side', 'marker/sharpie_marker/draw_smile', 'marker/sharpie_marker/write_c', 'marker/staples_marker/draw_smile', 'marker/staples_marker/write_c', 'spatula/flat_spatula/serve_plate', 'spatula/flat_spatula/flip_over', 'spatula/spoon_spatula/serve_plate']
+Fixed-finger support radius, infinite plane (m) 0.011249619913514019
+Step 60 excluded by fixed-finger table bound ['marker/staples_marker/write_c', 'spatula/flat_spatula/flip_over']
+Step 60 fixed fingers, after aligning closest face 22
+Step 60 still unresolved []
