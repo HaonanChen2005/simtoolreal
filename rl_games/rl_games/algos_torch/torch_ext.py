@@ -1,4 +1,6 @@
 import os
+import shutil
+import tempfile
 import numpy as np
 import torch
 import torch.nn as nn
@@ -71,21 +73,28 @@ def safe_filesystem_op(func, *args, **kwargs):
     raise RuntimeError(f'Could not execute {func}, give up after {num_attempts} attempts...')
 
 def safe_symlink(src, dst):
-    try:
-        safe_filesystem_op(os.remove, dst)
-    except (FileExistsError, RuntimeError):
-        pass
-    safe_filesystem_op(os.symlink, src, dst)
+    with tempfile.TemporaryDirectory(dir=os.path.dirname(dst)) as tmp:
+        link = os.path.join(tmp, 'model.pth')
+        safe_filesystem_op(os.symlink, src, link)
+        safe_filesystem_op(os.replace, link, dst)
 
-def safe_save(state, filename):
-    return safe_filesystem_op(torch.save, state, filename)
+def safe_save(state, filename, *, backup=False):
+    # Finish writing on the same filesystem before replacing a live checkpoint.
+    with tempfile.TemporaryDirectory(dir=os.path.dirname(filename)) as tmp:
+        candidate = os.path.join(tmp, 'model.pth')
+        safe_filesystem_op(torch.save, state, candidate)
+        if backup and os.path.isfile(filename):
+            previous = candidate + '.old'
+            safe_filesystem_op(shutil.copyfile, filename, previous)
+            safe_filesystem_op(os.replace, previous, filename + '.old')
+        safe_filesystem_op(os.replace, candidate, filename)
 
 def safe_load(filename):
     return safe_filesystem_op(torch.load, filename, weights_only=False, map_location='cpu')
 
-def save_checkpoint(filename, state):
+def save_checkpoint(filename, state, *, backup=False):
     print("=> saving checkpoint '{}'".format(filename + '.pth'))
-    safe_save(state, filename + '.pth')
+    safe_save(state, filename + '.pth', backup=backup)
 
 def load_checkpoint(filename):
     print("=> loading checkpoint '{}'".format(filename))
