@@ -203,6 +203,35 @@ class TestDeployment(unittest.TestCase):
         )
         self.assertFalse([f for f in report["faults"] if f["stream"] == "target"])
 
+    def test_command_point_uses_relative_nanoseconds_and_matches_both_source_clocks(self):
+        from sensor_msgs.msg import JointState
+        from deployment.ros2.isolation import offline_session
+        from deployment.ros2.nodes import RobotNode, header, joint_target, new_report, pose_array
+
+        with offline_session() as session:
+            for skew in (0, 40_000_000, -1, 40_000_001, 1_000_000_000):
+                with self.subTest(skew=skew):
+                    report = new_report(session)
+                    robot = RobotNode(session, report, self.profile)
+                    try:
+                        feedback = robot.get_clock().now().nanoseconds
+                        tool = feedback - min(40_000_000, max(0, skew))
+                        robot.receive("tool", pose_array(tool, [B]))
+                        robot.receive("goal", pose_array(tool, [A]))
+                        robot.receive("feedback", JointState(header=header(feedback), **self.feedback))
+                        msg = joint_target(feedback - skew, feedback, self.profile.joint_names, self.q)
+                        delta = msg.points[0].time_from_start
+                        self.assertEqual((delta.sec, delta.nanosec), divmod(skew, 1_000_000_000))
+                        robot.receive_target(msg)
+                        if 0 <= skew <= 40_000_000:
+                            command, = report["accepted"]
+                            self.assertEqual((command["tool_ns"], command["stamp_ns"]), (tool, feedback))
+                        else:
+                            self.assertFalse(report["accepted"])
+                            self.assertEqual(report["faults"][-1]["reason"], "invalid_stamp")
+                    finally:
+                        robot.destroy_node()
+
     def test_robot_rejects_a_delayed_target_for_the_previous_tool_and_goal_pair(self):
         import time
         from rclpy.executors import SingleThreadedExecutor
