@@ -66,6 +66,13 @@ def verify(trace, reference, asset, urdf):
     pad_error = np.max(np.abs(trace["fingertip_delta_rew"] - pads))
     assert pad_error > 0.005, pad_error
     print(f"pad alternative max_abs_error={pad_error:.6g}")
+    force = np.linalg.norm(trace["normal"][:, 1:], axis=2).max(axis=1)
+    last_contact = np.flatnonzero(force > 0)[-1]
+    release = trace["phase"] == "release"
+    free = release & (np.arange(len(tool)) > last_contact)
+    points = trace["keypoint_rew"]
+    print(f"last_robot_normal_index={last_contact} release_keypoint={points[release].sum(dtype=float):.6f} "
+          f"after_contact={points[free].sum(dtype=float):.6f} nonzero_indices={np.flatnonzero(free & (points > 0))}")
     print("phase steps", *fields, "gym_reward")
     for name in dict.fromkeys(trace["phase"]):
         mask = trace["phase"] == name

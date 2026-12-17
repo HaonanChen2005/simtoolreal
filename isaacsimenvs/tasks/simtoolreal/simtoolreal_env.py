@@ -36,6 +36,11 @@ __all__ = ["SimToolRealEnv", "SimToolRealEnvCfg"]
 
 class SimToolRealEnv(DirectRLEnv):
     cfg: SimToolRealEnvCfg
+    # Allocated once by allocate_state_buffers after the scene is available.
+    _is_success: torch.Tensor
+    _current_success_tolerance: float
+    _frame_counter: int
+    _last_curriculum_update: int
 
     def __init__(
         self, cfg: SimToolRealEnvCfg, render_mode: str | None = None, **kwargs

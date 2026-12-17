@@ -104,12 +104,12 @@ def allocate_state_buffers(env) -> None:
     )
 
     # --- Tolerance curriculum state ---
-    env._current_success_tolerance: float = env.cfg.termination.success_tolerance
+    env._current_success_tolerance = env.cfg.termination.success_tolerance
     env._prev_episode_successes = torch.zeros(
         env.num_envs, dtype=torch.long, device=env.device
     )
-    env._frame_counter: int = 0
-    env._last_curriculum_update: int = 0
+    env._frame_counter = 0
+    env._last_curriculum_update = 0
 
     # --- Object lifted-reward reference z (updated on each _reset_object_pose) ---
     init_z = env.cfg.reset.table_reset_z + env.cfg.reset.table_object_z_offset

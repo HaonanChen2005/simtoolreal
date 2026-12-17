@@ -65,4 +65,4 @@ def compute_terminations(env) -> tuple[torch.Tensor, torch.Tensor]:
     return terminated, truncated
 
 
-__all__ = ["update_tolerance_curriculum", "compute_terminations"]
+__all__ = ["compute_terminations", "update_tolerance_curriculum"]
