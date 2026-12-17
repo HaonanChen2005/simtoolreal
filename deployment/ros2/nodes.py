@@ -383,12 +383,14 @@ class RobotNode(InputNode):
         )
         self.feedback = self.create_publisher(JointState, "feedback", 10)
         self.inhibited = False
-        self.previous = None
+        self.last_accepted = None
+        self.reacquiring = True
         self.create_subscription(JointTrajectory, "target", self.receive_target, 10)
 
     def disarm(self):
         super().disarm()
-        self.previous = None
+        # Loss of input invalidates readiness, never the command history.
+        self.reacquiring = True
 
     def on_frame(self, tool, goal, state, trigger):
         # A missing first target must time out even while feedback is healthy.
@@ -430,23 +432,25 @@ class RobotNode(InputNode):
             # Offline envelopes use the URDF speeds, the policy period and the
             # freshness interval. These are not site-approved driver settings.
             measured = self.feedback_data[0]
-            previous = measured if self.previous is None else self.previous
             speed = np.asarray(self.profile.velocity)
-            step = np.abs(q - previous)
-            if np.any(step > speed / 60):
+            if self.reacquiring and np.any(np.abs(q - measured) > speed / 60):
                 raise ValueError("target_step")
-            if self.previous is not None:
-                source, received = self.active["target"]
+            if self.last_accepted is not None:
+                previous, source, received = self.last_accepted
+                step = np.abs(q - previous)
+                if np.any(step > speed / 60):
+                    raise ValueError("target_step")
                 interval = min(stamp_ns(msg) - source, time.monotonic_ns() - received)
                 if np.any(step > speed * (interval / NS)):
                     raise ValueError("target_rate")
             if np.any(np.abs(q - measured) > speed * (MAX_AGE_NS / NS)):
                 raise ValueError("following_error")
             arm, hand = self.profile.to_device(q)
-            self.previous = q
         except ValueError as exc:
             return self.reject("target", str(exc), stamp_ns(msg))
         received = self.remember("target", msg)
+        self.last_accepted = (q.copy(), stamp_ns(msg), received)
+        self.reacquiring = False
         self.report["accepted"].append(
             {
                 "stamp_ns": stamp_ns(msg),

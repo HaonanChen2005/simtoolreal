@@ -115,6 +115,28 @@ class TestDeployment(unittest.TestCase):
         self.assertEqual(topics[ns + "/tool"]["publishers"], [ns + "/perception"])
         self.assertEqual(topics[ns + "/feedback"]["publishers"], [ns + "/robot"])
 
+    def test_reacquisition_checks_both_the_last_accepted_command_and_fresh_measurement(self):
+        def target(offset):
+            return {"position": [self.q[0] + offset * self.profile.velocity[0], *self.q[1:]]}
+
+        # Deliver slowly but keep the original 0, 2 and 5 ms source timestamps.
+        for first, second, expected in (
+            (-0.012, 0.012, "target_step"),
+            (-0.006, 0.006, "target_rate"),
+            (0.015, 0.019, "target_step"),
+        ):
+            with self.subTest(reason=expected, first=first):
+                report = self.replay(
+                    {"at_ms": 0, "tool": {"poses": [B]}, "feedback": self.feedback,
+                     "target_fault": target(first)},
+                    {"at_ms": 30, "tool": {"poses": [], "offset_ms": -28}},
+                    {"at_ms": 60, "tool": {"poses": [B], "offset_ms": -55},
+                     "feedback": dict(self.feedback, offset_ms=-55), "target_fault": target(second)},
+                )
+                self.assertEqual(len(report["actions"]), 2)
+                self.assertEqual(len(report["accepted"]), 1)
+                self.assertEqual([f["reason"] for f in report["faults"] if f["stream"] == "target"], [expected])
+
     def test_lost_tracking_clears_the_active_goal_and_restarts_from_measurement(self):
         report = self.replay(
             {"at_ms": 0, "tool": {"poses": [B]}, "feedback": self.feedback},
