@@ -213,7 +213,7 @@ def test_tool_must_be_the_same_textured_rigid_reconstruction(reconstructed, name
 class DepthTracker:
     """FoundationPose boundary with a known 90 degree rotation about optical +Z."""
 
-    pose_last: np.ndarray | None = np.eye(4)
+    pose_last: np.ndarray | int | None = np.eye(4)
 
     def register(self, *, K, rgb, depth, ob_mask, iteration):
         return self.track_one(K=K, rgb=rgb, depth=depth * ob_mask, iteration=iteration)
@@ -472,3 +472,142 @@ def test_an_unbound_segmentation_cannot_be_treated_as_verified_v1(reconstructed)
     record.write_text(json.dumps(model))
     with pytest.raises(ValueError, match="sources.json"):
         tracking_inputs(reconstructed)
+
+
+def test_refinement_refuses_a_changed_foundationpose_track(reconstructed):
+    from dextoolbench.refine_poses import refine_tracking
+
+    prior = reconstructed
+    track = prior / "tracking/fp-01"
+    track.mkdir(parents=True)
+    (track / "poses.json").write_text("{}")
+    (track / "run.json").write_text(json.dumps({"poses_sha256": "0" * 64}))
+    new = prior.with_name("refined")
+    with pytest.raises(ValueError, match="poses.json"):
+        refine_tracking(new, source_version=prior.name)
+    assert not (new / "tracking").exists()
+
+
+def test_refinement_never_reuses_the_diagnostic_version(reconstructed):
+    from dextoolbench.refine_poses import refine_tracking
+
+    with pytest.raises(ValueError, match="version"):
+        refine_tracking(reconstructed, source_version=reconstructed.name)
+
+
+def test_refinement_does_not_replace_a_published_replay(reconstructed):
+    from dextoolbench.refine_poses import refine_tracking
+
+    replay = reconstructed / "tracking/fp-01/reprojection.mp4"
+    replay.parent.mkdir(parents=True)
+    replay.write_bytes(b"existing")
+    with pytest.raises(FileExistsError):
+        refine_tracking(reconstructed, source_version="previous")
+    assert replay.read_bytes() == b"existing"
+
+
+@pytest.mark.parametrize(
+    "fault",
+    [
+        "mask",
+        "frame",
+        "clock",
+        "unit",
+        "weights",
+        "mesh",
+        "registration",
+        "linked",
+        None,
+    ],
+)
+def test_refined_replay_preserves_source_identity_and_all_timestamps(
+    reconstructed, fault
+):
+    pytest.importorskip("open3d")
+    from dextoolbench.prepare_sources import sha256
+    from dextoolbench.refine_poses import refine_tracking
+    from dextoolbench.track_poses import REVISION, WEIGHTS, tracking_inputs
+
+    old = reconstructed
+    new = old.with_name("refined")
+    shutil.copytree(old, new)
+    for work in (old, new):
+        manifest = work / "sources.json"
+        source = json.loads(manifest.read_text())
+        source.update(version=work.name, output=str(work))
+        manifest.write_text(json.dumps(source))
+        segment = work / "demo/masks/segment.json"
+        masks = json.loads(segment.read_text())
+        masks["sources_sha256"] = sha256(manifest)
+        for name in masks["sha256"]:
+            # At 875 mm only the lower right portion is occupied by this plate.
+            mask = np.zeros((4, 6), dtype=np.uint8)
+            mask[2:, 2:] = 255
+            if work == new and fault == "mask":
+                mask[2, 2] = 0
+            Image.fromarray(mask).save(segment.parent / name)
+            masks["sha256"][name] = sha256(segment.parent / name)
+        segment.write_text(json.dumps(masks))
+        model = work / "reconstruction/reconstruction.json"
+        reconstruction = json.loads(model.read_text())
+        reconstruction["segmentation_sha256"] = sha256(segment)
+        model.write_text(json.dumps(reconstruction))
+    original = old / "tracking/fp-01/poses.json"
+    original.parent.mkdir(parents=True)
+    camera = {
+        "poses_cam": [[0.036, 0.025, 0.900, 0, 0, 0, 1]] * 3,
+        "inputs": tracking_inputs(old),
+        "position_unit": "m",
+        "quaternion_order": "xyzw",
+        "transform": "T_C_H",
+        "lost_frames": [],
+        "lift_frame": 1,
+        "timestamps_s": [0, 1 / 30, 2 / 30],
+        "timebase": {"source": "nominal_fps", "fps": 30},
+        "foundationpose": {"commit": REVISION, "weights_sha256": WEIGHTS},
+    }
+    if fault == "registration":
+        camera["registration_frame"] = 1
+        camera["registration_mask_sha256"] = "0" * 64
+    elif fault == "frame":
+        camera["poses_cam"].pop()
+    elif fault == "clock":
+        camera["timestamps_s"][2] = 10.0
+    elif fault == "weights":
+        camera["foundationpose"]["weights_sha256"] = {}
+    elif fault == "mesh":
+        # Alternate, valid mesh encoding with a new hash but identical dimensions.
+        obj = new / "mesh/mesh_handle_frame/mesh_handle_frame.obj"
+        obj.write_text(obj.read_text() + "\n# alternate visual export\n")
+        grasp = new / "mesh/grasp_box.json"
+        box = json.loads(grasp.read_text())
+        box["mesh_sha256"] = sha256(obj)
+        grasp.write_text(json.dumps(box))
+    elif fault == "unit":
+        camera["position_unit"] = "mm"
+    original.write_text(json.dumps(camera))
+    before = sha256(original)
+    original.with_name("run.json").write_text(json.dumps({"poses_sha256": before}))
+
+    if fault == "linked":
+        relocated = original.with_name("other")
+        original.rename(relocated)
+        original.symlink_to(relocated)
+    if fault:
+        with pytest.raises(ValueError, match=fault):
+            refine_tracking(new, source_version=old.name)
+        assert not (new / "tracking").exists()
+        return
+
+    output = refine_tracking(new, source_version=old.name)
+    assert output == new / "tracking/fp-01"
+    refined = json.loads((output / "poses.json").read_text())
+    assert refined["inputs"] == tracking_inputs(new)
+    assert refined["refinement"]["source_poses_sha256"] == before == sha256(original)
+    assert refined["timestamps_s"] == camera["timestamps_s"]
+    replay = json.loads((output / "reprojection.json").read_text())
+    assert [r["frame"] for r in replay if not r["loss"]] == [0, 1, 2]
+    run = json.loads((output / "run.json").read_text())
+    assert run["replay_sha256"]["reprojection.mp4"] == sha256(
+        output / "reprojection.mp4"
+    )
