@@ -11,6 +11,7 @@ from tempfile import TemporaryDirectory
 import yaml
 
 
+@unittest.skipUnless(os.environ.get("M6S_USD"), "set M6S_USD to the validated issue 13 assembly")
 class M6STrainingRun(unittest.TestCase):
     def setUp(self):
         self.asset = Path(os.environ["M6S_USD"]).resolve()

@@ -1,0 +1,80 @@
+{
+  "agent": "rl_games_sapg_cfg_entry_point",
+  "asset_sha256": "e5464f4f2e4baa18da1490694b184723833d0e17f2d0b707af580a36da618873",
+  "check_only": false,
+  "checkpoint": null,
+  "checkpoints": [],
+  "commit": "8ba3ae5308a71544b0ff8f2fae8cf61d9fcba6df",
+  "config_sha256": "836fcd4eb3c35336e8599a749bb5a6535537d9e6addaf43e3abc7247e8508932",
+  "console_sha256": "96b71f7d003639b42083ccdc540ebddd68ab0b6e1de8df2550f5a46006b20464",
+  "experiment": "0_m6s_wuji_sapg",
+  "file_records": 0,
+  "finished": "2026-12-18T01:58:22.029265",
+  "history_records": 0,
+  "memory_events": {
+    "high": "0",
+    "low": "0",
+    "max": "0",
+    "oom": "0",
+    "oom_group_kill": "0",
+    "oom_kill": "0"
+  },
+  "memory_max_bytes": 48324481024,
+  "memory_peak_bytes": 43602808832,
+  "model_sha256": "802c3f8d6d62691991dd003db145e6596c2772eb2351ccc2bad1d964fc5124e2",
+  "project": "simtoolreal",
+  "record_sha256": "0121626658d774882d7bb9ef5b7c82d1432196e52c7a177289fb611125145f78",
+  "resources_sha256": "75c6693f03dd4b58bfe191858b522f5244e7e4f1aedaf8050603c11d94407d63",
+  "returncode": 1,
+  "run_id": "m6s-20261218-01",
+  "sample_extrema": {
+    "available_kib": [
+      10135948,
+      "2026-12-18T01:57:55.291048"
+    ],
+    "cgroup_bytes": [
+      43602546688,
+      "2026-12-18T01:57:53.216418"
+    ],
+    "gpu_free_mib": [
+      192,
+      "2026-12-18T01:57:45.967279"
+    ],
+    "gpu_process_mib": [
+      21812,
+      "2026-12-18T01:57:45.967279"
+    ],
+    "gpu_used_mib": [
+      23900,
+      "2026-12-18T01:57:45.967279"
+    ],
+    "gpu_util_percent": [
+      95,
+      "2026-12-18T01:58:00.474146"
+    ],
+    "rss_kib": [
+      43178660,
+      "2026-12-18T01:57:51.140795"
+    ]
+  },
+  "samples": 1006,
+  "sdk_exit": 1,
+  "started": "2026-12-18T01:40:51.604383",
+  "stats_records": 67,
+  "task": "Isaacsimenvs-SimToolReal-M6S-Direct-v0",
+  "tensorboard_files": [
+    "0_m6s_wuji_sapg/summaries/events.out.tfevents.1797530260.daisy-System-Product-Name"
+  ],
+  "tracking_matched": true,
+  "versions": {
+    "isaaclab": "28.0.0",
+    "isaacsim": "6.2.0.0",
+    "numpy": "2.3.1",
+    "python": "3.12.14",
+    "torch": "2.11.0+cu130",
+    "wandb": "0.26.1"
+  },
+  "wandb_dir": "wandb/offline-run-20261218_014053-m6s-20261218-01",
+  "wandb_mode": "offline",
+  "wandb_url": null
+}
