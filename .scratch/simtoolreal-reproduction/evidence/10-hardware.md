@@ -2,6 +2,20 @@
 
 2026-12-17 查阅厂家资料，解压并对照 URDF，复查既有设备回读记录。当前安装证据待现场补齐。本次为离线核对。
 
+## 本机原始资产与装配交接
+
+原始机械臂、灵巧手及连接件模型均已在本机定位。下表给出 Issue 11 可直接读取的文件。原件继续保存在来源目录。
+
+| 部件 | 本机原始资产 | 核对结果 |
+| --- | --- | --- |
+| 天机双臂 | [用户提供的 Pro-m6-696 V3.0 厂家 ZIP](</home/daisy/regrind-vision-deploy/REGRIND/docs/vision-deploy/Marvin+pro_V3.0_M6_696_SHW5G_TJgripper+urdf.zip>)。解压后的 [双臂 URDF](</home/daisy/regrind-vision-deploy/data/kettleblack/models/tianji_m6_vendor/urdf/Marvin pro_V3.0_M6_696_SHW5G_TJgripper.urdf>) 与网格来自同一资源包 | ZIP CRC 通过。ZIP 内 URDF 与 `tianji-wuji-ik` 的厂家输入散列相同。`_L` 为左臂，`JointTCP_L` 定义其法兰坐标 `TCP_Link_L` |
+| Wuji 2.2 左手 | [左手 URDF](/home/daisy/research/wuji-mjlab/src/wuji_mjlab/assets/robots/wuji-description/hand2/hand2_2/body/urdf/left.urdf) 和 [左手安装界面 STEP](/home/daisy/research/wuji-mjlab/src/wuji_mjlab/assets/robots/wuji-description/hand2/hand2_2/attachment/wuji-hand2-description-left-mount_hand2_2_step.STEP)。同一资源包也有 [右手 URDF](/home/daisy/research/wuji-mjlab/src/wuji_mjlab/assets/robots/wuji-description/hand2/hand2_2/body/urdf/right.urdf) | 左手 URDF 与本机 Inspector 和固定的厂家 `v2026.11.26` 左裸手文件逐字节相同。54 处网格引用全部解析到原始 STL。根连杆为 `l_mount` |
+| 臂手连接件 | [用户原始法兰 STL](/home/daisy/regrind-vision-deploy/data/kettleblack/models/支架机器人_相机固定件.stl)，另有 [右侧装配 URDF](/home/daisy/regrind-vision-deploy/data/kettleblack/models/tianji_m6_derived/adapter_mesh/tianji_hand2_right_adapter.urdf) 与 [几何记录](/home/daisy/regrind-vision-deploy/data/kettleblack/models/tianji_m6_derived/adapter_mesh/manifest.json) | 原始 STL 与交接仓库的 `adapter_right_source.stl` 逐字节相同。左侧 `adapter_left_mirror.stl` 是沿 CAD 局部 XZ 平面反射的派生件，装配在双臂候选的 `TCP_Link_L` 上 |
+
+现有 [2026-10-17 遥操交接说明](/home/daisy/tianji_tele/handover/model_assets_wuji_tianji/README.md)将本机臂体标为 CCS M6 4.0，来源模型为 Pro-m6-696。其 [运动学配置](/home/daisy/tianji_tele/handover/model_assets_wuji_tianji/tianji_dual_arm/ccs_m6_40.MvKDCfg)记录 J3 偏移 287 mm，支持选择 696 构型。该配置的 J4 限位为 $[-145,60]^\circ$，与另一份 `ccs_m6.MvKDCfg` 的 $[-140,78]^\circ$ 有差异，需保留对应版本。历史 [D435 左右臂叠图记录](/home/daisy/robot-perception-kettleblack/data/vision_calibration/extrinsics_recheck_20261110_2102/result/arm_check.json)用过同一个厂家 URDF。在该单姿态下，左臂实测深度到模型表面的距离中位数在外参拟合前为 $3.46\,\mathrm{mm}$。这项检查覆盖臂链，后续仍需用设备铭牌或交付记录确认完整型号。
+
+从原始 `Link7_L.STL` 提取共面三角形，并转换到法兰系。臂体贴合面位于 $z\approx0$，四组圆形开口中心约在 $(\pm17.677,\pm17.677)\,\mathrm{mm}$，对应连接件圆面上直径 $50\,\mathrm{mm}$ 分度圆的四个孔位。`TCP_Link_L` 的单独 STL 是直径约 $0.01\,\mathrm{mm}$ 的坐标标记。按当前装配变换，连接件圆面在法兰 $z=0$，八边形面在法兰 $z=16.8\,\mathrm{mm}$；原始 `l_mount.STL` 的 $z=0$ 安装面落在后一个平面上。手侧网格有非圆形开口，装配螺孔、紧固方式及安装角需根据实装接口或其图纸确认。旧遥操交接记录称双手掌心朝内，并用其旧模型坐标描述了 $90^\circ$ 滚转。该记录使用 `hand2_beta1` 手部资产，当前 2.2 左手装配使用 `l_mount`，要先对齐坐标系再比较安装角。
+
 ## 天机左臂
 
 厂家列出 M6-CCS、M6S CCS-696 和 M6S CCS-809。M6-CCS 与 M6S CCS-696 均为 7 轴、696 mm、额定负载 6 kg。M6S CCS-809 为 7 轴、809 mm、额定负载 5 kg。厂家的 Gento Platform 配置用 `Single-arm 696` 或 `Single-arm 809` 区分臂体。记录实机铭牌、交付配置及界面中的臂型，再选择对应版本的仿真资产。工作半径按 J2 轴线到末端法兰计算。[厂家规格及 D-H 参数](https://docs.gentorobotics.ai/zh-CN/marvin/specifications/) · [厂家辨识说明](https://docs.gentorobotics.ai/zh-CN/software/sdk-quickstart/) · [URDF 下载页](https://docs.gentorobotics.ai/zh-CN/resources/downloads/)
@@ -38,9 +52,9 @@
 
 ## 现场需补的资料
 
-1. 机械臂与控制柜铭牌、交付配置或 Gento Platform 臂型截图，能同时确认左侧、CCS、696/809 及硬件版本。
-2. 左手腕部铭牌与掌面、指腹、手背的照片，能确认 2.2 左手、裸手或覆盖版本及附件。保留交付版本和固件记录。
-3. 左法兰和手侧安装面的照片或 CAD。标出各坐标轴及孔位基准，记录安装角、总厚度、孔距及附加层。提供实际连接件材料、质量或 CAD 质量属性。给出各值的测量方法、单位及来源。
+1. 机械臂与控制柜铭牌、交付配置或 Gento Platform 臂型截图，补齐现有 696 构型证据的交付型号与硬件版本。
+2. 左手腕部铭牌与掌面、指腹、手背的照片，复核历史 2.2 左手的序列号，确认当前覆盖件和附件。
+3. 左法兰和手侧安装面的照片或装配图，复核现有 STL 的孔位基准、安装角和附加层。提供实际连接件材料、质量或 CAD 质量属性，并记录测量方法、单位及来源。
 
 ## 固定输入
 
@@ -57,6 +71,12 @@
 | `tianji-wuji-ik` 的 `models/derived/full/tianji_dual_wuji.urdf` | `63502d28eba6992a30cd0b803784a74425598c9c31f167ae9c7402df331e3c18` |
 | `tianji-wuji-ik` 的 `tianji/kinematics/vendor/config/ccs_m6.MvKDCfg` | `ae56bf8a72abf643410d6e702afa3dba0a20986c14f575c9594ee08c8745a636` |
 | `tianji-wuji-ik` 的 `models/derived/full/adapter_left_mirror.stl` | `d0746a1420ac04880f99895478e84c65849856a37864e1a8b56272681b4b5fb0` |
+| 本机 `Pro-m6-696` 原始 ZIP | `930a00b28141bfc4d25e6eb9414673fb9530dc60bd2e5714382d451ffd4bece9` |
+| 本机 `Pro-m6-696` 原始 URDF | `299d8b812d0e042b6334bd125ff085074cdc9835d19a89cfaf4b45454a6fff60` |
+| 本机原始 `支架机器人_相机固定件.stl` | `4383b1e943674921189fc9467fb1133da959c1f95c05ae2709ef47bd8778ed35` |
+| 本机右侧 `tianji_hand2_right_adapter.urdf` | `dc898b1e2565fc04d519b5b59996f080095bf2edfc872d7ff334864cb8aa2f88` |
+| 本机 Wuji 2.2 左手安装界面 STEP | `6f1cd41e2d5b881640013f1872783dcd4a77aa737e0250617d063055316b8010` |
+| 本机 `ccs_m6_40.MvKDCfg` | `ce20b1a80974c3ed58cdac4973152625096c8ad93a779e5fd4108c26ce19bd52` |
 | `tianji_tele` 的 `docs/real-robot-deployment.md`，2026-10-16 真机部署记录 | `0e37a610718496b79ce742b3cb56d6936349ef6205e72f6ca420b03a6361ba3a` |
 
 本地交接来源为 `~/tianji-wuji-ik` 提交 `85d1bbe4d9ca62c778e0459c34b2c04f2f7b8400` 的 `models/derived/full/manifest.json` 和 `docs/model.md`。历史设备回读来源为 `~/tianji_tele` 提交 `d52ed936eeec6cd971dfcd88836c44fe403162ef` 的部署记录。
