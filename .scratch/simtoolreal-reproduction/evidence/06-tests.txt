@@ -11,3 +11,9 @@ Export rerun from fp-03: world-01.json and world-02.json match byte for byte.
 SHA-256 a535436224bbf884d4f770b7e32b35d966f7fa37060b1c52e5920cbf3d53444d
 Isaac Sim entry point --check_inputs: four collision parts, 37 goals, z_offset=0, downsample_factor=1.
 Same preflight with factor 2 exited with status 2: already sampled. Use --downsample_factor 1.
+
+Review of b76d4a1
+Standards: hash the bytes used in the export; share the tracking rigid-transform check; use a tracked entry point for preflight.
+Spec: reject runs with fewer frames than the source manifest; remove the live audit's dependency on an untracked test helper.
+Review fixes leave the actual exported JSON byte-for-byte identical to world-01.json.
+After review fixes, full working-tree pytest: 281 passed, 8 warnings in 11.76s.

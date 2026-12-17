@@ -24,7 +24,7 @@ def inputs(tmp_path):
     mesh.parent.mkdir(parents=True)
     mesh.write_bytes(b"H mesh")
     sources = work / "sources.json"
-    write_json(sources, {"task": TASK, "version": "v1"})
+    write_json(sources, {"task": TASK, "version": "v1", "frame_count": 7})
     tracking = work / "tracking/fp"
     poses = {
         "inputs": {
@@ -118,4 +118,16 @@ def test_tracking_must_match_the_exported_h_mesh(inputs):
     (tracking.parents[1] / MESH).write_bytes(b"modified mesh")
     with pytest.raises(ValueError, match="mesh_sha256"):
         export_trajectory(tracking, calibration, "wrong-mesh")
+    assert not (tracking.parents[1] / "trajectories").exists()
+
+
+def test_shortened_run_cannot_replace_the_source_frame_count(inputs):
+    tracking, calibration, poses = inputs
+    poses["inputs"]["frame_count"] -= 1
+    poses["poses_cam"].pop()
+    poses["timestamps_s"].pop()
+    write_json(tracking / "poses.json", poses)
+    write_json(tracking / "run.json", {"poses_sha256": sha256(tracking / "poses.json")})
+    with pytest.raises(ValueError, match="Frame count differs from"):
+        export_trajectory(tracking, calibration, "short")
     assert not (tracking.parents[1] / "trajectories").exists()

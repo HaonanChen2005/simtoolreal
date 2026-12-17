@@ -52,7 +52,7 @@ PY="$HOME/.venvs/isaac3/bin/python"
 PYTHONPATH=. "$PY" "$E/06-audit.py" "$W/trajectories/world-03.json" \
   --replay-dir "$W/trajectories/world-03-review"
 
-scripts/isaac3.sh dextoolbench/eval_isaacsim.py \
+"$PY" -m dextoolbench.eval_isaacsim \
   --object_category hammer --object_name claw_hammer --task_name swing_down \
   --object_urdf "$W/mesh/mesh_handle_frame/mesh_handle_frame_decomposed.urdf" \
   --grasp_box "$W/mesh/grasp_box.json" \
@@ -60,4 +60,4 @@ scripts/isaac3.sh dextoolbench/eval_isaacsim.py \
   --check_inputs --z_offset 0 --downsample_factor 1
 ```
 
-预检用 `--z_offset 0` 核对原始起始位姿。评估入口的默认起始抬高量为 $3\,\mathrm{cm}$，这是仿真重置参数。碰撞、抓取和策略闭环由 [Issue 08](../.scratch/simtoolreal-reproduction/issues/08-hammer-loop.md) 核对。
+预检用 `--z_offset 0` 核对原始起始位姿。按评估入口的默认普通桌面计算，实测起始位姿下碰撞网格的最低点比仿真桌面低 $2.49\,\mathrm{mm}$。评估入口默认抬高起始位姿 $3\,\mathrm{cm}$。碰撞、抓取和策略闭环由 [Issue 08](../.scratch/simtoolreal-reproduction/issues/08-hammer-loop.md) 核对。实际运行 [Isaac 端点复查脚本](../.scratch/simtoolreal-reproduction/evidence/06-sim.py)需要本机 Issue 03 的 Isaac Lab 3 适配和对应依赖。

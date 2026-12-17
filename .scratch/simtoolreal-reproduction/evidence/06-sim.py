@@ -6,7 +6,9 @@ import argparse
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
-from isaacsimenvs.tests.simulation import run_sim_test
+from isaaclab.app import add_launcher_args, launch_simulation
+
+from isaacsimenvs.tasks.simtoolreal import SimToolRealEnvCfg
 
 
 def check(cfg, args) -> None:
@@ -67,5 +69,12 @@ def check(cfg, args) -> None:
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("trajectory", type=Path)
-    parser.set_defaults(num_envs=1, num_assets_per_type=1)
-    run_sim_test(parser, check)
+    add_launcher_args(parser)
+    parser.set_defaults(headless=True, visualizer=[])
+    args = parser.parse_args()
+    cfg = SimToolRealEnvCfg()
+    cfg.scene.num_envs = 1
+    cfg.assets.num_assets_per_type = 1
+    cfg.seed = 0
+    with launch_simulation(cfg, args):
+        check(cfg, args)

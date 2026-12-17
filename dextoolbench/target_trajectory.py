@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import os
 from pathlib import Path
@@ -12,6 +13,7 @@ import numpy as np
 from scipy.spatial.transform import Rotation
 
 from dextoolbench.data_paths import check_output
+from dextoolbench.mesh_geometry import is_rigid_transform
 from dextoolbench.prepare_sources import sha256
 from dextoolbench.reconstruct_mesh import FULL_MESH
 
@@ -19,23 +21,16 @@ SAMPLING_HZ = 3
 LIFT_M = 0.10
 
 
-def rigid_transform(value, field: str) -> np.ndarray:
-    transform = np.asarray(value, dtype=float)
-    if transform.shape != (4, 4) or not np.isfinite(transform).all():
-        raise ValueError(f"{field}: expected a finite 4x4 transform")
-    axes = transform[:3, :3]
-    if (
-        not np.allclose(transform[3], [0, 0, 0, 1], atol=1e-8, rtol=0)
-        or not np.allclose(axes.T @ axes, np.eye(3), atol=1e-6, rtol=0)
-        or np.linalg.det(axes) <= 0
-    ):
+def _calibration_transform(value, field: str) -> np.ndarray:
+    matrix = np.asarray(value, dtype=float)
+    if not is_rigid_transform(matrix):
         raise ValueError(f"{field}: expected a proper rigid transform")
-    return transform
+    return matrix
 
 
-def transform_poses(poses: np.ndarray, transform: np.ndarray) -> np.ndarray:
-    rotation = Rotation.from_matrix(transform[:3, :3])
-    positions = rotation.apply(poses[:, :3]) + transform[:3, 3]
+def _transform_poses(poses: np.ndarray, matrix: np.ndarray) -> np.ndarray:
+    rotation = Rotation.from_matrix(matrix[:3, :3])
+    positions = rotation.apply(poses[:, :3]) + matrix[:3, 3]
     orientations = rotation * Rotation.from_quat(poses[:, 3:])
     return np.column_stack((positions, orientations.as_quat()))
 
@@ -43,9 +38,9 @@ def transform_poses(poses: np.ndarray, transform: np.ndarray) -> np.ndarray:
 def export_trajectory(tracking: Path, calibration_path: Path, name: str) -> Path:
     """Publish goals and the full transformed stream alongside the tracking run."""
     tracking = tracking.resolve()
-    work = tracking.parents[1]
     if tracking.parent.name != "tracking":
         raise ValueError("Expected a tracking/<run> directory")
+    work = tracking.parents[1]
     if not name or Path(name).name != name or name in (".", ".."):
         raise ValueError("Use a single trajectory run name")
     output = work / "trajectories" / f"{name}.json"
@@ -55,16 +50,18 @@ def export_trajectory(tracking: Path, calibration_path: Path, name: str) -> Path
 
     poses_path = tracking / "poses.json"
     run = json.loads((tracking / "run.json").read_text())
-    poses_sha256 = sha256(poses_path)
+    pose_bytes = poses_path.read_bytes()
+    poses_sha256 = hashlib.sha256(pose_bytes).hexdigest()
     if run.get("poses_sha256") != poses_sha256:
         raise ValueError(f"Changed tracking poses: {poses_path}")
-    camera = json.loads(poses_path.read_text())
+    camera = json.loads(pose_bytes)
     sources_path = work / "sources.json"
-    sources = json.loads(sources_path.read_text())
+    source_bytes = sources_path.read_bytes()
+    sources = json.loads(source_bytes)
     identity = {
         "task": "/".join(work.parts[-4:-1]),
         "version": work.name,
-        "sources_sha256": sha256(sources_path),
+        "sources_sha256": hashlib.sha256(source_bytes).hexdigest(),
         "mesh_sha256": sha256(work / FULL_MESH),
         "tool_frame": "H",
     }
@@ -73,6 +70,8 @@ def export_trajectory(tracking: Path, calibration_path: Path, name: str) -> Path
             raise ValueError(f"{poses_path}: expected {key}={expected}")
     if any(sources.get(key) != identity[key] for key in ("task", "version")):
         raise ValueError(f"Task or version differs from {sources_path}")
+    if camera["inputs"].get("frame_count") != sources["frame_count"]:
+        raise ValueError(f"Frame count differs from {sources_path}")
     for field, expected in {
         "transform": "T_C_H",
         "position_unit": "m",
@@ -81,7 +80,8 @@ def export_trajectory(tracking: Path, calibration_path: Path, name: str) -> Path
         if camera.get(field) != expected:
             raise ValueError(f"{poses_path}: expected {field}={expected}")
 
-    calibration = json.loads(calibration_path.read_text())
+    calibration_bytes = calibration_path.read_bytes()
+    calibration = json.loads(calibration_bytes)
     for field, expected in {
         "task": identity["task"],
         "sources_sha256": identity["sources_sha256"],
@@ -96,8 +96,8 @@ def export_trajectory(tracking: Path, calibration_path: Path, name: str) -> Path
         raise ValueError("Camera extrinsic is unverified")
     if not calibration.get("extrinsic_source") or not calibration.get("table_source"):
         raise ValueError("Document the extrinsic and table height sources")
-    robot_from_camera = rigid_transform(calibration["T_R_C"], "T_R_C")
-    world_from_robot = rigid_transform(calibration["T_W_R"], "T_W_R")
+    robot_from_camera = _calibration_transform(calibration["T_R_C"], "T_R_C")
+    world_from_robot = _calibration_transform(calibration["T_W_R"], "T_W_R")
     offset = np.asarray(calibration["historical_robot_offset_m"], dtype=float)
     table_z = float(calibration["table_z_world_m"])
     if (
@@ -129,20 +129,22 @@ def export_trajectory(tracking: Path, calibration_path: Path, name: str) -> Path
         raise ValueError("Expected finite camera poses with unit xyzw quaternions")
 
     # H already matches the exported mesh. Only transform the reference frame.
-    robot_poses = transform_poses(poses, robot_from_camera)
-    world_poses = transform_poses(robot_poses, world_from_robot)
+    robot_poses = _transform_poses(poses, robot_from_camera)
+    world_poses = _transform_poses(robot_poses, world_from_robot)
     above_table = world_poses[:, 2] - table_z
-    crossings = np.flatnonzero(above_table > LIFT_M)
+    crossings = np.flatnonzero(world_poses[:, 2] > table_z + LIFT_M)
     if not crossings.size:
         raise ValueError("Tool origin never exceeds 10 cm above the table")
     first_goal = int(crossings[0])
 
     # The paper's time grid starts at lift-off. Choose the nearest frame at each
     # instant, with an earlier frame winning a tie. Keep the full unsampled stream.
-    duration = timestamps[-1] - timestamps[first_goal]
-    count = int(np.floor(duration * SAMPLING_HZ + 1e-9)) + 1
-    grid = timestamps[first_goal] + np.arange(count) / SAMPLING_HZ
     tail = timestamps[first_goal:]
+    duration = tail[-1] - tail[0]
+    if duration >= len(tail) / SAMPLING_HZ:
+        raise ValueError("Source timestamps are too sparse for distinct 3 Hz samples")
+    count = int(np.floor(duration * SAMPLING_HZ + 1e-9)) + 1
+    grid = tail[0] + np.arange(count) / SAMPLING_HZ
     right = np.minimum(np.searchsorted(tail, grid), len(tail) - 1)
     left = np.maximum(right - 1, 0)
     frames = first_goal + np.where(grid - tail[left] <= tail[right] - grid, left, right)
@@ -172,7 +174,7 @@ def export_trajectory(tracking: Path, calibration_path: Path, name: str) -> Path
         "poses_world": world_poses.tolist(),
         "tracking_run": tracking.name,
         "tracking_poses_sha256": poses_sha256,
-        "calibration_sha256": sha256(calibration_path),
+        "calibration_sha256": hashlib.sha256(calibration_bytes).hexdigest(),
         "calibration": calibration,
     }
     output.parent.mkdir(exist_ok=True)

@@ -14,7 +14,7 @@ import numpy as np
 from scipy.spatial.transform import Rotation
 
 from dextoolbench.data_paths import REPO, WORK_ROOT, check_output
-from dextoolbench.mesh_geometry import transform
+from dextoolbench.mesh_geometry import is_rigid_transform, transform
 from dextoolbench.prepare_sources import TASKS, inspect_demo, run_metadata, sha256
 from dextoolbench.reconstruct_mesh import (
     FULL_MESH,
@@ -35,17 +35,6 @@ WEIGHTS = {
 }
 
 
-def _rigid(T: np.ndarray) -> bool:
-    R = T[:3, :3] if T.shape == (4, 4) else None
-    return bool(
-        R is not None
-        and np.isfinite(T).all()
-        and np.allclose(T[3], [0, 0, 0, 1], atol=1e-6)
-        and np.allclose(R.T @ R, np.eye(3), atol=1e-4)
-        and np.linalg.det(R) > 0
-    )
-
-
 def _verify_mesh(work: Path, T_W_H: np.ndarray) -> dict:
     import trimesh
 
@@ -60,7 +49,7 @@ def _verify_mesh(work: Path, T_W_H: np.ndarray) -> dict:
     raw = trimesh.load_mesh(original / "mesh.obj", process=False)
     mesh = trimesh.load_mesh(full, process=False)
     if (
-        not _rigid(T_W_H)
+        not is_rigid_transform(T_W_H)
         or not np.array_equal(raw.faces, mesh.faces)
         or not np.array_equal(raw.visual.uv, mesh.visual.uv)
         or raw.vertices.shape != mesh.vertices.shape
@@ -168,7 +157,7 @@ def track_frames(demo: Path, estimator, *, fps: float) -> dict:
             T = estimator.track_one(
                 K=K, rgb=rgb, depth=depth, iteration=SETTINGS["track_iterations"]
             )
-        if T is None or not _rigid(T) or T[2, 3] <= 0:
+        if T is None or not is_rigid_transform(T) or T[2, 3] <= 0:
             losses.append({"frame": i, "reason": "invalid_camera_pose"})
             poses.append(None)
             continue

@@ -29,6 +29,18 @@ def transform(T: np.ndarray, points: np.ndarray) -> np.ndarray:
     return points @ T[:3, :3].T + T[:3, 3]
 
 
+def is_rigid_transform(T: np.ndarray) -> bool:
+    """Check a homogeneous transform, allowing for estimated rotations."""
+    if T.shape != (4, 4) or not np.isfinite(T).all():
+        return False
+    rotation = T[:3, :3]
+    return bool(
+        np.allclose(T[3], [0, 0, 0, 1], atol=1e-6)
+        and np.allclose(rotation.T @ rotation, np.eye(3), atol=1e-4)
+        and np.linalg.det(rotation) > 0
+    )
+
+
 def reframe_grasp_box(box: dict, T_H_H0: np.ndarray) -> dict:
     """Express the same physical box in H, without enlarging it to a new AABB."""
     center = T_H_H0[:3, :3] @ np.asarray(box["center_m"]) + T_H_H0[:3, 3]
