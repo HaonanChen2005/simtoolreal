@@ -82,6 +82,12 @@ def audit(run):
         if any(r["allocated"] != live[r["epoch"]]["allocated"] for r in sampled):
             raise ValueError("Live allocation changed during cache release")
         report["returned_mib"] = summarize([(live[r["epoch"]]["reserved"] - r["reserved"]) / 2**20 for r in sampled])
+        physics = [r["physics"] for r in memory if r.get("physics")]
+        if physics:
+            report["solver_samples"] = len(physics)
+            report["latest_step_counters"] = {
+                key: summarize([r[key] for r in physics]) for key in sorted(physics[0])
+            }
         report["phase_free_mib"] = {
             key: summarize([r["free"] / 2**20 for r in memory if r["phase"] == key])
             for key in sorted({r["phase"] for r in memory})

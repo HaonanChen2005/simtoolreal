@@ -1,0 +1,61 @@
+使用 e200 权重的离线控制。未恢复仿真或更新参数。
+
+replay-baseline-qFyhj3rP
+1 [('values', 65339, 0.02152440696954727), ('returns', 62112, 0.021330080926418304), ('final_bootstrap', 4083, 0.021330080926418304)]
+2 [('values', 65158, 0.020628204569220543), ('returns', 61952, 0.0204326082020998), ('final_bootstrap', 4076, 0.0204326082020998)]
+3 [('values', 65223, 0.01184254139661789), ('returns', 62014, 0.01171528734266758), ('final_bootstrap', 4077, 0.011563614010810852)]
+4 [('values', 65029, 0.00802706927061081), ('returns', 61825, 0.007944934070110321), ('final_bootstrap', 4062, 0.007889419794082642)]
+5 [('values', 64905, 0.012399949133396149), ('returns', 61711, 0.012275954708456993), ('final_bootstrap', 4064, 0.012275952845811844)]
+Replay values do not agree with the group-0 critic
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:35.44
+	Maximum resident set size (kbytes): 3187184
+	Exit status: 1
+
+replay-corrected-3Cw28xXW
+1 [('values', 0, 0.0), ('returns', 0, 0.0), ('final_bootstrap', 0, 0.0)]
+2 [('values', 0, 0.0), ('returns', 0, 0.0), ('final_bootstrap', 0, 0.0)]
+3 [('values', 0, 0.0), ('returns', 0, 0.0), ('final_bootstrap', 0, 0.0)]
+4 [('values', 0, 0.0), ('returns', 0, 0.0), ('final_bootstrap', 0, 0.0)]
+5 [('values', 0, 0.0), ('returns', 0, 0.0), ('final_bootstrap', 0, 0.0)]
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:37.22
+	Maximum resident set size (kbytes): 3186296
+	Exit status: 0
+
+修正后预检。
+Restored fields agree 11
+Next 201 source frames 78643200 course 3200
+Reset count 1 zero RNN True
+actor Adam parameter steps [1596]
+critic Adam parameter steps [1600]
+
+----------------------------------------------------------------------
+Ran 6 tests in 16.954s
+
+OK
+
+----------------------------------------------------------------------
+Ran 1 test in 0.003s
+
+OK
+
+完整 CPU 复核。原始记录 /home/daisy/.cache/simtoolreal-spec/recheck/pending-V5uG8J28/
+2026-12-17T19:24:19+00:00
+## integration/simtoolreal-reproduction
+ca5fdc5a973547ce4178dfce76b89ca3b8752b88
+Python 3.12.14
+memory.max=10737418240
+memory.swap.max=0
+asset exit=0 peak_cgroup_bytes=2832719872
+checkpoints exit=0 peak_cgroup_bytes=3056967680
+10 passed, 1 warning, 255 subtests passed in 13.62s
+	Maximum resident set size (kbytes): 2916492
+16 passed, 57 warnings, 22 subtests passed in 12.49s
+	Maximum resident set size (kbytes): 3037776
+low 0
+high 0
+max 0
+oom 0
+oom_kill 0
+oom_group_kill 0
+## integration/simtoolreal-reproduction
+ca5fdc5a973547ce4178dfce76b89ca3b8752b88

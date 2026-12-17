@@ -12,11 +12,10 @@ import numpy as np
 import yaml
 
 from dextoolbench.data_paths import (
-    OFFICIAL_DATA,
     OFFICIAL_POLICY,
     OFFICIAL_TRAJECTORIES,
     REPO,
-    check_output,
+    check_report_output,
 )
 from dextoolbench.mesh_geometry import OBJECT_BASE_SIZE_M
 from dextoolbench.prepare_sources import TASKS, sha256
@@ -51,15 +50,7 @@ def check_evaluation_output(
     if directory is None:
         return
     output = Path(directory)
-    check_output(output, OFFICIAL_DATA)
-    for path in (output.absolute(), output.resolve()):
-        for parent in (path, *path.parents):
-            if (parent.name == "derived" and parent.parent.name in ("B", "C")) or (
-                parent.name == "checkpoints" and "runs" in parent.parts
-            ):
-                raise ValueError(
-                    f"Evaluation output inside a data or checkpoint directory: {output}"
-                )
+    check_report_output(output)
     reserved = ["eval.json", "motion.jsonl.gz"]
     if capture_video:
         reserved.append("videos")

@@ -9,7 +9,7 @@ import numpy as np
 import torch
 from scipy.spatial.transform import Rotation
 
-from simtoolreal_shared.task_progress import SIMULATION
+from dextoolbench.eval_isaacsim import configure_evaluation_scene
 
 SEED = 42
 
@@ -17,33 +17,11 @@ SEED = 42
 def scene_config(inputs):
     from isaacsimenvs.tasks.simtoolreal import m6s_training_cfg
 
-    def fixed_pose(p):
-        # The reset config alone uses wxyz. PhysX readback and ROS use xyzw.
-        return (*p[:3], p[6], *p[3:6])
-
     cfg = m6s_training_cfg()
     cfg.seed = SEED
     cfg.scene.num_envs = 1
     cfg.assets.m6s_usd = inputs.m6s_usd.path
-    cfg.assets.object_urdf = inputs.object_urdf.path
-    cfg.assets.object_scale = inputs.policy_scale
-    cfg.assets.table_urdf = inputs.table_urdf.path
-    reset = cfg.reset
-    reset.reset_position_noise_x = reset.reset_position_noise_y = reset.reset_position_noise_z = 0.0
-    reset.reset_dof_pos_random_interval_arm = reset.reset_dof_pos_random_interval_fingers = 0.0
-    reset.reset_dof_vel_random_interval = reset.table_reset_z_range = 0.0
-    reset.table_reset_z = 0.38
-    reset.start_arm_higher = False
-    reset.fixed_start_pose = fixed_pose(inputs.start_pose)
-    reset.fixed_goal_pose = fixed_pose(inputs.goals[0])
-    dr = cfg.domain_randomization
-    dr.use_obs_delay = dr.use_action_delay = dr.use_object_state_delay_noise = False
-    dr.object_scale_noise_multiplier_range = (1.0, 1.0)
-    dr.joint_velocity_obs_noise_std = dr.force_scale = dr.torque_scale = 0.0
-    cfg.reward.fixed_size_keypoint_reward = True
-    cfg.termination.eval_success_tolerance = SIMULATION.tolerance_m
-    cfg.termination.success_steps = 1
-    cfg.termination.max_consecutive_successes = len(inputs.goals)
+    configure_evaluation_scene(cfg, inputs, trajectory_file=None)
     return cfg
 
 

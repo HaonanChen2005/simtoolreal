@@ -56,4 +56,4 @@ scripts/ros2_offline.sh -m deployment.ros2.replay --source "$OUT/playback.json" 
   --checkpoint /path/to/policy.pth --urdf /path/to/tianji_dual_wuji.urdf --group-id 0
 ```
 
-回放将视觉处理的实测完成时间映射到 ROS 时钟，消息仍使用采集时刻。检查 `faults`、`receipts`、`actions` 和 `accepted`。跟踪丢失、过期或时差超限时清空策略输入。只有新的有效工具、目标和反馈齐备才能恢复。控制指令被拒或超时后，控制端保持锁止到本次回放结束。该程序只记录指令，不驱动机器人。相机曝光、取流、在线分割、驱动响应和持物安全仍须另测。
+回放将视觉处理的实测完成时间映射到 ROS 时钟，消息仍使用采集时刻。检查 `faults`、`receipts`、`actions` 和 `accepted`。逐条核对[新版位置指令](../.scratch/simtoolreal-reproduction/evidence/92-ros.md)的 `tool_ns` 和 `stamp_ns`。前者为工具及当前目标的采样时戳，后者为关节反馈时戳。跟踪丢失、过期或时差超限时清空策略输入。只有新的有效工具、目标和反馈齐备才能恢复。恢复时仍按上次已接受指令检查变化量和速度。控制指令被拒或超时后，控制端保持锁止到本次回放结束。该程序只记录指令，不驱动机器人。相机曝光、取流、在线分割、驱动响应和持物安全仍须另测。

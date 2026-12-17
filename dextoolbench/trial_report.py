@@ -72,6 +72,7 @@ def _campaign(report: dict, scope: str) -> dict:
         "checkpoint_sha256": inputs["checkpoint"]["sha256"],
         "config_sha256": inputs["config"]["sha256"],
         "code_sha256": run.get("code_sha256"),
+        **({"git_commit": run["git_commit"]} if "git_commit" in run else {}),
         **({"z_offset_m": inputs["z_offset_m"]} if scope != "real" else {}),
     }
 

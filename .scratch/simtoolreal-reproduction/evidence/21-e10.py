@@ -19,6 +19,7 @@ from simtoolreal_shared.robot_profile import load_robot_profile
 from simtoolreal_shared.task_progress import SIMULATION, keypoint_distance
 
 EVALUATION_COMMIT = "1f69a04493fdf0c8e881622107d860bcfc0ebcc3"
+REVISED = "cbf260fa142afd413ba2cb061117c176632318dc"
 CHECKPOINT = "6ec31d6297f39b944e0e7fda4367a38e42c9a2c3585040095eb434fddabf1dc1"
 
 
@@ -35,7 +36,9 @@ def audit(path: Path, verified: Path | None = None) -> dict:
         assert all(proof[k] == v for k, v in {**training["archive"], **training["epoch"]}.items())
         assert proof["config_sha256"] == training["resolved"]["sha256"]
         assert sha256(Path(proof["stored"])) == digest
-    assert plan["scope"] == "checkpoint" and plan["run_id"] == f"e{epoch:06d}"
+    revised = "evaluator" in plan
+    commit = REVISED if revised else EVALUATION_COMMIT
+    assert plan["scope"] == "checkpoint" and plan["run_id"] == f"e{epoch:06d}" + ("-v2" if revised else "")
     assert plan["trial_seeds"] == [42] and plan["inputs"]["checkpoint"]["sha256"] == digest
     report = campaign_report(plan)
     assert report == json.loads(path.read_text()) and report["overall"]["measured"] == 24
@@ -54,7 +57,7 @@ def audit(path: Path, verified: Path | None = None) -> dict:
         source = Path(row["source"])
         raw = json.loads(source.read_text())
         run = raw["run"]
-        assert run["git_commit"] == EVALUATION_COMMIT and run["local_changes"] is False
+        assert run["git_commit"] == commit and run["local_changes"] is False
         assert raw["resets"][0]["robot_joint_names"] == list(profile.joint_names)
         assert raw["resets"][0]["seed"] == 42 and row["trial"] == 1
         goals = json.loads(InputFile.verify(raw["inputs"]["trajectory"]).read_text())["goals"]
@@ -91,7 +94,18 @@ def audit(path: Path, verified: Path | None = None) -> dict:
                 maximum_action_error = max(maximum_action_error, float(np.max(np.abs(action - frame["action"]))))
                 decisions += 1
             assert next(stream, None) is None
-        assert active + int(row["policy_steps"] in arrivals) == row["goals_reached"]
+        if revised:
+            final = row["terminal_frame"]
+            assert final["step"] == row["policy_steps"] and final["goal_index"] == active + 1
+            assert len(final["q_rad"]) == 27 and np.isfinite(final["q_rad"]).all()
+            distance = keypoint_distance(final["object_pose"], goals[active])
+            maximum_distance_error = max(maximum_distance_error, abs(distance - final["distance_m"]))
+            active += int(SIMULATION.accepts(final["distance_m"]))
+            assert active == row["goals_reached"]
+            if verified and final["step"]:
+                heights.append(final["object_pose"][2] - reset_z)
+        else:
+            assert active + int(row["policy_steps"] in arrivals) == row["goals_reached"]
         results[task] = {
             "source_sha256": report["sources"][str(source)], "goal_count": len(goals),
             "reached": row["goals_reached"], "arrival_steps": arrivals,
@@ -106,7 +120,8 @@ def audit(path: Path, verified: Path | None = None) -> dict:
             )
     assert maximum_action_error < 5e-5 and maximum_distance_error < 1e-5
     result = {
-        "scope": "checkpoint", "run_id": plan["run_id"], "evaluation_commit": EVALUATION_COMMIT,
+        "scope": "checkpoint", "run_id": plan["run_id"], "evaluation_commit": commit,
+        **({"terminal_poses_verified": True} if revised else {}),
         "sha256": {**{k: v["sha256"] for k, v in inputs.items()},
                    "plan": sha256(plan_path), "campaign": sha256(path)},
         "epoch_log": policy["training"]["epoch"], "group_id": player.group_id,

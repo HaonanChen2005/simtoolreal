@@ -9,7 +9,9 @@ from pathlib import Path
 
 import numpy as np
 
+from dextoolbench.data_paths import check_report_output
 from simtoolreal_shared.robot_profile import load_robot_profile
+from simtoolreal_shared.site_batch import require_batch_fields
 
 
 def rms(x):
@@ -228,26 +230,9 @@ def check_scope(plan, batch, source):
     require_text(plan, "batch_id", "run_id", "clock", "rationale")
     if plan["retraining"] not in ("review", "requested", "unchanged"):
         raise ValueError("Expected retraining status review, requested or unchanged")
-    require_text(batch, "tool_id")
-    if not isinstance(batch["task_ids"], list) or not batch["task_ids"]:
-        raise ValueError("Missing task_ids")
+    require_batch_fields(batch, diagnostic=plan["diagnostic_only"])
     if plan["diagnostic_only"]:
         return
-    require_text(
-        batch,
-        "site_signoff",
-        "device_inventory",
-        "deployment_version",
-        "checkpoint",
-        "sim2sim_report",
-        "tracking_report",
-        "c_release",
-        "safety_record",
-        "fault_record",
-        "timing_record",
-    )
-    if not isinstance(batch["open_items"], list):
-        raise TypeError("Missing open_items")
     scope = json.loads(source("analysis_scope").read_text())
     inputs = plan["inputs"]
     expected = {
@@ -261,7 +246,6 @@ def check_scope(plan, batch, source):
     if any(scope.get(k) != v for k, v in expected.items()):
         raise ValueError("The data-use record does not identify this batch, run and export")
     for key in ("command_feedback_log", "contact_log", "vision_log"):
-        require_text(batch, key)
         if source(key) != (source("batch").parent / batch[key]).resolve() or (
             scope[key + "_sha256"] != inputs[key]["sha256"]
         ):
@@ -375,6 +359,7 @@ def main():
     parser.add_argument("--output", required=True, type=Path)
     args = parser.parse_args()
     try:
+        check_report_output(args.output)
         result = compare(args.plan)
         report = json.dumps(result, indent=2, allow_nan=False)
         with args.output.open("x") as f:
