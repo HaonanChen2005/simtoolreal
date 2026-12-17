@@ -11,6 +11,10 @@ flags=()
 if [[ ${3:-} == --check-config ]]; then
     flags+=(--check_config)
 fi
+if [[ -n ${M6S_TOOL_CACHE:-} ]]; then
+    flags+=("env.assets.m6s_tool_cache='$(realpath -e -- "$M6S_TOOL_CACHE")'"
+            "env.assets.m6s_tool_cache_sha256='${M6S_TOOL_CACHE_SHA256:?provide the verified source and archive digest}'")
+fi
 mkdir -- "$run"
 cd "$(dirname "${BASH_SOURCE[0]}")/.."
 exec scripts/isaac3.sh isaacsimenvs/train.py \

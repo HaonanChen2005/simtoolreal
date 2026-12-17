@@ -58,6 +58,8 @@ class AssetsCfg:
     robot_profile: str = "kuka-sharpa"
     robot_urdf: str = KUKA_URDF
     m6s_usd: str = ""
+    m6s_tool_cache: str = ""
+    m6s_tool_cache_sha256: str = ""
     # Simulated installation relative to the task table. Keep the original goal axes.
     m6s_base_pos: tuple[float, float, float] = (-0.102785696, 0.747333257, 0.0)
     m6s_base_quat_xyzw: tuple[float, float, float, float] = (0.0, 0.0, -0.646123980, 0.763232470)

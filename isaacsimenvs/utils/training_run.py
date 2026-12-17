@@ -2,7 +2,6 @@
 
 import hashlib
 import json
-import os
 import platform
 import subprocess
 from importlib.metadata import version
@@ -12,6 +11,7 @@ from pathlib import Path
 def start_metrics_run(run_dir, args, env, agent):
     """Start tracking before scene allocation so a failed launch is identifiable."""
     import wandb
+    from wandb.integration import tensorboard
 
     train = agent["params"]["config"]
     report = {
@@ -46,10 +46,11 @@ def start_metrics_run(run_dir, args, env, agent):
     for key in ("horizon_length", "expl_coef_block_size", "minibatch_size", "expl_reward_coef_scale"):
         public[key] = train[key]
     public["critic_minibatch_size"] = train["central_value_config"]["minibatch_size"]
-    wandb.tensorboard.patch(save=False, tensorboard_x=True)
+    summaries = run_dir / train["full_experiment_name"] / "summaries"
+    tensorboard.patch(save=False, tensorboard_x=True, root_logdir=str(summaries))
     run = wandb.init(
         project=args.wandb_project, id=run_dir.name, name=run_dir.name, dir=str(run_dir),
-        mode="offline" if args.check_config else os.environ.get("WANDB_MODE", "online"),
+        mode="offline" if args.check_config else None,
         config=public, settings=settings,
     )
     report.update(

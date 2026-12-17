@@ -73,6 +73,13 @@ class M6STrainingRun(unittest.TestCase):
         for network in (actor, critic["network"]):
             self.assertEqual(network["mlp"]["units"], [1024, 1024, 512, 512])
 
+    @unittest.skipUnless(os.getenv("M6S_TOOL_CACHE"), "set M6S_TOOL_CACHE and M6S_TOOL_CACHE_SHA256")
+    def test_retry_records_the_selected_bake_and_its_input_fingerprint(self):
+        self.launch()
+        assets = yaml.safe_load((self.output / "resolved.yaml").read_text())["env"]["assets"]
+        self.assertEqual(assets["m6s_tool_cache"], os.environ["M6S_TOOL_CACHE"])
+        self.assertEqual(assets["m6s_tool_cache_sha256"], os.environ["M6S_TOOL_CACHE_SHA256"])
+
     def test_offline_check_links_the_sdk_record_to_the_exact_config_without_source_or_weights(self):
         self.launch()
         report = json.loads((self.output / "run.json").read_text())
