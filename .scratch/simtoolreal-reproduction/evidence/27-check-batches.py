@@ -4,31 +4,11 @@ import argparse
 import json
 from pathlib import Path
 import re
+import sys
 
-
-REQUIRED = (
-    "batch_id",
-    "tool_id",
-    "task_ids",
-    "device_inventory",
-    "deployment_version",
-    "checkpoint",
-    "sim2sim_report",
-    "tracking_report",
-    "c_release",
-    "safety_record",
-    "fault_record",
-    "timing_record",
-    "command_feedback_log",
-    "vision_log",
-    "contact_log",
-    "site_signoff",
-    "open_items",
-)
-
-
-def has_text(value):
-    return isinstance(value, str) and bool(value.strip())
+# Support the documented standalone command from any directory.
+sys.path.insert(0, str(Path(__file__).resolve().parents[3]))
+from simtoolreal_shared.site_batch import batch_issues, has_text
 
 
 def check_index(path, batch_id):
@@ -38,21 +18,7 @@ def check_index(path, batch_id):
         return [f"无法读取批次索引：{exc}"]
     if not isinstance(record, dict):
         return ["批次索引必须为 JSON 对象"]
-    issues = []
-    for key in REQUIRED:
-        if key not in record:
-            issues.append(f"缺少字段 {key}")
-            continue
-        value = record[key]
-        if value is None:
-            issues.append(f"待填 {key}")
-        elif key in ("task_ids", "open_items"):
-            if not isinstance(value, list) or not all(has_text(item) for item in value):
-                issues.append(f"{key} 必须为字符串列表")
-            elif key == "task_ids" and not value:
-                issues.append("待填 task_ids")
-        elif not has_text(value):
-            issues.append(f"待填 {key}")
+    issues = batch_issues(record)
     recorded_id = record.get("batch_id")
     if recorded_id is not None and recorded_id != batch_id:
         issues.append("batch_id 与计划批次号不一致")
