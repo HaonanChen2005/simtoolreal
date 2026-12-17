@@ -10,10 +10,14 @@ import tyro
 from geometry_msgs.msg import Pose, PoseStamped
 from termcolor import colored
 
-from isaacgymenvs.utils.observation_action_utils_sharpa import (
-    _compute_keypoint_positions,
-)
 from isaacgymenvs.utils.utils import get_repo_root_dir
+from simtoolreal_shared.task_progress import (
+    FIXED_SIZE_M,
+    REAL,
+    ArrivalRule,
+    valid_pose,
+)
+from simtoolreal_shared.task_progress import keypoint_distance as distance_m
 
 
 def info(message: str):
@@ -29,11 +33,8 @@ def warn_every(message: str, n_seconds: float, key=None):
     Print a warning message at most once every n_seconds per unique key.
     Stores state inside the function itself (no globals).
     """
-    if not hasattr(warn_every, "_last_times"):
-        warn_every._last_times = {}  # create on first call
-
     key = key or message
-    last_times = warn_every._last_times
+    last_times = vars(warn_every).setdefault("_last_times", {})
     last_time = last_times.get(key, 0)
 
     if time.time() - last_time > n_seconds:
@@ -44,21 +45,8 @@ def warn_every(message: str, n_seconds: float, key=None):
 def keypoint_distance(
     pose1_xyzw: np.ndarray, pose2_xyzw: np.ndarray, object_scales: np.ndarray
 ) -> float:
-    """Compute the distance between two keypoints."""
-    object_keypoint_positions = _compute_keypoint_positions(
-        pose=pose1_xyzw[None], scales=object_scales[None]
-    )
-    goal_keypoint_positions = _compute_keypoint_positions(
-        pose=pose2_xyzw[None], scales=object_scales[None]
-    )
-    keypoints_rel_goal = object_keypoint_positions - goal_keypoint_positions
-    N_KEYPOINTS = 4
-    N = 1
-    assert keypoints_rel_goal.shape == (N, N_KEYPOINTS, 3), (
-        f"keypoints_rel_goal.shape: {keypoints_rel_goal.shape}, expected: (N, N_KEYPOINTS, 3)"
-    )
-    keypoint_distances_l2 = np.linalg.norm(keypoints_rel_goal, axis=-1).max(axis=-1)
-    return keypoint_distances_l2
+    """Convert the node's legacy normalized dimensions back to metres."""
+    return distance_m(pose1_xyzw, pose2_xyzw, size_m=object_scales * 0.04)
 
 
 class GoalPoseNode:
@@ -71,23 +59,21 @@ class GoalPoseNode:
         force_open_loop: bool = False,
         force_fixed_orientation: bool = False,
     ):
+        if len(goal_poses_robot_frame) == 0:
+            raise ValueError("A closed-loop run requires at least one goal")
+        if not all(valid_pose(goal) for goal in goal_poses_robot_frame):
+            raise ValueError("Each goal must be a finite xyz+xyzw pose")
+
         # ROS setup
         rospy.init_node("goal_pose_node")
 
-        KEYPOINT_SCALE = 1.5
         self.object_scales = object_scales
         self.success_threshold = success_threshold
-        self.keypoint_success_threshold = success_threshold * KEYPOINT_SCALE
         self.success_steps = success_steps
         self.force_fixed_orientation = force_fixed_orientation
         self.current_success_steps = 0
 
-        # Goal object pose
         self.goal_object_poses = goal_poses_robot_frame
-        N = len(self.goal_object_poses)
-        assert self.goal_object_poses.shape == (N, 7), (
-            f"goal_object_poses.shape: {self.goal_object_poses.shape}, expected: (N, 7)"
-        )
 
         # State
         self.current_goal_object_pose_index = 0
@@ -114,9 +100,14 @@ class GoalPoseNode:
         # Force open loop mode, i.e., do not use the current object pose to update the goal pose, but update it at a fixed rate.
         if force_open_loop:
             self.latest_current_object_pose = Pose()
+            self.latest_current_object_pose.orientation.w = 1.0
             self.success_threshold = 10.0
-            self.keypoint_success_threshold = self.success_threshold * KEYPOINT_SCALE
             self.success_steps = 30
+        self.arrival_rule = ArrivalRule(self.success_threshold, inclusive=REAL.inclusive)
+
+    @property
+    def keypoint_success_threshold(self) -> float:
+        return self.arrival_rule.threshold_m
 
     def current_object_pose_callback(self, msg: PoseStamped):
         """Callback to update the current object pose."""
@@ -135,8 +126,9 @@ class GoalPoseNode:
             )
             return
 
-        latest_current_object_pose = deepcopy(self.latest_current_object_pose)
-        p = latest_current_object_pose
+        p = deepcopy(self.latest_current_object_pose)
+        if p is None:
+            return
 
         current_object_pose_xyzw = np.array(
             [
@@ -149,6 +141,9 @@ class GoalPoseNode:
                 p.orientation.w,
             ]
         )
+        if not valid_pose(current_object_pose_xyzw):
+            warn_every("Ignoring invalid tool pose", n_seconds=1.0)
+            return
         current_goal_object_pose_xyzw = self.goal_object_poses[
             self.current_goal_object_pose_index
         ]
@@ -170,7 +165,7 @@ class GoalPoseNode:
             f"Distance: {distance}, self.current_goal_object_pose_index/num_goals: {self.current_goal_object_pose_index}/{num_goals} = {self.current_goal_object_pose_index / num_goals:.2%}"
         )
 
-        if distance < self.keypoint_success_threshold:
+        if self.arrival_rule.accepts(distance):
             self.current_success_steps += 1
             if self.current_success_steps >= self.success_steps:
                 info(
@@ -266,7 +261,7 @@ class GoalPoseNodeArgs:
     object_name: str = "claw_hammer"
     task_name: str = "swing_down"
 
-    success_threshold: float = 0.02
+    success_threshold: float = REAL.tolerance_m
     """Success threshold in meters."""
 
     success_steps: int = 1
@@ -305,7 +300,7 @@ def main():
         # Create and run the GoalPoseNode
         node = GoalPoseNode(
             goal_poses_robot_frame=np.array(goal_poses_robot_frame),
-            object_scales=np.array([0.141, 0.03025, 0.0271]) * 25,  # fixed size
+            object_scales=np.array(FIXED_SIZE_M) / 0.04,
             success_threshold=args.success_threshold,
             success_steps=args.success_steps,
             force_open_loop=args.force_open_loop,

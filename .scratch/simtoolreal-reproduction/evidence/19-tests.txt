@@ -1,0 +1,64 @@
+Issue 19 | Local controlled trials only | 2026-12-17T19:38:42+08:00
+
+Python 3.10 | shared Task Progress tests
+...............................................                          [100%]
+47 passed in 0.19s
+
+Python 3.12 | shared Task Progress tests | external pytest plugins disabled
+...............................................                          [100%]
+47 passed in 0.20s
+
+Synthetic trials | regenerated JSON vs reference
+PASS | completed 10/10 = 100%, failed 0/10 = 0%, aborted 8/10 = 80%, missing = null, empty = null
+
+Isaac Lab 3.0 | PhysX | cuda:0 | controlled test body | selected log output
+[test] X translations in metres: 0.014999998733401299, 0.014999999664723873, 0.015000000596046448
+[test] step=1, hits=1/10, timeout=False
+[test] step=2, hits=2/10, timeout=False
+[test] step=3, hits=3/10, timeout=False
+[test] step=4, hits=4/10, timeout=False
+[test] step=5, hits=5/10, timeout=False
+[test] step=6, hits=6/10, timeout=False
+[test] step=7, hits=7/10, timeout=False
+[test] step=8, hits=8/10, timeout=False
+[test] step=9, hits=8/10, timeout=False
+[test] step=10, hits=8/10, timeout=True
+[test] Auto-reset preserves the 8/10 timeout count.
+[test] step=1, hits=1/10, done=False
+[test] step=2, hits=2/10, done=False
+[test] step=3, hits=3/10, done=False
+[test] step=4, hits=4/10, done=False
+[test] step=5, hits=5/10, done=False
+[test] step=6, hits=6/10, done=False
+[test] step=7, hits=7/10, done=False
+[test] step=8, hits=8/10, done=False
+[test] step=9, hits=9/10, done=False
+[test] step=10, hits=9/10, done=False
+[test] step=11, hits=10/10, done=True
+[test] 8 degrees blocked progress until the tool rotated. Completed 10/10.
+
+Isolated goal node | ROS 1 PoseStamped messages | no transport or hardware
+[test] dx=0.029999999999999995 m, yaw=0.0 deg, hits=1/2
+[test] dx=0.03 m, yaw=0.0 deg, hits=0/2
+[test] dx=0.030000000000000002 m, yaw=0.0 deg, hits=0/2
+[test] dx=0.0 m, yaw=15.9 deg, hits=1/2
+[test] dx=0.0 m, yaw=16.0 deg, hits=0/2
+[test] Empty trajectory rejected: A closed-loop run requires at least one goal
+[test] Ignored the zero quaternion and recovered on the next valid pose.
+
+Ubuntu Jammy archives checked against APT SHA-256, unpacked locally only
+python3-genmsg	0.5.16-5
+python3-genpy	0.6.16-1
+python3-geometry-msgs	1.13.1-1
+python3-rospy	1.15.14+ds-2build2
+python3-std-msgs	0.5.13-2
+
+Type checks | shared module, tests, scripts, goal node and Isaac observation module
+All checks passed!
+
+Ruff E4, E7, E9, F, I | same files
+All checks passed!
+
+Integrated working tree after Issues 05, 07 and 19
+Python 3.12.14 | pytest -q | local test-only dependencies on PYTHONPATH
+248 passed, 8 warnings. Five existing OmegaConf resolver warnings and three rl_games collection warnings.

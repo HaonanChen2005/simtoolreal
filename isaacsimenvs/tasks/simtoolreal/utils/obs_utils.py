@@ -5,9 +5,9 @@ from __future__ import annotations
 import math
 
 import torch
-
 from isaaclab.utils.math import convert_quat, quat_apply, quat_from_angle_axis, quat_mul
 
+from simtoolreal_shared.task_progress import KEYPOINT_CORNERS
 
 # ----------------------------------------------------------------------------
 # Constants
@@ -23,14 +23,6 @@ PALM_CENTER_OFFSET: tuple[float, float, float] = (-0.0, -0.02, 0.16)
 
 # Shift fingertip body origins to the approximate pad centers.
 FINGERTIP_OFFSET: tuple[float, float, float] = (0.02, 0.002, 0.0)
-
-# Object-frame keypoint corners before scaling.
-KEYPOINT_CORNERS: tuple[tuple[int, int, int], ...] = (
-    (1, 1, 1),
-    (1, 1, -1),
-    (-1, -1, 1),
-    (-1, -1, -1),
-)
 
 OBS_FIELD_SIZES: dict[str, int] = {
     "joint_pos": NUM_JOINTS,
@@ -100,16 +92,24 @@ def _apply_local_offset(
     return pos_w + shifted
 
 
+def _rotated_offsets(
+    center_rot: torch.Tensor,
+    kp_offsets: torch.Tensor,
+) -> torch.Tensor:
+    """Pair each environment's rotation with all of its keypoints."""
+    n_envs, k, _ = kp_offsets.shape
+    rot_r = center_rot.unsqueeze(1).expand(-1, k, -1).reshape(-1, 4)
+    offsets_r = kp_offsets.reshape(-1, 3)
+    return quat_apply(rot_r, offsets_r).reshape(n_envs, k, 3)
+
+
 def _keypoints_world(
     center_pos: torch.Tensor,    # (N, 3)
     center_rot: torch.Tensor,    # (N, 4) wxyz
     kp_offsets: torch.Tensor,    # (N, K, 3)
 ) -> torch.Tensor:
     """Rotate + translate object-frame keypoints."""
-    n_envs, k, _ = kp_offsets.shape
-    rot_r = center_rot.unsqueeze(1).expand(-1, k, -1).reshape(-1, 4)
-    offsets_r = kp_offsets.reshape(-1, 3)
-    return center_pos.unsqueeze(1) + quat_apply(rot_r, offsets_r).reshape(n_envs, k, 3)
+    return center_pos.unsqueeze(1) + _rotated_offsets(center_rot, kp_offsets)
 
 
 def _episode_start(env) -> torch.Tensor:
@@ -174,10 +174,18 @@ def compute_intermediate_values(env) -> None:
     else:
         kp_offsets = env._keypoint_offsets
 
-    obj_kp = _keypoints_world(obj_pos, obj_rot, kp_offsets)
-    goal_kp = _keypoints_world(goal_pos, goal_rot, kp_offsets)
-
-    env._keypoints_max_dist = torch.norm(obj_kp - goal_kp, dim=-1).max(dim=-1).values
+    if term_cfg.eval_success_tolerance is not None:
+        # Adding offsets before subtraction can round an exact 15 mm translation
+        # above the inclusive evaluation threshold. Keep training math unchanged.
+        offset_delta = _rotated_offsets(obj_rot, kp_offsets) - _rotated_offsets(
+            goal_rot, kp_offsets
+        )
+        kp_delta = (obj_pos - goal_pos)[:, None] + offset_delta
+    else:
+        obj_kp = _keypoints_world(obj_pos, obj_rot, kp_offsets)
+        goal_kp = _keypoints_world(goal_pos, goal_rot, kp_offsets)
+        kp_delta = obj_kp - goal_kp
+    env._keypoints_max_dist = torch.norm(kp_delta, dim=-1).max(dim=-1).values
 
     # Legacy -1 sentinel: first observed value becomes closest-so-far.
     sentinel = env._closest_keypoint_max_dist < 0.0
