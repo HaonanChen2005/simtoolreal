@@ -76,3 +76,29 @@ flock /tmp/simtoolreal-spec-gpu.lock "${BATCH[@]}" "${FORMAL[@]}"
 ```
 
 `campaign.json` 中的 `campaign.checkpoint_sha256`、`config_sha256` 和 `group_id` 应与冻结清单及任务 29 的相应字段一致。对照时保留仿真与真机各自的阈值、输入和试验范围。策略冻结不授予硬件操作许可。
+
+## 复核正式仿真的 240 次试验
+
+只在上面的正式仿真命令完成后，使用同一目录的 `plan.json` 和 `campaign.json`。复核不启动 Kit 或策略推理。下列命令将重新计算的报告写到标准输出。失败时返回 2，保留原文件。
+
+```bash
+CUDA_VISIBLE_DEVICES="" scripts/isaac3.sh -m dextoolbench.eval_m6s verify \
+    "$RESULTS/$FORMAL_ID/campaign.json"
+```
+
+任务 29 通过同一读取器复核正式仿真。保留冻结的 `policy.json`、候选比较、训练记录、B 文件和回放所在的原路径。
+
+```python
+from pathlib import Path
+from dextoolbench.eval_m6s import verify_formal_campaign
+
+report = verify_formal_campaign(Path(formal_dir) / "campaign.json")
+identity = report["campaign"]
+trial = report["tasks"]["hammer/claw_hammer/swing_down"]["trials"][4]
+source, digest = trial["source"], report["sources"][trial["source"]]
+```
+
+- 正式运行编号须区别于图 7 的候选。各任务均需本次运行的 10 次独立复位、逐次记录和动作回放。用 `identity` 中的 `checkpoint_sha256`、`config_sha256` 和 `group_id` 核对真机策略。每个任务按 `trial` 从 1 编号。上例的 `source` 和 `digest` 对应羊角锤向下挥动第 5 次试验所在的原文件及其 SHA-256。
+- 逐次检查工具、起始位姿、抓取框、首个目标和目标顺序。核对每一步的当前目标、下一次动作对应的目标和四对固定关键点的最大距离。仿真用原始记录的 $d\leq0.015\,\mathrm m$ 判定到达。用回放中的位姿重算该距离时，允许 $10^{-5}\,\mathrm m$ 数值差。这个误差限不加到到达阈值上。
+- 第 0 步是零动作预热。若此时达到目标，进度按原判据保留，不能归因于随后的动作。终止时仿真已自动复位，判据取自复位前的 `goal_trace`，没有末步动作。核对进度、完整轨迹成功率、策略用时及终止原因的[逐任务和总体统计](../.scratch/simtoolreal-reproduction/evidence/30-report.md)。
+- 试验中断时，使用 `dextoolbench.trial_report` 清点已测、失败、中止及待测项。保留首次运行和复测原因。缺项、存档评估或回归记录均不能通过本入口的完整验收。见[任务 21 核对记录](../.scratch/simtoolreal-reproduction/evidence/21-formal.md)。
