@@ -28,12 +28,15 @@ if [[ -n ${M6S_TOOL_CACHE:-} ]]; then
     flags+=("env.assets.m6s_tool_cache='$(realpath -e -- "$M6S_TOOL_CACHE")'"
             "env.assets.m6s_tool_cache_sha256='${M6S_TOOL_CACHE_SHA256:?provide the verified source and archive digest}'")
 fi
-mkdir -- "$run"
+# Hydra reserves the resolved directory before writing any logs or snapshots.
+if [[ -e $run ]]; then
+    echo "Training directory already exists: $run" >&2
+    exit 1
+fi
 if [[ $check_only == false ]]; then
     if [[ -z ${M6S_CONSOLE_LOG:-} ]]; then
         M6S_CONSOLE_LOG="$run/console.log"
         printf 'Training output %s\n' "$M6S_CONSOLE_LOG"
-        exec > "$M6S_CONSOLE_LOG" 2>&1
     fi
     flags+=(--physx_log "$M6S_CONSOLE_LOG")
 fi
