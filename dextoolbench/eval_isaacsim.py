@@ -106,6 +106,13 @@ def main() -> None:
     AppLauncher.add_app_launcher_args(parser)
     args = parser.parse_args()
     inputs, weights = _select(parser, args)
+    log = EvaluationLog(
+        inputs, scope=args.scope, num_episodes=args.num_episodes, output_dir=args.output_dir
+    )
+    log.run.update(
+        capture_video=getattr(args, "capture_video", False),
+        rl_device=args.rl_device, force_table_urdf=args.force_table_urdf,
+    )
     print("[eval] inputs", json.dumps(inputs.manifest(), allow_nan=False))
     args.headless = True
     _app = AppLauncher(args).app
@@ -114,7 +121,7 @@ def main() -> None:
     cfg = SimToolRealEnvCfg()
     cfg.scene.num_envs = 1
     with tempfile.TemporaryDirectory(prefix="dextoolbench_eval_") as tmp:
-        _evaluate(cfg, args, Path(tmp), inputs, weights)
+        _evaluate(cfg, args, Path(tmp), log, weights)
 
     import os
     # Skip Kit teardown (it hangs); os._exit makes cleanup moot.
@@ -134,9 +141,10 @@ def _write_isaac_trajectory(goals_xyzw: list[list[float]], out_dir: Path) -> str
     return str(path)
 
 
-def _evaluate(cfg, args, tmp_dir: Path, inputs: EvaluationInputs, weights: dict) -> None:
+def _evaluate(cfg, args, tmp_dir: Path, log: EvaluationLog, weights: dict) -> None:
     import gymnasium as gym
 
+    inputs = log.inputs
     n_goals = len(inputs.goals)
     traj_file = _write_isaac_trajectory(inputs.goals, tmp_dir)
 
@@ -181,7 +189,7 @@ def _evaluate(cfg, args, tmp_dir: Path, inputs: EvaluationInputs, weights: dict)
     term.max_consecutive_successes = n_goals
 
     with gym.make("Isaacsimenvs-SimToolReal-Direct-v0", cfg=cfg) as env:
-        _run_trials(env, args, inputs, weights)
+        _run_trials(env, args, log, weights)
 
 
 def _verify_reset(inner, obs, inputs: EvaluationInputs) -> dict:
@@ -223,11 +231,27 @@ def _verify_reset(inner, obs, inputs: EvaluationInputs) -> dict:
 class EvaluationLog:
     """Retain the completed prefix, an interrupted trial and any unstarted slots."""
 
-    def __init__(self, inputs: EvaluationInputs, *, scope: str, num_episodes: int):
+    def __init__(
+        self, inputs: EvaluationInputs, *, scope: str, num_episodes: int,
+        output_dir: str | Path | None = None,
+    ):
         self.inputs = inputs
         self.scope = scope
         self.num_episodes = num_episodes
         self.trials: list[dict] = []
+        self.run = run_metadata(output_dir, [
+            "dextoolbench/eval_isaacsim.py",
+            "dextoolbench/eval_inputs.py",
+            "dextoolbench/prepare_sources.py",
+            "simtoolreal_shared/task_progress.py",
+            "deployment/rl_player.py",
+            "isaacsimenvs/cfg/task/SimToolReal.yaml",
+            "isaacsimenvs/tasks/simtoolreal/simtoolreal_env_cfg.py",
+            "isaacsimenvs/tasks/simtoolreal/utils/obs_utils.py",
+            "isaacsimenvs/tasks/simtoolreal/utils/reset_utils.py",
+            "isaacsimenvs/tasks/simtoolreal/utils/scene_utils.py",
+        ])
+        self.run.update(scope=scope, num_episodes=num_episodes, control_hz=CONTROL_HZ)
 
     def _record(self, reached: int, steps: int | None, status: str, reason: str) -> None:
         if len(self.trials) >= self.num_episodes:
@@ -267,6 +291,7 @@ class EvaluationLog:
         scores = [row["progress_pct"] for row in measured]
         lengths = [row["policy_steps"] for row in measured]
         return {
+            "run": self.run,
             "trials": self.trials,
             "avg_goal_pct": fmean(scores) if scores else None,
             "avg_time_sec": fmean(lengths) / CONTROL_HZ if lengths else None,
@@ -275,11 +300,12 @@ class EvaluationLog:
         }
 
 
-def _run_trials(env, args, inputs: EvaluationInputs, weights: dict) -> None:
+def _run_trials(env, args, log: EvaluationLog, weights: dict) -> None:
     import torch
 
     from deployment.rl_player import RlPlayer
 
+    inputs = log.inputs
     n_goals = len(inputs.goals)
     inner = env.unwrapped
     inner._replay_target_lab_order = None
@@ -301,7 +327,6 @@ def _run_trials(env, args, inputs: EvaluationInputs, weights: dict) -> None:
         ) from exc
     print(f"=> loaded checkpoint '{inputs.checkpoint.path}'")
 
-    log = EvaluationLog(inputs, scope=args.scope, num_episodes=args.num_episodes)
     reset = {}
     step = None
     final = None
@@ -355,32 +380,18 @@ def _run_trials(env, args, inputs: EvaluationInputs, weights: dict) -> None:
 
 def _save_report(args, log: EvaluationLog, reset: dict) -> None:
     results = log.summary()
+    status = "INTERRUPTED" if any(
+        trial["status"] in ("aborted", "missing") for trial in log.trials
+    ) else "DONE"
     if results["avg_goal_pct"] is not None:
-        print(f"[eval] DONE: avg_goal_pct={results['avg_goal_pct']:.1f}, "
+        print(f"[eval] {status}: avg_goal_pct={results['avg_goal_pct']:.1f}, "
               f"avg_time_sec={results['avg_time_sec']:.1f}")
     if args.output_dir is not None:
         output_dir = Path(args.output_dir)
-        metadata = run_metadata(output_dir, [
-            "dextoolbench/eval_isaacsim.py",
-            "dextoolbench/eval_inputs.py",
-            "dextoolbench/prepare_sources.py",
-            "simtoolreal_shared/task_progress.py",
-            "deployment/rl_player.py",
-            "isaacsimenvs/cfg/task/SimToolReal.yaml",
-            "isaacsimenvs/tasks/simtoolreal/simtoolreal_env_cfg.py",
-            "isaacsimenvs/tasks/simtoolreal/utils/obs_utils.py",
-            "isaacsimenvs/tasks/simtoolreal/utils/reset_utils.py",
-            "isaacsimenvs/tasks/simtoolreal/utils/scene_utils.py",
-        ])
-        metadata.update(
-            scope=args.scope, num_episodes=args.num_episodes, control_hz=CONTROL_HZ,
-            capture_video=getattr(args, "capture_video", False),
-            rl_device=args.rl_device, force_table_urdf=args.force_table_urdf,
-        )
         output_dir.mkdir(parents=True, exist_ok=True)
         with (output_dir / "eval.json").open("x") as stream:
             json.dump(
-                {"run": metadata, "inputs": log.inputs.manifest(), "reset": reset, **results},
+                {"inputs": log.inputs.manifest(), "reset": reset, **results},
                 stream, indent=4, allow_nan=False,
             )
         print(f"[eval] wrote {output_dir / 'eval.json'}")

@@ -581,3 +581,26 @@ def test_run_records_resolved_output_commit_and_source_content(tmp_path):
         ).strip()
     )
     assert run["code_sha256"] == {path: sha256(REPO / path) for path in files}
+
+
+def test_recorded_revision_is_frozen_before_the_first_trial(
+    policy, tmp_path, monkeypatch
+):
+    from dextoolbench.eval_isaacsim import EvaluationLog
+
+    selected = resolve_inputs(TASK, **policy)
+    log = EvaluationLog(
+        selected, scope="regression", num_episodes=1, output_dir=tmp_path
+    )
+    revision = subprocess.check_output(
+        ["git", "rev-parse", "HEAD"], cwd=REPO, text=True
+    ).strip()
+    # Simulate the checkout becoming unavailable while the rollout runs.
+    monkeypatch.setenv("GIT_DIR", str(tmp_path / "unavailable"))
+    log.finish(37, 540, "max_successes")
+    record = log.summary()["run"]
+    assert record["git_commit"] == revision
+    assert record["output_dir"] == str(tmp_path)
+    assert record["code_sha256"]["dextoolbench/eval_isaacsim.py"] == sha256(
+        REPO / "dextoolbench/eval_isaacsim.py"
+    )
