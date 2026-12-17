@@ -750,7 +750,7 @@ def simulation_trace(raw, path, *, first_arrival=None):
                 frame = dict(trial=trial["trial"], step=step, object_pose=pose, distance_m=distance,
                              goal_index=active)
                 if step == steps:
-                    trial["terminal_frame"] = dict(frame, goal_pose=goals[active - 1])
+                    trial["terminal_frame"] = dict(frame, goal_pose=goals[active - 1], q_rad=[0] * 27)
                 else:
                     frame.update(action_goal_index=active + int(hit), q_rad=[0] * 27,
                                  actor=[0] * 134, action=[0] * 27)

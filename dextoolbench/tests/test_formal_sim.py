@@ -296,3 +296,14 @@ def test_last_hit_needs_the_pre_reset_pose_without_an_extra_action(formal_plan, 
     path.write_text(json.dumps(raw))
     with pytest.raises(ValueError, match="terminal|motion"):
         campaign_report(formal_plan)
+
+
+def test_final_joint_positions_have_the_same_width_as_the_motion(formal_plan):
+    from dextoolbench.eval_m6s import campaign_report
+
+    path = Path(formal_plan["tasks"]["hammer/claw_hammer/swing_down"]["path"])
+    raw = json.loads(path.read_text())
+    raw["trials"][0]["terminal_frame"].pop("q_rad", None)
+    path.write_text(json.dumps(raw))
+    with pytest.raises(ValueError, match="terminal|motion"):
+        campaign_report(formal_plan)

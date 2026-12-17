@@ -27,6 +27,7 @@ def log_step_metrics(env) -> None:
     if term_cfg.eval_success_tolerance is not None:
         episode_final["scored_poses"] = env._scored_poses
         episode_final["distance_m"] = env._keypoints_max_dist.clone()
+        episode_final["q_rad"] = env.robot.data.joint_pos.torch[:, env._perm_lab_to_canon].clone()
 
     env.extras["episode_cumulative"] = env._reward_terms
     env.extras["episode_final"] = episode_final

@@ -148,7 +148,7 @@ def _check_motion(stream, row: dict, trace: list, goals: list) -> None:
         if terminal:
             frame = row.get("terminal_frame")
             if not isinstance(frame, dict) or set(frame) != {
-                "trial", "step", "goal_index", "object_pose", "goal_pose", "distance_m"
+                "trial", "step", "goal_index", "object_pose", "goal_pose", "distance_m", "q_rad"
             } or not _same_pose(frame["goal_pose"], goals[active]):
                 raise ValueError(f"Invalid terminal frame in trial {row['trial']}")
         else:
@@ -168,6 +168,8 @@ def _check_motion(stream, row: dict, trace: list, goals: list) -> None:
         minimum = min(minimum, distance)
         if (
             frame["goal_index"] != active + 1
+            or len(frame["q_rad"]) != 27
+            or not all(type(x) in (int, float) and math.isfinite(x) for x in frame["q_rad"])
             or hit != (entry["arrival_policy_step"] == step)
             or hit and distance != entry["arrival_distance_m"]
             or (terminal or hit) and minimum != entry["minimum_distance_m"]
@@ -178,7 +180,7 @@ def _check_motion(stream, row: dict, trace: list, goals: list) -> None:
         if not terminal and (
             type(frame["action_goal_index"]) is not int or frame["action_goal_index"] != active + 1 + int(hit)
             or any(len(frame[k]) != n or not all(type(x) in (int, float) and math.isfinite(x) for x in frame[k])
-                   for k, n in (("q_rad", 27), ("actor", 134), ("action", 27)))
+                   for k, n in (("actor", 134), ("action", 27)))
         ):
             raise ValueError(f"Invalid action in trial {row['trial']}, step {step}")
         if hit:

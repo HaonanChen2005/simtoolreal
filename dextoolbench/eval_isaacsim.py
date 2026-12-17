@@ -596,7 +596,7 @@ def _run_trials(env, args, log: EvaluationLog, weights, motion) -> None:
                 poses = final["scored_poses"][0].tolist()
                 log.trials[-1]["terminal_frame"] = dict(
                     trial=ep + 1, step=step, goal_index=scored_goal,
-                    object_pose=poses[:7], goal_pose=poses[7:],
+                    object_pose=poses[:7], goal_pose=poses[7:], q_rad=final["q_rad"][0].tolist(),
                     distance_m=float(final["distance_m"][0].item()),
                 )
             step = None
