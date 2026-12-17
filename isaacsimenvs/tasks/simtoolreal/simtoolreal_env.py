@@ -11,6 +11,7 @@ from tempfile import TemporaryDirectory
 import torch
 from isaaclab.envs import DirectRLEnv
 
+from simtoolreal_shared.observation_layout import observation_layout
 from simtoolreal_shared.robot_profile import load_robot_profile
 
 from .simtoolreal_env_cfg import SimToolRealEnvCfg
@@ -20,7 +21,6 @@ from .utils.obs_utils import (
     build_observations,
     build_student_observations,
     compute_intermediate_values,
-    compute_obs_dim,
 )
 from .utils.reset_utils import allocate_state_buffers, reset_env_state
 from .utils.reward_utils import compute_rewards
@@ -42,8 +42,9 @@ class SimToolRealEnv(DirectRLEnv):
             cfg.assets.robot_profile, robot_urdf=cfg.assets.robot_urdf, m6s_usd=cfg.assets.m6s_usd
         )
         cfg.action_space = len(self.robot_profile.joint_names)
-        cfg.observation_space = compute_obs_dim(cfg.obs.obs_list, cfg.action_space)
-        cfg.state_space = compute_obs_dim(cfg.obs.state_list, cfg.action_space)
+        self.observation_layout = observation_layout(self.robot_profile, cfg.obs.obs_list, cfg.obs.state_list)
+        cfg.observation_space = sum(self.observation_layout.actor.values())
+        cfg.state_space = sum(self.observation_layout.critic.values())
 
         super().__init__(cfg, render_mode, **kwargs)  # runs _setup_scene
         apply_physx_material_properties(self)

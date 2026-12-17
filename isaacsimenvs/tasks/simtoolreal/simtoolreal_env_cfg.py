@@ -36,6 +36,7 @@ from isaaclab.utils import configclass
 from isaaclab_physx.physics import PhysxCfg
 from isaaclab_visualizers.kit import KitVisualizerCfg
 
+from simtoolreal_shared.observation_layout import ACTOR_FIELDS, CRITIC_FIELDS
 from simtoolreal_shared.robot_profile import KUKA_URDF
 
 # ----------------------------------------------------------------------------
@@ -112,39 +113,8 @@ class ObsCfg:
     """Asymmetric actor-critic obs layout + clamping."""
 
     # Critic sees the full state list; actor sees the obs list subset.
-    state_list: tuple[str, ...] = (
-        "joint_pos",
-        "joint_vel",
-        "prev_action_targets",
-        "palm_pos",
-        "palm_rot",
-        "palm_vel",
-        "object_rot",
-        "object_vel",
-        "fingertip_pos_rel_palm",
-        "keypoints_rel_palm",
-        "keypoints_rel_goal",
-        "object_scales",
-        "closest_keypoint_max_dist",
-        "closest_fingertip_dist",
-        "lifted_object",
-        "progress",
-        "successes",
-        "reward",
-    )
-    obs_list: tuple[str, ...] = (
-        "joint_pos",
-        "joint_vel",
-        "prev_action_targets",
-        "palm_pos",
-        "palm_rot",
-        "object_rot",
-        "fingertip_pos_rel_palm",
-        "keypoints_rel_palm",
-        "keypoints_rel_goal",
-        "object_scales",
-    )
-
+    state_list: tuple[str, ...] = CRITIC_FIELDS
+    obs_list: tuple[str, ...] = ACTOR_FIELDS
     clamp_abs_observations: float = 10.0
 
 
