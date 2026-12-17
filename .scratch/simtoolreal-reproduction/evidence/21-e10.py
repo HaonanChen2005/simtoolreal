@@ -121,7 +121,7 @@ def audit(path: Path, verified: Path | None = None) -> dict:
     assert maximum_action_error < 5e-5 and maximum_distance_error < 1e-5
     result = {
         "scope": "checkpoint", "run_id": plan["run_id"], "evaluation_commit": commit,
-        "terminal_poses_verified": revised,
+        **({"terminal_poses_verified": True} if revised else {}),
         "sha256": {**{k: v["sha256"] for k, v in inputs.items()},
                    "plan": sha256(plan_path), "campaign": sha256(path)},
         "epoch_log": policy["training"]["epoch"], "group_id": player.group_id,

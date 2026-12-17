@@ -1,0 +1,20 @@
+{
+  "source_sha256": "afcdfe00264f00bf71a3df2f223c76ddbffb43c2697dbaf2423f521dc92e5751",
+  "epoch": 200,
+  "frame": 78643200,
+  "policy_steps": 3200,
+  "success_tolerance": 0.075,
+  "matching_before_and_after_reset": [
+    "assymetric_vf_nets",
+    "central_value_train",
+    "env_state",
+    "epoch",
+    "frame",
+    "last_mean_rewards",
+    "model",
+    "optimizer",
+    "resume_config",
+    "scaler",
+    "trackers"
+  ]
+}
