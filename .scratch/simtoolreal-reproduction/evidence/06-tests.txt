@@ -17,3 +17,6 @@ Standards: hash the bytes used in the export; share the tracking rigid-transform
 Spec: reject runs with fewer frames than the source manifest; remove the live audit's dependency on an untracked test helper.
 Review fixes leave the actual exported JSON byte-for-byte identical to world-01.json.
 After review fixes, full working-tree pytest: 281 passed, 8 warnings in 11.76s.
+Clean checkout of 7ed1ce3: 105 targeted tests passed, 5 existing OmegaConf warnings.
+Clean checkout preflight via python -m dextoolbench.eval_isaacsim: 37 goals, factor 1.
+Isaac Lab process launch stopped at the Omniverse Kit license prompt. Simulator state readback remains pending. Offline replay and input preflight completed.
