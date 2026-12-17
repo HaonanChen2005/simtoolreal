@@ -1,0 +1,131 @@
+2026-12-18 任务 14  实测摘要
+本机 isaac3 运行环境。无训练，无设备连接。
+
+SHA-256
+63502d28eba6992a30cd0b803784a74425598c9c31f167ae9c7402df331e3c18  /home/daisy/tianji-wuji-ik/models/derived/full/tianji_dual_wuji.urdf
+234939ed9a71ec8385a97185074152b5bc51abfac91215acd8f374825a6adcd0  /home/daisy/Desktop/simtoolreal-integration/outputs/spec-tickets/11/asset/m6s.usdc
+802c3f8d6d62691991dd003db145e6596c2772eb2351ccc2bad1d964fc5124e2  /home/daisy/Desktop/simtoolreal-integration/outputs/spec-tickets/11/asset/model.json
+e5464f4f2e4baa18da1490694b184723833d0e17f2d0b707af580a36da618873  /home/daisy/Desktop/simtoolreal-integration/outputs/spec-tickets/13/asset/m6s.usdc
+802c3f8d6d62691991dd003db145e6596c2772eb2351ccc2bad1d964fc5124e2  /home/daisy/Desktop/simtoolreal-integration/outputs/spec-tickets/13/asset/model.json
+4cb0d09833326de6878ee5681c2b14521823fa616e01b135214a51ffe41c63b9  pretrained_policy/model.pth
+147717cfdf1d19c06d5d443e428d84f8c2adb0b00abc7c159f6a3fa1ea7becea  pretrained_policy/config.yaml
+04f30820094b062412541764b3feeb1492097e75afe5ad0df3fd0e2853496d34  isaacsimenvs/cfg/train/SimToolRealSAPG.yaml
+
+测试驱动的修复记录。完整日志位于 outputs/spec-tickets/14。
+red-04  原偏移和四元数符号
+Mismatched elements: 216 / 804 (26.9%)
+Max absolute difference among violations: 1.4142135
+red-05  指尖距离采用末节刚体原点
+Mismatched elements: 30 / 36 (83.3%)
+Max absolute difference among violations: 0.02332446
+red-06  直接使用合并刚体质心速度
+Mismatched elements: 18 / 36 (50%)
+Max absolute difference among violations: 0.05409938
+red-07  抓取框误差进入 Critic 的关键点和尺度
+Mismatched elements: 27 / 27 (100%)
+Max absolute difference among violations: 0.5
+
+部署输入和独立几何检查
+test_invalid_or_incomplete_sensor_sample_cannot_enter_the_actor (__main__.TestPolicyInputs.test_invalid_or_incomplete_sensor_sample_cannot_enter_the_actor) ... ok
+test_open_hand_and_flexed_hand_match_vendor_surfaces_and_tip_frames (__main__.TestPolicyInputs.test_open_hand_and_flexed_hand_match_vendor_surfaces_and_tip_frames) ... /home/daisy/.venvs/isaac3/lib/python3.12/site-packages/cmeel.prefix/lib/python3.12/site-packages/hppfcl/__init__.py:3: DeprecationWarning: Please update your 'hppfcl' imports to 'coal'
+  warnings.warn(
+[test] palm = [0.563891864900899, -0.020936855718499566, 1.1900536747468973, 0.2658372822768969, -0.6552359976508084, -0.6552394328139979, 0.2658149966043557], pad-tip distances (m) = [0.011632216169001655, 0.011632216169001154, 0.011632216168945789, 0.016650227571240003, 0.011790875402609879]
+[test] palm = [0.23378950993882971, -0.1900702017818826, 1.3447374742936407, -0.2626237994328537, -0.7484440155390257, -0.565657645404202, 0.2255919408379762], pad-tip distances (m) = [0.01163221616900173, 0.011632216169001655, 0.011632216168945613, 0.016650227571240173, 0.011790875402610096]
+ok
+test_policy_columns_for_quarter_turn_and_inverted_goal (__main__.TestPolicyInputs.test_policy_columns_for_quarter_turn_and_inverted_goal) ... ok
+test_same_width_does_not_permit_privileged_or_reordered_policy_inputs (__main__.TestPolicyInputs.test_same_width_does_not_permit_privileged_or_reordered_policy_inputs) ... ok
+
+----------------------------------------------------------------------
+Ran 4 tests in 0.284s
+
+OK
+
+网络、组号、存档和局部复位
+test_bad_input_cannot_advance_memory_and_done_only_resets_that_episode (__main__.TestWujiSapg.test_bad_input_cannot_advance_memory_and_done_only_resets_that_episode)
+test_every_group_matches_the_vendored_lstm_and_asymmetric_value_network (__main__.TestWujiSapg.test_every_group_matches_the_vendored_lstm_and_asymmetric_value_network)
+[test] SAPG group 50, 2 recurrent steps, actor (2, 27), critic (2, 1)
+[test] SAPG group 40, 2 recurrent steps, actor (2, 27), critic (2, 1)
+[test] SAPG group 30, 2 recurrent steps, actor (2, 27), critic (2, 1)
+[test] SAPG group 20, 2 recurrent steps, actor (2, 27), critic (2, 1)
+[test] SAPG group 10, 2 recurrent steps, actor (2, 27), critic (2, 1)
+[test] SAPG group 0, 2 recurrent steps, actor (2, 27), critic (2, 1)
+test_hydra_json_space_placeholders_do_not_override_real_observation_widths (__main__.TestWujiSapg.test_hydra_json_space_placeholders_do_not_override_real_observation_widths)
+test_incompatible_saved_rollout_must_not_override_the_selected_group (__main__.TestWujiSapg.test_incompatible_saved_rollout_must_not_override_the_selected_group)
+test_invalid_archive_never_falls_back_to_random_or_backup_weights (__main__.TestWujiSapg.test_invalid_archive_never_falls_back_to_random_or_backup_weights)
+test_reject_untrained_id_or_incompatible_environment_before_inference (__main__.TestWujiSapg.test_reject_untrained_id_or_incompatible_environment_before_inference) ... ok
+Ran 6 tests in 1.730s
+OK
+
+hydra-final.log
+[test] real Hydra snapshot /home/daisy/Desktop/simtoolreal-integration/outputs/spec-tickets/14/hydra-final/.hydra/config.yaml
+[test] pre-Gym spaces 29 140 162
+[test] SAPG train actors 24576
+[test] verified spaces 27 134 156
+[test] Hydra config and untrained policy forward OK
+
+green-09.log
+[test] Actor {'joint_pos': 27, 'joint_vel': 27, 'prev_action_targets': 27, 'palm_pos': 3, 'palm_rot': 4, 'object_rot': 4, 'fingertip_pos_rel_palm': 15, 'keypoints_rel_palm': 12, 'keypoints_rel_goal': 12, 'object_scales': 3}
+[test] Critic {'joint_pos': 27, 'joint_vel': 27, 'prev_action_targets': 27, 'palm_pos': 3, 'palm_rot': 4, 'palm_vel': 6, 'object_rot': 4, 'object_vel': 6, 'fingertip_pos_rel_palm': 15, 'keypoints_rel_palm': 12, 'keypoints_rel_goal': 12, 'object_scales': 3, 'closest_keypoint_max_dist': 1, 'closest_fingertip_dist': 5, 'lifted_object': 1, 'progress': 1, 'successes': 1, 'reward': 1}
+[test] max palm speed error = 2.682209e-07
+[test] max critic distance error = 4.6790518e-07 m, tool-specific discrepancy = 0.046745755 m
+[test] 6 envs, steps 0..8, max 134-column actor error = 7.5995922e-07
+[test] +20% box changes only the actor keypoints and scale
+
+sapg-forward-01.log
+[test] untrained SAPG on cuda:0, selected group 0 of (50.0, 40.0, 30.0, 20.0, 10.0, 0.0)
+[test] procedural objects, 6 envs, 16 forward steps with default DR, action (6, 27), central value (6, 1), finite
+
+asset13-observations.log
+[test] Actor {'joint_pos': 27, 'joint_vel': 27, 'prev_action_targets': 27, 'palm_pos': 3, 'palm_rot': 4, 'object_rot': 4, 'fingertip_pos_rel_palm': 15, 'keypoints_rel_palm': 12, 'keypoints_rel_goal': 12, 'object_scales': 3}
+[test] Critic {'joint_pos': 27, 'joint_vel': 27, 'prev_action_targets': 27, 'palm_pos': 3, 'palm_rot': 4, 'palm_vel': 6, 'object_rot': 4, 'object_vel': 6, 'fingertip_pos_rel_palm': 15, 'keypoints_rel_palm': 12, 'keypoints_rel_goal': 12, 'object_scales': 3, 'closest_keypoint_max_dist': 1, 'closest_fingertip_dist': 5, 'lifted_object': 1, 'progress': 1, 'successes': 1, 'reward': 1}
+[test] max palm speed error = 2.682209e-07
+[test] max critic distance error = 4.6790518e-07 m, tool-specific discrepancy = 0.046745755 m
+[test] 6 envs, steps 0..8, max 134-column actor error = 7.5995922e-07
+[test] +20% box changes only the actor keypoints and scale
+
+asset13-sapg.log
+[test] untrained SAPG on cuda:0, selected group 0 of (50.0, 40.0, 30.0, 20.0, 10.0, 0.0)
+[test] procedural objects, 6 envs, 16 forward steps with default DR, action (6, 27), central value (6, 1), finite
+
+kuka-gym_register.log
+[test] gym.spec('Isaacsimenvs-SimToolReal-Direct-v0') → isaacsimenvs.tasks.simtoolreal.simtoolreal_env:SimToolRealEnv
+[test] configclass default num_envs = 24576
+[test] configclass default sim.dt   = 0.008333333333333333
+[test] agent_cfg['params']['config']['name'] = 0_simtoolreal
+[test] overlay applied: scene.num_envs 24576 → 77
+[test] Phase 1 registration smoke test OK
+
+kuka-transfer_invariants.log
+[test] 1. canonical joint order == JOINT_NAMES_ISAACGYM (29 joints)
+[test] 2. lab<->canon permutations consistent with live joint names
+[test] Lab indices in policy order: [0, 1, 2, 3, 4, 5, 6, 7, 12, 17, 22, 27, 8, 13, 18, 23, 9, 14, 19, 24, 10, 15, 20, 25, 11, 16, 21, 26, 28]
+[test] 3. PD gains/armature match canonical tables on all 29 joints
+[test] 4. all joint limits match gym Q_LOWER/UPPER_LIMITS
+[test] 5. arm reset pose == training default ([-1.571, 1.571, 0.0, 1.376, 0.0, 1.485, 1.308])
+[test] URDF effort and velocity limits match all 29 live joints
+[test] 6. reset actor (140), max |sim - gym| = 3.377e-07, joint normalization with rounded limits = 3.395e-05
+[test] 6. step actor (140), max |sim - gym| = 7.956e-05, joint normalization with rounded limits = 2.664e-04
+[test] critic (162) matches original stateList at reset and after step
+[test] 7. contact_offset=0.002 on 34 collision prims, gravity off on 30 bodies, self-collision on with 70 filtered targets, 10 fingertip materials per robot
+[test] transfer invariants test OK
+
+kuka-obs_action_spec.log
+[test] saved SAPG IDs [50.0, 40.0, 30.0, 20.0, 10.0, 0.0], block sizes [4096, 4096, 4096, 4096, 4096, 4096]
+[test] saved critic[152] vs closest_keypoint_max_dist: max difference 0
+[test] saved critic[152] vs closest_keypoint_max_dist_fixed_size: max difference 0.214413
+[test] checkpoint expects obs=140, states=162, actions=29
+[test] reset obs shape (4, 140), all finite
+[test] 5 random steps: obs/reward finite
+[test] obs/action spec test OK
+
+kuka-pretrained_rollout.log
+[test] loaded /home/daisy/Desktop/simtoolreal-integration/pretrained_policy/model.pth with matching observation and action configuration
+[test] first policy action (8, 29), range [-1.00000, 1.00000]
+[test] step 100/600: hits=0, lifted=2/8, mean_reward=1.658
+[test] step 200/600: hits=10, lifted=3/8, mean_reward=8.219
+[test] step 300/600: hits=17, lifted=6/8, mean_reward=8.855
+[test] step 400/600: hits=27, lifted=7/8, mean_reward=9.910
+[test] step 500/600: hits=34, lifted=7/8, mean_reward=9.839
+[test] step 600/600: hits=38, lifted=8/8, mean_reward=9.047
+[test] rollout done: total goal hits=38, envs ever lifted=8/8, mean reward/step=9.047
+[test] pretrained rollout test OK
