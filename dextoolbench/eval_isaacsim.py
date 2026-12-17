@@ -321,6 +321,25 @@ def _verify_pose(actual, expected: list[float], label: str):
     return actual
 
 
+def read_m6s_solver(task) -> dict:
+    """Record the live scene that produced these observations, independent of archive age."""
+    simulation = task.cfg.sim
+    cfg = simulation.physics
+    expected = {
+        "solverType": "TGS" if cfg.solver_type == 1 else "PGS",
+        "minPositionIterationCount": cfg.min_position_iteration_count,
+        "maxPositionIterationCount": cfg.max_position_iteration_count,
+        "minVelocityIterationCount": cfg.min_velocity_iteration_count,
+        "maxVelocityIterationCount": cfg.max_velocity_iteration_count,
+        "solveArticulationContactLast": cfg.solve_articulation_contact_last,
+    }
+    prim = task.sim.stage.GetPrimAtPath(simulation.physics_prim_path)
+    scene = {name: prim.GetAttribute("physxScene:" + name).Get() for name in expected}
+    if scene != expected:
+        raise ValueError(f"M6S PhysX scene settings {scene} differ from configuration {expected}")
+    return scene
+
+
 def _verify_reset(inner, obs, inputs: EvaluationInputs, *, trace_goals: bool = False) -> dict:
     """Check the live asset, poses and scale seen by the actor at reset."""
     import numpy as np
@@ -368,6 +387,7 @@ def _verify_reset(inner, obs, inputs: EvaluationInputs, *, trace_goals: bool = F
         ):
             raise ValueError("Live M6S robot, joint targets, observations, tolerance or rate disagree")
         result.update(
+            physx_scene=read_m6s_solver(inner),
             robot_joint_names=state["robot_joint_names"], robot_joint_pos=state["robot_joint_pos"].tolist(),
             robot_base_pose=state["robot_base_pose"].tolist(), table_pose=state["table_pose"].tolist(),
         )

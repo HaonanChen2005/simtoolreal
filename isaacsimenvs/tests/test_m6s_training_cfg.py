@@ -32,6 +32,18 @@ def check(cfg, agent):
     base = load_cfg_from_registry("Isaacsimenvs-SimToolReal-Direct-v0", "env_cfg_entry_point")
     assert isinstance(base, SimToolRealEnvCfg)
     assert base.assets.robot_profile == "kuka-sharpa"
+    # The dedicated M6S scene uses the native PhysX articulation iteration
+    # counts. The original KUKA/Sharpa benchmark retains its previous solver.
+    for scene, position, velocity in ((direct, 32, 1), (cfg, 32, 1), (base, 8, 0)):
+        assert scene.sim.dt == 1 / 120 and scene.decimation == 2
+        physics = scene.sim.physics
+        assert physics.solver_type == 1 and not physics.solve_articulation_contact_last
+        assert physics.min_position_iteration_count == physics.max_position_iteration_count == position
+        assert physics.min_velocity_iteration_count == physics.max_velocity_iteration_count == velocity
+    saved = env["sim"]["physics"]
+    for key in ("min_position_iteration_count", "max_position_iteration_count",
+                "min_velocity_iteration_count", "max_velocity_iteration_count"):
+        assert saved[key] == getattr(direct.sim.physics, key)
     assert tuple(base.domain_randomization.object_scale_noise_multiplier_range) == (1.0, 1.0)
     dr = env["domain_randomization"]
     assert dr["delay_max_inclusive"] and not base.domain_randomization.delay_max_inclusive

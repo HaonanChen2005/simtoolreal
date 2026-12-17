@@ -6,6 +6,16 @@ action_space: 27
 observation_space: 134
 state_space: 156
 
+# The legacy 8/0 scene cap allowed interlocked fingers to cross joint stops.
+# Use PhysX's articulation defaults for M6S training and evaluation (#96).
+# Reproduce v2 only with the pinned evaluator in docs/checkpoint_evaluation.md.
+sim:
+  physics:
+    min_position_iteration_count: 32
+    max_position_iteration_count: 32
+    min_velocity_iteration_count: 1
+    max_velocity_iteration_count: 1
+
 domain_randomization:
   # Table I gives maximum age in policy steps (60 Hz).
   delay_max_inclusive: true
