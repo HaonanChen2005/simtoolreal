@@ -295,9 +295,10 @@ def _reset_object_pose(env, env_ids: torch.Tensor) -> None:
     env._object_init_z[env_ids] = pos_local[:, 2]
 
 
-def _reset_goal_pose(env, env_ids: torch.Tensor, mode: str) -> None:
-    """Resample the goal pose and write it to GoalViz."""
+def _reset_goal_pose(env, env_ids: torch.Tensor, *, episode_start: bool) -> None:
+    """Select the first or next goal pose and write it to GoalViz."""
     cfg = env.cfg.reset
+    mode = "absolute" if episode_start else cfg.goal_sampling_type
     n = env_ids.numel()
     env_origins = env.scene.env_origins[env_ids]
 
@@ -309,17 +310,12 @@ def _reset_goal_pose(env, env_ids: torch.Tensor, mode: str) -> None:
         env.goal_viz.write_root_pose_to_sim_index(root_pose=pose, env_ids=env_ids)
         return
 
-    # Fixed-trajectory ablation: ignore goal_sampling_type, draw from the
-    # pre-loaded pool. mode acts as the "hard reset vs intra-episode" signal:
-    #   "absolute" → fresh episode → pick new traj_id, reset step to 0
-    #   anything else → intra-episode goal-hit → advance step
-    # The K-th success briefly calls this with step=K (out of bounds) before
-    # max_consecutive_successes terminates the episode; the clamp keeps the
-    # lookup safe — the goal we write is then immediately overwritten by the
-    # full reset.
+    # Random sampling mode has no effect on a fixed trajectory. Only a
+    # full reset restarts the sequence. Clamp the terminal KUKA lookup
+    # because the legacy rollout resamples even on the final hit.
     if cfg.fixed_trajectory_file:
         K = env._fixed_traj_pos.shape[1]
-        if mode == "absolute":
+        if episode_start:
             n_traj = env._fixed_traj_pos.shape[0]
             env._traj_id[env_ids] = torch.randint(
                 0, n_traj, (n,), device=env.device, dtype=torch.long,
@@ -373,7 +369,7 @@ def reset_goal_trackers(env, env_ids: torch.Tensor) -> None:
     _clear_goal_trackers(env, env_ids)
     if env.robot_profile.name == "kuka-sharpa":
         env._closest_fingertip_dist[env_ids] = -1.0
-    _reset_goal_pose(env, env_ids, mode=env.cfg.reset.goal_sampling_type)
+    _reset_goal_pose(env, env_ids, episode_start=False)
 
 
 def reset_env_state(env, env_ids: torch.Tensor) -> None:
@@ -383,7 +379,7 @@ def reset_env_state(env, env_ids: torch.Tensor) -> None:
     _randomize_robot_dof_state(env, env_ids)
     _reset_table_pose(env, env_ids)
     _reset_object_pose(env, env_ids)
-    _reset_goal_pose(env, env_ids, mode="absolute")  # full reset → always absolute
+    _reset_goal_pose(env, env_ids, episode_start=True)
 
     env._prev_episode_successes[env_ids] = env._successes[env_ids]
 

@@ -100,6 +100,46 @@ def check_finger_history(env):
     print("[test] per-episode fingertip minima survived goal A, repeat bonus", repeat.tolist())
 
 
+def check_evaluation_boundary(env):
+    task = env.unwrapped
+    cfg = task.cfg
+    # Choose a horizontal coordinate with zero origin. World-space addition
+    # must not round three adjacent float32 inputs to the same coordinate.
+    axis = int(torch.where((task.scene.env_origins[:, :2] == 0).all(dim=0))[0][0])
+    centre = [-0.30, -0.30, 0.85]
+    centre[axis] = 0.0
+    cfg.reset.fixed_goal_pose = (*centre, 1, 0, 0, 0)
+    previous_duration = cfg.episode_length_s
+    cfg.episode_length_s = 2 * task.step_dt
+    env.reset()
+    limit = np.float32(0.015)
+    lower = np.nextafter(limit, np.float32(0))
+    higher = np.nextafter(limit, np.float32(1))
+
+    def probe(x, y):
+        pose = task.goal_viz.data.root_link_pose_w.torch.clone()
+        pose[:, axis] = pose.new_tensor([x, y])
+        task.object.write_root_pose_to_sim_index(root_pose=pose)
+        _, _, term, trunc, info = env.step(hold_action(task))
+        assert info["current_success_tolerance"] == 0.01
+        return term, trunc, info["episode_final"]["successes"].cpu()
+
+    _, _, hits = probe(higher, higher)
+    np.testing.assert_array_equal(hits, [0, 0])
+    term, trunc, hits = probe(limit, higher)
+    np.testing.assert_array_equal(hits, [1, 0])
+    assert not term.any()
+    np.testing.assert_array_equal(trunc.cpu(), [False, True])
+    term, trunc, hits = probe(lower, limit)
+    np.testing.assert_array_equal(hits, [2, 1])
+    np.testing.assert_array_equal(term.cpu(), [True, False])
+    assert not trunc.any()
+    print("[test] lower / equal / higher", [float(v) for v in (lower, limit, higher)],
+          "hit / hit / miss, timeout extended only for the hit")
+    cfg.reset.fixed_goal_pose = None
+    cfg.episode_length_s = previous_duration
+
+
 def check_training(env, training):
     # A fixed evaluation rule must never overwrite the training tolerance.
     cfg = env.unwrapped.cfg
@@ -227,7 +267,11 @@ def check(cfg, args):
             if args.course:
                 check_curriculum(env, args.course == "full")
             else:
+                check_evaluation_boundary(env)
+                # A fixed target sequence takes precedence over random sampling.
+                cfg.reset.goal_sampling_type = "absolute"
                 check_goal_switch(env)
+                cfg.reset.goal_sampling_type = "delta"
                 check_rotation(env)
                 check_finger_history(env)
                 check_training(env, training)
