@@ -69,6 +69,10 @@ def review_trial(record: dict, *, inputs: dict, goals: list) -> dict:
         status=record["status"],
         termination_reason=record["termination_reason"],
     )
+    if samples:
+        span_ns = samples[-1]["stamp_ns"] - samples[0]["stamp_ns"]
+        if span_ns > round(row["elapsed_sec"] * 1_000_000_000):
+            raise ValueError("elapsed_sec is shorter than the recorded sample span")
     for key in row.keys() & record.keys():
         if row[key] != record[key] or isinstance(record[key], bool):
             raise ValueError(f"Field trial disagrees on {key}")
