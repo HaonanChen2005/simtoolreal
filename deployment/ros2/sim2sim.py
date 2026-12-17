@@ -120,7 +120,7 @@ ENDPOINTS = {
     "tool": ("geometry_msgs/msg/PoseArray", "simulation", ("goal", "policy", "simulation")),
     "goal": ("geometry_msgs/msg/PoseArray", "goal", ("policy", "simulation")),
     "feedback": ("sensor_msgs/msg/JointState", "simulation", ("policy", "simulation")),
-    "target": ("sensor_msgs/msg/JointState", "policy", ("simulation",)),
+    "target": ("trajectory_msgs/msg/JointTrajectory", "policy", ("simulation",)),
 }
 
 

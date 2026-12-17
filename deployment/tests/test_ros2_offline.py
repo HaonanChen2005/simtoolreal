@@ -106,7 +106,7 @@ class TestDeployment(unittest.TestCase):
         self.assertEqual(
             topics[ns + "/target"],
             {
-                "type": "sensor_msgs/msg/JointState",
+                "type": "trajectory_msgs/msg/JointTrajectory",
                 "publishers": [ns + "/policy"],
                 "subscriptions": [ns + "/robot"],
             },
@@ -181,6 +181,41 @@ class TestDeployment(unittest.TestCase):
         )
         self.assertFalse([f for f in report["faults"] if f["stream"] == "target"])
 
+    def test_robot_rejects_a_delayed_target_for_the_previous_tool_and_goal_pair(self):
+        import time
+        from rclpy.executors import SingleThreadedExecutor
+        from sensor_msgs.msg import JointState
+
+        from deployment.ros2.isolation import offline_session
+        from deployment.ros2.nodes import PolicyNode, RobotNode, WujiPolicy, header, new_report, pose_array
+        from deployment.ros2.replay import spin_until
+
+        policy = WujiPolicy(**self.run_args, box_size_m=[0.1, 0.02, 0.03])
+        with offline_session() as session:
+            report = new_report(session)
+            executor = SingleThreadedExecutor(context=session.context)
+            actor = PolicyNode(session, report, policy)
+            robot = RobotNode(session, report, policy.profile)
+            try:
+                executor.add_node(robot)
+                spin_until(executor, time.monotonic_ns() + 50_000_000)
+                stamp = robot.get_clock().now().nanoseconds
+                for node in (robot, actor):
+                    node.receive("tool", pose_array(stamp - 35_000_000, [B]))
+                    node.receive("goal", pose_array(stamp - 35_000_000, [A]))
+                    node.receive("feedback", JointState(header=header(stamp), **self.feedback))
+                # A new goal overtakes the first command in DDS. Feedback is unchanged.
+                robot.receive("tool", pose_array(stamp - 2_000_000, [A]))
+                robot.receive("goal", pose_array(stamp - 2_000_000, [B]))
+                spin_until(executor, time.monotonic_ns() + 15_000_000)
+                self.assertEqual(len(report["actions"]), 1)
+                self.assertEqual(len(report["accepted"]), 0)
+                self.assertEqual([f["reason"] for f in report["faults"]], ["tool_goal_stamp"])
+            finally:
+                executor.shutdown()
+                actor.destroy_node()
+                robot.destroy_node()
+
     def test_robot_can_receive_the_current_goal_after_its_matching_feedback(self):
         # A single DDS publication need not be dispatched in the same order
         # relative to another topic at the policy node and at the robot.
@@ -197,6 +232,7 @@ class TestDeployment(unittest.TestCase):
             RobotNode,
             WujiPolicy,
             header,
+            joint_target,
             new_report,
         )
         from deployment.ros2.replay import spin_until
@@ -219,13 +255,7 @@ class TestDeployment(unittest.TestCase):
                 spin_until(executor, time.monotonic_ns() + 10_000_000)
                 goal.send_goal(stamp, [A])
                 spin_until(executor, time.monotonic_ns() + 10_000_000)
-                actor.send_target(
-                    JointState(
-                        header=header(stamp),
-                        name=list(self.profile.joint_names),
-                        position=self.q,
-                    )
-                )
+                actor.send_target(joint_target(stamp, stamp, self.profile.joint_names, self.q))
                 spin_until(executor, time.monotonic_ns() + 10_000_000)
                 self.assertEqual(
                     [x["stamp_ns"] for x in report["accepted"]],

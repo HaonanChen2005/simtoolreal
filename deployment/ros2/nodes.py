@@ -7,13 +7,14 @@ from functools import partial
 
 import numpy as np
 import torch
-from builtin_interfaces.msg import Time
+from builtin_interfaces.msg import Duration, Time
 from geometry_msgs.msg import Point, Pose, PoseArray, Quaternion
 from omegaconf import OmegaConf
 from rclpy.clock import Clock, ClockType
 from rclpy.node import Node
 from sensor_msgs.msg import JointState
 from std_msgs.msg import Header
+from trajectory_msgs.msg import JointTrajectory, JointTrajectoryPoint
 
 from deployment.wuji_sapg import WujiSapgPlayer
 from simtoolreal_shared.joint_control import joint_targets
@@ -59,8 +60,24 @@ def header(stamp_ns, frame="task"):
     return Header(stamp=Time(sec=sec, nanosec=nanosec), frame_id=frame)
 
 
-def stamp_ns(msg):
+def source_stamp_ns(msg):
     return msg.header.stamp.sec * NS + msg.header.stamp.nanosec
+
+
+def stamp_ns(msg):
+    """Feedback time for one-point joint targets, sample time for other messages."""
+    stamp = source_stamp_ns(msg)
+    if isinstance(msg, JointTrajectory) and len(msg.points) == 1:
+        delta = msg.points[0].time_from_start
+        stamp += delta.sec * NS + delta.nanosec
+    return stamp
+
+
+def joint_target(tool_stamp, feedback_stamp, names, positions):
+    """The trajectory starts at the paired tool/goal sample. Its point uses the feedback time."""
+    sec, nanosec = divmod(feedback_stamp - tool_stamp, NS)
+    point = JointTrajectoryPoint(positions=positions, time_from_start=Duration(sec=sec, nanosec=nanosec))
+    return JointTrajectory(header=header(tool_stamp), joint_names=list(names), points=[point])
 
 
 def pose_array(stamp, poses, frame="task"):
@@ -330,7 +347,7 @@ class PolicyNode(InputNode):
         super().__init__(session, "policy", report, policy.profile, synchronized=synchronized)
         self.policy = policy
         self.last_state = None
-        self.target = self.create_publisher(JointState, "target", 10)
+        self.target = self.create_publisher(JointTrajectory, "target", 10)
 
     def disarm(self):
         super().disarm()
@@ -351,9 +368,7 @@ class PolicyNode(InputNode):
             return
         self.last_state = stamp
         self.report["actions"].append(dict(stamp_ns=stamp, tool_ns=stamp_ns(tool), **action))
-        self.send_target(
-            JointState(header=header(stamp), name=list(self.profile.joint_names), position=target)
-        )
+        self.send_target(joint_target(stamp_ns(tool), stamp, self.profile.joint_names, target))
 
     def send_target(self, msg):
         self.target.publish(msg)
@@ -369,7 +384,7 @@ class RobotNode(InputNode):
         self.feedback = self.create_publisher(JointState, "feedback", 10)
         self.inhibited = False
         self.previous = None
-        self.create_subscription(JointState, "target", self.receive_target, 10)
+        self.create_subscription(JointTrajectory, "target", self.receive_target, 10)
 
     def disarm(self):
         super().disarm()
@@ -393,13 +408,21 @@ class RobotNode(InputNode):
             self.check("target", msg)
             if not self.ready:
                 raise ValueError("no_current_inputs")
+            if len(msg.points) != 1:
+                raise ValueError("joint_shape")
+            point = msg.points[0]
+            if point.time_from_start.sec != 0 or point.time_from_start.nanosec > MAX_SKEW_NS:
+                raise ValueError("invalid_stamp")
             if stamp_ns(msg) != self.active["feedback"][0]:
                 raise ValueError("feedback_stamp")
-            if tuple(msg.name) != self.profile.joint_names:
+            if source_stamp_ns(msg) != self.active["tool"][0] or source_stamp_ns(msg) != self.active["goal"][0]:
+                raise ValueError("tool_goal_stamp")
+            if tuple(msg.joint_names) != self.profile.joint_names:
                 raise ValueError("joint_names")
-            if len(msg.position) != len(msg.name) or msg.velocity or msg.effort:
+            if (len(point.positions) != len(msg.joint_names) or point.velocities
+                    or point.accelerations or point.effort):
                 raise ValueError("joint_shape")
-            q = np.asarray(msg.position)
+            q = np.asarray(point.positions)
             if not np.isfinite(q).all():
                 raise ValueError("non_finite")
             if np.any(q < self.profile.command_lower) or np.any(q > self.profile.command_upper):
@@ -428,8 +451,9 @@ class RobotNode(InputNode):
             {
                 "stamp_ns": stamp_ns(msg),
                 "received_ns": received,
-                "name": list(msg.name),
-                "position": list(msg.position),
+                "tool_ns": source_stamp_ns(msg),
+                "name": list(msg.joint_names),
+                "position": list(point.positions),
                 "arm_deg": list(map(list, arm)),
                 "hand_rad": list(map(list, hand)),
             }
