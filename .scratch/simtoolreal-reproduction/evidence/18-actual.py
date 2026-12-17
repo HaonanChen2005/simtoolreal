@@ -50,9 +50,10 @@ def audit(parent, child):
     if resume["parent"]["path"] != source["file"] or resume["parent"]["sha256"] != first["sha256"]:
         raise ValueError("Recorded source differs from the selected parent")
     curve = training_curve(logs, checkpoint_sha256=last["sha256"])
-    if len(curve) != last["epoch"] or any(
-        r["attempt_id"] != (parent.name if r["epoch"] <= first["epoch"] else child.name) for r in curve
-    ):
+    prefix = training_curve(parent / "0_m6s_wuji_sapg", checkpoint_sha256=first["sha256"])
+    if len(curve) != last["epoch"] or len(prefix) != first["epoch"] or curve[:len(prefix)] != prefix:
+        raise ValueError("Parent prefix or training count changed")
+    if any(r["attempt_id"] != child.name for r in curve[len(prefix):]):
         raise ValueError("Unexpected interaction lineage")
     for key in ("model", "assymetric_vf_nets", "optimizer", "central_value_train"):
         if source["state_sha256"][key] == result["state_sha256"][key]:
