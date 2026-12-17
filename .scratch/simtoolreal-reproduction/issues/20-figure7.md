@@ -18,3 +18,4 @@ Blocked by: 09, 18, 19
 ## Comments
 
 - 2026-12-18 核对了 [09 的审计](../evidence/09-results.md)。原版 23 项可供评估。平锅铲翻面的抬起段仍有失配。先独立修复这项[评估输入](../evidence/20-input.md)，保留原版本及排除记录。存档评估仍需 18 的结果。
+- 2026-12-18 已发布 [B 评估版 `b20-v1`](/home/daisy/Desktop/simtoolreal/outputs/reproduction/B/datasets/b20-v1.json)。24 项输入均通过复核，其他 23 项的整条记录未变。平锅铲翻面已逐帧核对 565 帧，原 20 个异常帧的深度差中位数最高为 $11.53\,\mathrm{mm}$。新序列从第 113 帧开始取样，共 46 个目标。保留 [逐帧证据和限制](../evidence/20-input.md)及[清单散列](../evidence/20-release-check.json)。尚未进行训练存档评估或选模。

@@ -12,6 +12,7 @@ from dextoolbench.prepare_sources import TASKS, sha256
 from dextoolbench.reprocess_official import read_json
 
 TASK = "spatula/flat_spatula/flip_over"
+DATASET_SHA256 = "83907479f7239bdb9c16ebb61a0849fccf300b233e05d0b07666291e8cb99e92"
 AUDIT_SHA256 = "f27c4a9cf46eb57b075eb5c9f022fa65fe9c2f6f35cd57ab6a0aa29af3b604f3"
 REJECTIONS_SHA256 = "43dc59ed35c08d4826f4774481446be04e0fdd8b4c080bb5779172f65a0cc38f"
 
@@ -22,6 +23,7 @@ def verify(root):
     audit_path = root / "B/audits/b09-v1.json"
     dataset_path = root / "B/datasets/b20-v1.json"
     assert sha256(audit_path) == AUDIT_SHA256
+    assert sha256(dataset_path) == DATASET_SHA256
     assert (
         sha256(Path(__file__).with_name("09-visual-rejections.json"))
         == REJECTIONS_SHA256
@@ -36,8 +38,14 @@ def verify(root):
     assert [task for task in TASKS if before[task] != after[task]] == [TASK]
     assert before[TASK]["status"] == "failed_visual_review"
     assert after[TASK]["version"] == "b20-v1"
+    # Each task version owns its pointer to the same donor. Verify its
+    # content and the exact destination path in both work directories.
+    for row in (before[TASK], after[TASK]):
+        assert row["files"]["mesh_source"] == {
+            "work_path": f"B/derived/{TASK}/{row['version']}/mesh_source.json",
+            "sha256": before[TASK]["files"]["mesh_source"]["sha256"],
+        }
     for name in (
-        "mesh_source",
         "tool",
         "mesh",
         "grasp_box",

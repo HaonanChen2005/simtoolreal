@@ -57,15 +57,25 @@ def tile(image, region, label, width=226, height=147):
     return canvas
 
 
-def blade(mask, hit):
+def blade(mask, hit, edge_distances):
     # In this recording the blade is always at the left end of the tool.
     # Use one fixed band of its observed horizontal span in every frame.
     _, u = np.nonzero(mask)
     left = u.min() + int(np.ptp(u) * 0.10)
     right = u.min() + int(np.ptp(u) * 0.31)
     band = np.s_[:, left:right]
-    return float(hit[band].sum() / mask[band].sum()), float(
-        (hit & mask)[band].sum() / mask[band].sum()
+    projection = hit[band]
+    columns = np.flatnonzero(projection.any(axis=0))
+    upper = projection[:, columns].argmax(axis=0)
+    lower = hit.shape[0] - 1 - projection[::-1, columns].argmax(axis=0)
+    distances = np.r_[
+        edge_distances[upper, columns + left], edge_distances[lower, columns + left]
+    ]
+    return (
+        float(hit[band].sum() / mask[band].sum()),
+        float((hit & mask)[band].sum() / mask[band].sum()),
+        len(columns),
+        float(np.median(distances)),
     )
 
 
@@ -137,8 +147,13 @@ def review(root, output):
         )
         _, other = view.compare(reversed_pose, depth, mask)
         hit, old_hit = np.isfinite(z), np.isfinite(old_z)
-        old_width, old_coverage = blade(mask, old_hit)
-        width, coverage = blade(mask, hit)
+        # Intensity edges are a post-fit check. They can also come from the
+        # background, so report both the distances and the number of columns.
+        gray = cv2.cvtColor(rgb, cv2.COLOR_RGB2GRAY)
+        edges = cv2.Canny(cv2.GaussianBlur(gray, (5, 5), 1), 25, 65, L2gradient=True)
+        field = cv2.distanceTransform((edges == 0).astype(np.uint8), cv2.DIST_L2, 5)
+        old_width, old_coverage, old_count, old_px = blade(mask, old_hit, field)
+        width, coverage, count, px = blade(mask, hit, field)
         common = hit & mask & (depth > 0)
         diff = depth - z
         outlier = common & (np.abs(diff) > 0.10)
@@ -159,6 +174,8 @@ def review(root, output):
                 else None,
                 "blade_width_ratio": width,
                 "blade_coverage": coverage,
+                "edge_columns": count,
+                "edge_distance_px": px,
                 "step_mm": float(1000 * np.linalg.norm(position[i] - position[prev])),
                 "step_deg": float(
                     np.rad2deg((rotation[i] * rotation[prev].inv()).magnitude())
@@ -167,6 +184,8 @@ def review(root, output):
                 "old_median_abs_z_mm": old_row["median_abs_z_mm"],
                 "old_blade_width_ratio": old_width,
                 "old_blade_coverage": old_coverage,
+                "old_edge_columns": old_count,
+                "old_edge_distance_px": old_px,
                 "roll180_iou": other["iou"],
                 "roll180_median_abs_z_mm": other["median_abs_z_mm"],
             }
