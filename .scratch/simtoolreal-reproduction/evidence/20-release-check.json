@@ -1,0 +1,24 @@
+{
+  "dataset_sha256": "83907479f7239bdb9c16ebb61a0849fccf300b233e05d0b07666291e8cb99e92",
+  "audit_sha256": "f27c4a9cf46eb57b075eb5c9f022fa65fe9c2f6f35cd57ab6a0aa29af3b604f3",
+  "rejections_sha256": "43dc59ed35c08d4826f4774481446be04e0fdd8b4c080bb5779172f65a0cc38f",
+  "unique_files_checked": 691,
+  "combinations": 24,
+  "categories": 6,
+  "tools": 12,
+  "unchanged_rows": 23,
+  "frames": 12739,
+  "goals": 958,
+  "replacement": {
+    "version": "b20-v1",
+    "asset_task": "spatula/flat_spatula/serve_plate",
+    "asset_version": "b09-v2",
+    "first_goal_frame": 113,
+    "goal_count": 46,
+    "reprojection_iou_median": 0.5825608342989571,
+    "reprojection_depth_mm_median": 3.891363620758037
+  },
+  "trajectory_sha256": "eaf36917a6e50285f2b79ddd782c2084bd668da0c698cf7927b4f95554ac515c",
+  "tracking_sha256": "9c57faefe58c25bdd9d1d071e418aed1dcaadac29a59d8b919c6c0e8c2368a75",
+  "replay_sha256": "2a3262eef9e7cff497701c89c8cfe076d9d675ece32b15a73cc52b0c0eeeff37"
+}
