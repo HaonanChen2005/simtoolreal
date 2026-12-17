@@ -36,6 +36,8 @@ $$
 
 `trial_record` 区分完整轨迹 `completed`、失败 `failed`、中止 `aborted` 和缺项 `missing`。失败和中止保留已达目标数及进度。缺项的进度与耗时均为 `null`。完成全部目标只表示轨迹完成。
 
+按训练存档、正式仿真和真机分别统计时，使用[多任务汇总入口](../.scratch/simtoolreal-reproduction/evidence/30-report.md)。[当前覆盖率与原版闭环](reproduction_results.md)单列。
+
 ## 复查
 
 以下命令在仓库根目录运行。第一组使用现有本机测试依赖。[逐次记录](../.scratch/simtoolreal-reproduction/evidence/19-trials.json)使用合成位姿和模拟时间，标有 `test_only`。
