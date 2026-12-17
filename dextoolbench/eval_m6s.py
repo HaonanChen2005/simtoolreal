@@ -21,6 +21,7 @@ from dextoolbench.data_paths import REPO
 from dextoolbench.eval_isaacsim import evaluation_files, load_m6s_policy
 from dextoolbench.prepare_sources import TASKS, run_metadata
 from dextoolbench.trial_report import summarize
+from simtoolreal_shared.robot_profile import load_robot_profile
 from simtoolreal_shared.task_progress import SIMULATION, keypoint_distance, valid_pose
 
 
@@ -152,6 +153,8 @@ def _check_motion(stream, row: dict, trace: list, goals: list) -> None:
                 raise ValueError(f"Invalid terminal frame in trial {row['trial']}")
         else:
             frame = json.loads(next(stream, "{}"))
+            if frame.get("test_only") or frame.get("diagnostic_only"):
+                raise ValueError("Diagnostic motion cannot be scored")
         if (any(type(frame.get(key)) is not int for key in ("trial", "step", "goal_index"))
                 or frame["trial"] != row["trial"] or frame["step"] != step):
             raise ValueError(f"Missing motion in trial {row['trial']}, step {step}")
@@ -185,6 +188,17 @@ def _check_motion(stream, row: dict, trace: list, goals: list) -> None:
         raise ValueError(f"Inconsistent goal count in trial {row['trial']}")
 
 
+def _exclude_diagnostics(record):
+    if isinstance(record, dict):
+        if record.get("test_only") or record.get("diagnostic_only"):
+            raise ValueError("Diagnostic or test data cannot count as evaluation evidence")
+        for value in record.values():
+            _exclude_diagnostics(value)
+    elif isinstance(record, list):
+        for value in record:
+            _exclude_diagnostics(value)
+
+
 def _check_simulation_trace(data: dict, motion: Path) -> None:
     inputs = data["inputs"]
     for source in (inputs["object_urdf"], inputs["visual_mesh"], inputs["grasp_box"],
@@ -201,9 +215,13 @@ def _check_simulation_trace(data: dict, motion: Path) -> None:
         or inputs["policy_scale"] != scale
     ):
         raise ValueError("Simulation start, goals or grasp scale differ from the released inputs")
+    profile = load_robot_profile("m6s-wuji", m6s_usd=inputs["m6s_usd"]["path"])
     for reset in data["resets"]:
         if (
             reset["object_urdf"] != inputs["object_urdf"]["path"]
+            or reset["robot_joint_names"] != list(profile.joint_names)
+            or len(reset["robot_joint_pos"]) != len(profile.joint_names)
+            or not all(map(math.isfinite, reset["robot_joint_pos"]))
             or reset["collision_shapes"] != len(inputs["collision_meshes"])
             or not _same_pose(reset["start_pose"], start) or not _same_pose(reset["first_goal"], goals[0])
             or not all(math.isclose(a, b, abs_tol=1e-6) for a, b in zip(reset["policy_scale"], scale, strict=True))
@@ -225,6 +243,7 @@ def _verified_result(plan: dict, task: str) -> Path:
     item = plan["tasks"][task]
     path = Path(item["path"])
     data = json.loads(path.read_text())
+    _exclude_diagnostics(data)
     run, inputs = data["run"], data["inputs"]
     seeds = plan["trial_seeds"]
     if (
@@ -232,10 +251,17 @@ def _verified_result(plan: dict, task: str) -> Path:
         or inputs["trajectory"]["sha256"] != item["trajectory_sha256"]
         or any(inputs[k] != record for k, record in plan["inputs"].items())
         or any(run[k] != plan[k] for k in ("scope", "run_id", "diagnostic_only", "policy"))
+        or type(run["policy"]["group_id"]) is not int or type(run["eval_seed"]) is not int
         or run["group_id"] != 0 or run["eval_seed"] != seeds[0]
         or run["num_episodes"] != len(seeds)
         or any(run.get(key) != value for key, value in plan["evaluator"].items())
-        or [(r["trial"], r["seed"]) for r in data["resets"]] != list(enumerate(seeds, 1))
+        or any(
+            len(data[key]) != len(seeds) or any(
+                type(r.get("trial")) is not int or r["trial"] != i
+                or type(r.get("seed")) is not int or r["seed"] != seeds[i - 1]
+                for i, r in enumerate(data[key], 1)
+            ) for key in ("resets", "trials")
+        )
     ):
         raise ValueError(f"{path}: evaluation conditions differ from the original plan")
     motion = InputFile.verify(run["motion"])
@@ -258,12 +284,20 @@ def campaign_report(plan: dict) -> dict:
     """Use the project trial report to recheck all serialized single-task records."""
     from dextoolbench.figure7 import formal_binding, training_binding
 
+    _exclude_diagnostics(plan)
     inputs = plan["inputs"]
     policy = plan["policy"]
     seeds = plan["trial_seeds"]
     if (
         plan["scope"] not in ("checkpoint", "formal_sim") or plan["diagnostic_only"] is not False
-        or plan.get("test_only")
+        or not isinstance(plan["run_id"], str) or not plan["run_id"].strip()
+        or set(inputs) != {"dataset", "m6s_usd", "model", "config", "checkpoint"}
+        or any(set(source) != {"path", "sha256"} for source in inputs.values())
+        or Path(inputs["m6s_usd"]["path"]).resolve().with_name("model.json") != Path(inputs["model"]["path"])
+        or ("frozen_policy" in policy) != (plan["scope"] == "formal_sim")
+        or type(policy["group_id"]) is not int
+        or (policy["actions"], policy["actor"], policy["critic"]) != (27, 134, 156)
+        or any(type(seed) is not int or not 0 <= seed < 2**32 for seed in seeds)
         or set(plan["tasks"]) != set(TASKS) or inputs["dataset"]["sha256"] != B20_SHA256
         or not seeds or seeds != list(range(seeds[0], seeds[0] + len(seeds)))
         or policy["group_id"] != 0 or policy["diagnostic_only"] is not False

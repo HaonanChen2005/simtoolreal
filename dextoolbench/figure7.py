@@ -35,6 +35,8 @@ def _candidate_archive(logs: Path, digest: str) -> dict:
     archive = _archive(logs, digest)
     if archive["kind"] == "recovery":
         raise ValueError("A recovery checkpoint can only be used to resume training")
+    if archive["kind"] not in {"best", "last", "history", "final", "final_epoch", "final_frame", "manual"}:
+        raise ValueError("Unrecognized checkpoint role")
     return archive
 
 
@@ -172,7 +174,8 @@ def training_binding(inputs: dict, policy: dict) -> dict:
     if config.parent.name != ".hydra" or config.name != "config.yaml":
         raise ValueError("Use the original training run's .hydra/config.yaml")
     run_dir = config.parents[1]
-    if policy["diagnostic_only"] is not False or policy["group_id"] != 0:
+    if (policy["diagnostic_only"] is not False or policy.get("test_only")
+            or type(policy["group_id"]) is not int or policy["group_id"] != 0):
         raise ValueError("Expected the trained leader policy")
     run, resolved = _check_training_run(run_dir, inputs)
     for key in ("checkpoint", "m6s_usd", "model"):

@@ -182,8 +182,13 @@ def controlled_attempt(archive_log, request):
         "config": run / ".hydra/config.yaml",
     }
     files["config"].parent.mkdir()
-    for name in ("m6s_usd", "model"):
-        files[name].write_text("fixture-only " + name)
+    import os
+    if os.environ.get("M6S_USD"):
+        files["m6s_usd"] = Path(os.environ["M6S_USD"]).resolve()
+        files["model"] = files["m6s_usd"].with_name("model.json")
+    else:
+        for name in ("m6s_usd", "model"):
+            files[name].write_text("fixture-only " + name)
     config = {
         "env": {
             "assets": {"robot_profile": "m6s-wuji", "object_urdf": ""},
@@ -309,8 +314,8 @@ def campaign_files(controlled_attempt, tmp_path):
     from dextoolbench.prepare_sources import TASKS
     from simtoolreal_shared.task_progress import trial_record
 
-    if not os.environ.get("M6S_DATASET"):
-        pytest.skip("Set M6S_DATASET to the b20-v1 release for the 24-task arithmetic fixture")
+    if not (os.environ.get("M6S_DATASET") and os.environ.get("M6S_USD")):
+        pytest.skip("Set M6S_DATASET and M6S_USD for the 24-task replay fixture")
     dataset = Path(os.environ["M6S_DATASET"])
     released = json.loads(dataset.read_text())["tasks"]
     paths = []
@@ -512,8 +517,9 @@ def test_plot_refuses_incomplete_or_incomparable_points(reports, tmp_path, fault
             if fault == "seeds":
                 plan["trial_seeds"] = [90, 91]
                 report["run"]["eval_seed"] = 90
-                for reset, seed in zip(report["resets"], plan["trial_seeds"], strict=True):
-                    reset["seed"] = seed
+                for rows in (report["resets"], report["trials"]):
+                    for row, seed in zip(rows, plan["trial_seeds"], strict=True):
+                        row["seed"] = seed
             elif fault == "code":
                 report["run"]["code_sha256"] = {"controlled.py": "0" * 64}
             else:
@@ -708,8 +714,12 @@ def simulation_trace(raw, path, *, first_arrival=None):
     start[2] += 0.03
     scale = json.loads(Path(inputs["grasp_box"]["path"]).read_text())["policy_scale"]
     inputs.update(start_pose=start, first_goal=goals[0], last_goal=goals[-1], policy_scale=scale)
-    for reset in raw["resets"]:
+    from simtoolreal_shared.robot_profile import load_robot_profile
+    profile = load_robot_profile("m6s-wuji", m6s_usd=inputs["m6s_usd"]["path"])
+    for reset, trial in zip(raw["resets"], raw["trials"], strict=True):
+        trial["seed"] = reset["seed"]
         reset.update(start_pose=start, first_goal=goals[0], policy_scale=scale,
+                     robot_joint_names=list(profile.joint_names), robot_joint_pos=[0.] * 27,
                      collision_shapes=len(inputs["collision_meshes"]), object_urdf=inputs["object_urdf"]["path"])
     raw["goal_trace"] = []
     raw["run"].update(trace_goals=True, output_dir=str(path.parent))
@@ -989,6 +999,48 @@ def test_campaign_rechecks_all_code_against_the_pinned_commit(campaign_files, ta
                    else "isaacsimenvs/tasks/simtoolreal/m6s/__init__.py")
             run["code_sha256"][key] = "0" * 64
         plan["evaluator"] = {key: run[key] for key in plan["evaluator"]}
+        path.write_text(json.dumps(raw))
+    with pytest.raises(ValueError):
+        campaign_report(plan)
+
+
+@pytest.mark.parametrize("fault", [
+    "flagged_input", "flagged_reset", "flagged_goal", "flagged_policy", "invalid_seed",
+    "boolean_group", "empty_role", "formal_role", "unrecognized_archive", "unsorted_robot",
+])
+def test_only_the_planned_robot_seed_and_roles_can_contribute(campaign_files, fault):
+    from dextoolbench.eval_m6s import campaign_report
+
+    plan = json.loads(campaign_files[0].read_text())
+    if fault == "flagged_policy":
+        plan["policy"]["test_only"] = True
+    elif fault == "boolean_group":
+        plan["policy"]["group_id"] = False
+    elif fault == "invalid_seed":
+        plan["trial_seeds"] = [-1, 0]
+    elif fault == "empty_role":
+        del plan["inputs"]["m6s_usd"]
+    elif fault == "formal_role":
+        plan["policy"]["frozen_policy"] = dict(plan["inputs"]["config"])
+    elif fault == "unrecognized_archive":
+        logs = Path(plan["policy"]["training"]["run"]["path"]).parent / "0_m6s_wuji_sapg"
+        archives = [json.loads(s) for s in (logs / "checkpoints.jsonl").read_text().splitlines()]
+        archives[0]["kind"] = plan["policy"]["training"]["archive"]["kind"] = "synthetic"
+        write_jsonl(logs, "checkpoints.jsonl", archives)
+    for item in plan["tasks"].values():
+        path = Path(item["path"])
+        raw = json.loads(path.read_text())
+        raw["run"].update(policy=plan["policy"], eval_seed=plan["trial_seeds"][0])
+        for reset, row, seed in zip(raw["resets"], raw["trials"], plan["trial_seeds"], strict=True):
+            reset["seed"] = row["seed"] = seed
+        if fault == "flagged_input":
+            raw["inputs"]["trajectory"]["test_only"] = True
+        elif fault == "flagged_reset":
+            raw["resets"][0]["diagnostic_only"] = True
+        elif fault == "flagged_goal":
+            raw["goal_trace"][0]["test_only"] = True
+        elif fault == "unsorted_robot":
+            raw["resets"][0]["robot_joint_names"] = ["wrong"] * 27
         path.write_text(json.dumps(raw))
     with pytest.raises(ValueError):
         campaign_report(plan)

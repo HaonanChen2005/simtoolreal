@@ -592,6 +592,7 @@ def _run_trials(env, args, log: EvaluationLog, weights, motion) -> None:
             log.finish(reached, step, reason)
             if motion is not None:
                 # The visible scene has already reset. No action follows this sample.
+                log.trials[-1]["seed"] = seed
                 poses = final["scored_poses"][0].tolist()
                 log.trials[-1]["terminal_frame"] = dict(
                     trial=ep + 1, step=step, goal_index=scored_goal,
