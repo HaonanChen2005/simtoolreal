@@ -85,7 +85,7 @@ def check(cfg, args):
         start = robot.data.joint_pos.torch[:, order]
         torch.testing.assert_close(start, robot.data.default_joint_pos.torch[:, order])
         if args.robot_profile == "m6s-wuji":
-            torch.testing.assert_close(start, torch.zeros_like(start))
+            assert (start[:, 3] < -1.8).all()  # elbow flexion at the M6S table approach
         torch.testing.assert_close(obs["policy"][:, 2 * count:3 * count], start)
         print(f"[test] {profile.name} reset OK. Joint names: {robot.joint_names}")
         # Selecting the wrong policy must not silently omit the extra hand axes.
@@ -145,7 +145,9 @@ def check(cfg, args):
         assert not term.any() and trunc.sum() == 1 and trunc[1]
         reset_targets = robot.actuators.target_command.position.torch[:, order]
         torch.testing.assert_close(reset_targets[1], start[1])
-        torch.testing.assert_close(reset_targets[0], actual[0], atol=2e-6, rtol=0)
+        torch.testing.assert_close(reset_targets[0, :7], actual[0, :7], atol=2e-6, rtol=0)
+        # The unreset hand continues its absolute-position smoothing from step 90.
+        torch.testing.assert_close(reset_targets[0, 7:], 0.9 * actual[0, 7:] + 0.1 * hand[0], atol=2e-6, rtol=0)
         torch.testing.assert_close(obs["policy"][:, 2 * count:3 * count], reset_targets)
         actions[1, :7] = 1.0
         obs, _, _, _, _ = env.step(actions)
@@ -165,7 +167,7 @@ def check(cfg, args):
         delayed = obs["policy"][:, 2 * count:3 * count]
         torch.testing.assert_close(delayed[0, :7], start[0, :7] - 0.0125, atol=2e-6, rtol=0)
         torch.testing.assert_close(delayed[1, :7], start[1, :7] + 0.0025, atol=2e-6, rtol=0)
-        torch.testing.assert_close(delayed[1, 7:], hand[1] * 0.1, atol=2e-6, rtol=0)
+        torch.testing.assert_close(delayed[1, 7:], start[1, 7:] * 0.9 + hand[1] * 0.1, atol=2e-6, rtol=0)
         print("[test] independent delayed targets OK")
         if args.report:
             record = dict(

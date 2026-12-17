@@ -1676,8 +1676,9 @@ def apply_physx_material_properties(env) -> None:
 def _spawn_assets(env, robot_usd, tables, objects, goals) -> None:
     """Pair each tool with its own goal visual and cycle the tables independently."""
     if env.robot_profile.name == "m6s-wuji":
-        robot = m6s_articulation_cfg(robot_usd)
+        robot = m6s_articulation_cfg(robot_usd, table_approach=True)
         robot.init_state.pos = env.cfg.assets.m6s_base_pos
+        robot.init_state.rot = env.cfg.assets.m6s_base_quat_xyzw
     else:
         robot = build_robot_articulation_usd_cfg(
             robot_usd, start_arm_higher=env.cfg.reset.start_arm_higher
@@ -1865,7 +1866,9 @@ def setup_scene(env, asset_dir: str) -> None:
     _log_scene_step(setup_t0, "spawned robot/table/object/goalviz")
 
     # 5. Ground plane + dome light (global, outside env_*).
-    spawn_ground_plane(prim_path="/World/ground", cfg=GroundPlaneCfg())
+    # The fixed M6S feet extend 82 mm below base_link.
+    floor = env.cfg.assets.m6s_base_pos[2] - 0.082 if env.robot_profile.name == "m6s-wuji" else 0.0
+    spawn_ground_plane(prim_path="/World/ground", cfg=GroundPlaneCfg(), translation=(0.0, 0.0, floor))
     if env.cfg.scene.filter_collisions:
         env.scene.filter_collisions(global_prim_paths=["/World/ground"])
     light_cfg = sim_utils.DomeLightCfg(intensity=2000.0, color=(0.75, 0.75, 0.75))
