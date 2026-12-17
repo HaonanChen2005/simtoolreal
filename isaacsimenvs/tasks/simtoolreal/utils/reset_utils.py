@@ -10,7 +10,7 @@ from isaaclab.utils.math import convert_quat, random_orientation
 
 from .action_utils import sample_log_uniform
 from .goal_sampling import sample_absolute_goal_pose, sample_delta_goal_pose
-from .obs_utils import KEYPOINT_CORNERS, NUM_FINGERTIPS
+from .obs_utils import FINGERTIP_OFFSET, KEYPOINT_CORNERS, NUM_FINGERTIPS, PALM_CENTER_OFFSET
 
 
 def allocate_state_buffers(env) -> None:
@@ -37,6 +37,18 @@ def allocate_state_buffers(env) -> None:
     env._palm_body_id = env.robot.find_bodies(profile.palm_body)[0][0]
     tip_ids, _ = env.robot.find_bodies(list(profile.fingertip_bodies), preserve_order=True)
     env._fingertip_body_ids = torch.tensor(tip_ids, device=env.device)
+
+    if profile.name == "m6s-wuji":
+        from ..m6s.observation import hand_offsets
+
+        palm, rotation, pads, tips = hand_offsets(profile, env.cfg.assets.m6s_usd)
+        env._palm_rotation = limits.new_tensor(rotation)
+        env._tip_offsets = limits.new_tensor(tips)
+    else:
+        palm, pads = PALM_CENTER_OFFSET, FINGERTIP_OFFSET
+        env._palm_rotation = env._tip_offsets = None
+    env._palm_offset = limits.new_tensor(palm)
+    env._pad_offsets = limits.new_tensor(pads)
 
     # Canonical-order limits for target conversion and normalizing joint positions.
     env._joint_lower_canon = limits[0, :, 0][env._perm_lab_to_canon]
