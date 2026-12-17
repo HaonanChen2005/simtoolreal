@@ -1,8 +1,8 @@
 {
   "task": "marker/staples_marker/draw_smile",
-  "align_to_official": true,
+  "align_to_official": false,
   "object": [[690, 347, 1], [733, 338, 1]],
   "table_roi_xyxy_px": [565, 376, 642, 416],
-  "lift_frame": 150,
+  "lift_frame": 200,
   "first_rgb_sha256": "afbf045b791fd9434931a3ef6e7cd615e9cc63cc949d2fa1478c87db8761663b"
 }

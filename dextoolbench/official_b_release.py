@@ -7,6 +7,7 @@ import hashlib
 import json
 import subprocess
 import xml.etree.ElementTree as ET
+import zlib
 from pathlib import Path
 from zipfile import BadZipFile, ZipFile
 
@@ -31,7 +32,11 @@ from dextoolbench.reprocess_official import (
     read_json,
     write_new_json,
 )
-from dextoolbench.track_poses import reconstruction_source, tracking_inputs
+from dextoolbench.track_poses import (
+    reconstruction_source,
+    replay_digests,
+    tracking_inputs,
+)
 
 
 def check_world_frame(trajectory: dict, camera: dict) -> None:
@@ -109,23 +114,32 @@ def check_world_frame(trajectory: dict, camera: dict) -> None:
 
 
 def video_frames(path: Path) -> int:
-    return int(
-        subprocess.check_output(
-            [
-                "ffprobe",
-                "-v",
-                "error",
-                "-select_streams",
-                "v:0",
-                "-show_entries",
-                "stream=nb_frames",
-                "-of",
-                "csv=p=0",
-                path,
-            ],
-            text=True,
-        ).strip()
+    progress = subprocess.check_output(
+        [
+            "ffmpeg",
+            "-v",
+            "error",
+            "-xerror",
+            "-nostdin",
+            "-nostats",
+            "-progress",
+            "pipe:1",
+            "-i",
+            path,
+            "-map",
+            "0:v:0",
+            "-f",
+            "null",
+            "-",
+        ],
+        text=True,
     )
+    counts = [
+        int(line.split("=", 1)[1])
+        for line in progress.splitlines()
+        if line.startswith("frame=")
+    ]
+    return counts[-1] if counts else 0
 
 
 def tool_mass_kg(urdf: Path) -> float:
@@ -136,10 +150,7 @@ def tool_mass_kg(urdf: Path) -> float:
     return value
 
 
-def verify_task(root: Path, work: Path, task: str, track: Path, path: Path) -> dict:
-    source_path = work / "sources.json"
-    source = read_json(source_path)
-    source_sha = sha256(source_path)
+def verify_official_raw(task: str, source: dict) -> tuple[Path, bytes]:
     official_data = OFFICIAL_DATA / task
     official_poses = official_data / "poses.json"
     archive = OFFICIAL_ARCHIVES / "dextoolbench/data" / f"{task}.zip"
@@ -157,6 +168,46 @@ def verify_task(root: Path, work: Path, task: str, track: Path, path: Path) -> d
             raise ValueError(
                 f"Official reference poses differ from archive: {official_poses}"
             )
+    return archive, reference_bytes
+
+
+def compare_in_official_tool_frame(
+    mesh: Path, official_mesh: Path, robot: np.ndarray, reference: np.ndarray
+) -> dict:
+    """Compare poses after a diagnostic rigid fit of the two independent meshes."""
+    import trimesh
+    from scipy.spatial import cKDTree
+
+    from dextoolbench.mesh_frame import sample_surface
+    from dextoolbench.mesh_geometry import align_asset
+
+    source = sample_surface(trimesh.load_mesh(mesh, skip_materials=True))
+    target = sample_surface(trimesh.load_mesh(official_mesh, skip_materials=True))
+    official_from_b = align_asset(source, target)
+    b_from_official = np.linalg.inv(official_from_b)
+    rotation = Rotation.from_quat(robot[:, 3:])
+    compared_position = robot[:, :3] + rotation.apply(b_from_official[:3, 3])
+    compared_rotation = rotation * Rotation.from_matrix(b_from_official[:3, :3])
+    position_mm = np.linalg.norm(compared_position - reference[:, :3], axis=1) * 1000
+    angle_deg = np.rad2deg(
+        (Rotation.from_quat(reference[:, 3:]).inv() * compared_rotation).magnitude()
+    )
+    aligned = source @ official_from_b[:3, :3].T + official_from_b[:3, 3]
+    residual = cKDTree(target).query(aligned)[0] * 1000
+    return {
+        "T_official_from_b": official_from_b.tolist(),
+        "surface_fit_mm_median": float(np.median(residual)),
+        "position_mm_median": float(np.median(position_mm)),
+        "angle_deg_median": float(np.median(angle_deg)),
+    }
+
+
+def verify_task(root: Path, work: Path, task: str, track: Path, path: Path) -> dict:
+    source_path = work / "sources.json"
+    source = read_json(source_path)
+    source_sha = sha256(source_path)
+    official_poses = OFFICIAL_DATA / task / "poses.json"
+    archive, reference_bytes = verify_official_raw(task, source)
 
     poses_path = track / "poses.json"
     run_path = track / "run.json"
@@ -164,6 +215,7 @@ def verify_task(root: Path, work: Path, task: str, track: Path, path: Path) -> d
     camera = read_json(poses_path)
     trajectory = read_json(path)
     asset = reconstruction_source(work)
+    asset_task = "/".join(asset.parts[-4:-1])
     inputs = tracking_inputs(work)
     if (
         source["task"] != task
@@ -181,6 +233,11 @@ def verify_task(root: Path, work: Path, task: str, track: Path, path: Path) -> d
         raise ValueError("Source, track or trajectory mismatch")
     if trajectory.get("mesh_source_sha256") != inputs.get("mesh_source_sha256"):
         raise ValueError("Trajectory references another shared asset source")
+    asset_archive = archive
+    if asset != work:
+        asset_archive, _ = verify_official_raw(
+            asset_task, read_json(asset / "sources.json")
+        )
     calibration = (
         HAMMER_CALIBRATION
         if task == HAMMER and work.name == "v1"
@@ -192,6 +249,19 @@ def verify_task(root: Path, work: Path, task: str, track: Path, path: Path) -> d
     ):
         raise ValueError("Calibration changed after trajectory export")
     check_world_frame(trajectory, camera)
+
+    replay_check = None
+    replay_hashes = run.get("replay_sha256")
+    if replay_hashes is None:
+        replay_check = work / "tracking_checks" / f"{track.name}.json"
+        proof = read_json(replay_check)
+        if proof["poses_sha256"] != run["poses_sha256"]:
+            raise ValueError(
+                f"Replay attestation references other poses: {replay_check}"
+            )
+        replay_hashes = proof["replay_sha256"]
+    if replay_digests(track, camera) != replay_hashes:
+        raise ValueError(f"Replay differs from its recorded hashes: {track}")
 
     movie = track / "reprojection.mp4"
     if video_frames(movie) != source["frame_count"]:
@@ -224,6 +294,12 @@ def verify_task(root: Path, work: Path, task: str, track: Path, path: Path) -> d
     angle_deg = np.rad2deg(relative.magnitude())
     tool_x_deg = np.rad2deg(np.arccos(np.clip(relative.as_matrix()[:, 0, 0], -1, 1)))
     mesh = Path(evaluation.visual_mesh.path)
+    reference_mesh = Path(official.visual_mesh.path)
+    comparison_fit = (
+        compare_in_official_tool_frame(mesh, reference_mesh, robot, reference)
+        if "reference_urdf" not in box
+        else None
+    )
 
     def record(path: Path) -> dict:
         if path.is_relative_to(root):
@@ -233,8 +309,10 @@ def verify_task(root: Path, work: Path, task: str, track: Path, path: Path) -> d
     return {
         "status": "verified",
         "version": work.name,
-        "asset_task": "/".join(asset.parts[-4:-1]),
+        "asset_task": asset_task,
         "asset_version": asset.name,
+        "official_mesh_used_as_asset_frame_reference": "reference_urdf" in box,
+        "comparison_only_frame_fit": comparison_fit,
         "frame_count": source["frame_count"],
         "goal_count": len(evaluation.goals),
         "first_goal_frame": trajectory["goal_frames"][0],
@@ -277,7 +355,11 @@ def verify_task(root: Path, work: Path, task: str, track: Path, path: Path) -> d
             "segmentation": record(work / "demo/masks/segment.json"),
             "reconstruction": record(reconstruction),
             **(
-                {"mesh_source": record(work / "mesh_source.json")}
+                {
+                    "mesh_source": record(work / "mesh_source.json"),
+                    "asset_source_manifest": record(asset / "sources.json"),
+                    "asset_raw_archive": record(asset_archive),
+                }
                 if asset != work
                 else {}
             ),
@@ -293,6 +375,7 @@ def verify_task(root: Path, work: Path, task: str, track: Path, path: Path) -> d
             "grasp_box": record(grasp),
             "tracking_run": record(run_path),
             "tracking": record(poses_path),
+            **({"replay_attestation": record(replay_check)} if replay_check else {}),
             "reprojection": record(track / "reprojection.json"),
             "replay": record(movie),
             "replay_keyframes": [record(frame) for frame in replay_keyframes],
@@ -301,6 +384,7 @@ def verify_task(root: Path, work: Path, task: str, track: Path, path: Path) -> d
             "official_poses": record(official_poses),
             "official_trajectory": record(OFFICIAL_TRAJECTORIES / f"{task}.json"),
             "official_tool": record(Path(official.object_urdf.path)),
+            "official_visual_mesh": record(reference_mesh),
             "official_grasp_scales": record(Path(official.grasp_box.path)),
             "simulation_table": record(Path(evaluation.table_urdf.path)),
         },
@@ -357,6 +441,7 @@ def audit(root: Path, tasks: list[str], version: str, versions: dict) -> dict:
         except (
             AssertionError,
             BadZipFile,
+            zlib.error,
             ValueError,
             OSError,
             KeyError,
@@ -372,7 +457,14 @@ def audit(root: Path, tasks: list[str], version: str, versions: dict) -> dict:
     return {
         "phase": "B",
         "complete": set(results) == set(TASKS)
-        and all(row["status"] == "verified" for row in results.values()),
+        and all(
+            row["status"] == "verified"
+            and (
+                not row["official_mesh_used_as_asset_frame_reference"]
+                or (row["asset_task"], row["asset_version"]) == (HAMMER, "v1")
+            )
+            for row in results.values()
+        ),
         "tasks": results,
     }
 

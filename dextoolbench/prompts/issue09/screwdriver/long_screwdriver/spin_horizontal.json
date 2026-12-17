@@ -1,6 +1,6 @@
 {
   "task": "screwdriver/long_screwdriver/spin_horizontal",
-  "align_to_official": true,
+  "align_to_official": false,
   "object": [[720, 324, 1], [785, 312, 1]],
   "table_roi_xyxy_px": [564, 377, 645, 421],
   "lift_frame": 150,

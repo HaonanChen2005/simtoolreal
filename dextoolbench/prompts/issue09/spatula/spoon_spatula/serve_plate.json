@@ -1,6 +1,6 @@
 {
   "task": "spatula/spoon_spatula/serve_plate",
-  "align_to_official": true,
+  "align_to_official": false,
   "object": [[628, 315, 1], [779, 303, 1]],
   "table_roi_xyxy_px": [678, 402, 770, 452],
   "lift_frame": 150,

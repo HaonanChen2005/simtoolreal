@@ -1,13 +1,14 @@
 """The release command reports missing combinations and leaves no partial release."""
 
 import json
+import shutil
 import subprocess
 import sys
 
 import numpy as np
 import pytest
 
-from dextoolbench.official_b_release import check_world_frame
+from dextoolbench.official_b_release import check_world_frame, video_frames
 from dextoolbench.prepare_sources import TASKS
 
 
@@ -76,6 +77,37 @@ def test_invalid_tracking_record_is_reported_for_its_task(tmp_path):
     assert set(report["tasks"]) == set(TASKS)
     assert report["tasks"][task]["status"] == "failed"
     assert "Expecting property name" in report["tasks"][task]["reason"]
+
+
+@pytest.mark.skipif(
+    shutil.which("ffmpeg") is None, reason="FFmpeg is required for replay"
+)
+def test_truncated_replay_cannot_use_the_container_frame_count(tmp_path):
+    path = tmp_path / "replay.mp4"
+    subprocess.run(
+        [
+            "ffmpeg",
+            "-v",
+            "error",
+            "-f",
+            "lavfi",
+            "-i",
+            "testsrc2=size=128x96:rate=30",
+            "-t",
+            "2",
+            "-c:v",
+            "libx264",
+            "-movflags",
+            "+faststart",
+            path,
+        ],
+        check=True,
+    )
+    assert video_frames(path) == 60
+    contents = path.read_bytes()
+    path.write_bytes(contents[: len(contents) // 2])
+    with pytest.raises(subprocess.CalledProcessError):
+        video_frames(path)
 
 
 @pytest.mark.parametrize("frames", [[1], [1, 2], [1, 11]])

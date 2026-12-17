@@ -37,6 +37,16 @@ WEIGHTS = {
 }
 
 
+def replay_digests(directory: Path, poses: dict) -> dict[str, str]:
+    frames = (0, poses["lift_frame"], len(poses["poses_cam"]) - 1)
+    files = [
+        "reprojection.json",
+        "reprojection.mp4",
+        *(f"frame_{i:04d}.png" for i in frames),
+    ]
+    return {name: sha256(directory / name) for name in files}
+
+
 def _verify_mesh(work: Path, T_W_H: np.ndarray) -> dict:
     import trimesh
     from trimesh.visual import TextureVisuals
@@ -183,11 +193,12 @@ def tracking_inputs(work: Path) -> dict:
     box = json.loads(grasp.read_text())
     T_W_H = np.asarray(box["T_W_H"])
     head = np.asarray(box["head_center_W_m"]) - T_W_H[:3, 3]
+    reference = box.get("reference_urdf")
     if (
         box["frame"] != "H"
         or box["mesh_sha256"] != sha256(work / FULL_MESH)
         or not (head @ T_W_H[:3, 0] > 0)
-        or box.get("reference_urdf") != f"{work.parts[-3]}_decomposed.urdf"
+        or (reference is not None and reference != f"{work.parts[-3]}_decomposed.urdf")
     ):
         raise ValueError(f"Mesh or tool frame differs from {grasp}")
     return {
@@ -389,6 +400,7 @@ def run_tracking(
             json.dumps(result, indent=2, allow_nan=False) + "\n"
         )
         metadata["poses_sha256"] = sha256(stage / "poses.json")
+        metadata["replay_sha256"] = replay_digests(stage, result)
         (stage / "run.json").write_text(json.dumps(metadata, indent=2) + "\n")
         print(f"Lost frames: {len(result['lost_frames'])}")
         dest.parent.mkdir(exist_ok=True)

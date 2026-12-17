@@ -1,8 +1,11 @@
 {
   "task": "marker/staples_marker/write_c",
-  "align_to_official": true,
+  "align_to_official": false,
   "object": [[695, 347, 1], [746, 338, 1]],
   "table_roi_xyxy_px": [570, 368, 643, 410],
-  "lift_frame": 140,
-  "first_rgb_sha256": "847d21efd30f5db42a3ab245f38adce9f589dea75cbbb6c383c92a4019dd21f1"
+  "lift_frame": 200,
+  "first_rgb_sha256": "847d21efd30f5db42a3ab245f38adce9f589dea75cbbb6c383c92a4019dd21f1",
+  "handle": [[398, 302, 1], [397, 476, 0]],
+  "head": [[397, 476, 1], [398, 302, 0]],
+  "orbit_first_rgb_sha256": "c51fb605b0fa260baa54663d8ddfec280b8953f48ab780f6726f3158bdb7a8b3"
 }

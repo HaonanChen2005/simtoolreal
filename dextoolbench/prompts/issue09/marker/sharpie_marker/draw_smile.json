@@ -1,6 +1,6 @@
 {
   "task": "marker/sharpie_marker/draw_smile",
-  "align_to_official": true,
+  "align_to_official": false,
   "object": [[688, 352, 1], [732, 344, 1]],
   "table_roi_xyxy_px": [560, 364, 633, 406],
   "lift_frame": 150,

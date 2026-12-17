@@ -1,8 +1,11 @@
 {
   "task": "marker/sharpie_marker/write_c",
-  "align_to_official": true,
+  "align_to_official": false,
   "object": [[688, 344, 1], [735, 328, 1]],
   "table_roi_xyxy_px": [559, 373, 640, 418],
-  "lift_frame": 145,
-  "first_rgb_sha256": "70865d32e7cca9fa2b2fc0ca243306a23b5d8071c923f3663e09fdaa355bb4cb"
+  "lift_frame": 200,
+  "first_rgb_sha256": "70865d32e7cca9fa2b2fc0ca243306a23b5d8071c923f3663e09fdaa355bb4cb",
+  "handle": [[403, 189, 1], [404, 410, 0]],
+  "head": [[404, 410, 1], [403, 189, 0]],
+  "orbit_first_rgb_sha256": "5e53723f6f1b4c403d7bb1ee0a22f8099ec693b6b5217b58320ff70bfed1a8e7"
 }

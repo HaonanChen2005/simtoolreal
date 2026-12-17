@@ -1,6 +1,6 @@
 {
   "task": "spatula/spoon_spatula/flip_over",
-  "align_to_official": true,
+  "align_to_official": false,
   "object": [[647, 362, 1], [791, 331, 1]],
   "table_roi_xyxy_px": [734, 378, 854, 428],
   "lift_frame": 155,

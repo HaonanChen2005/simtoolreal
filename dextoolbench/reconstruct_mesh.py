@@ -390,6 +390,70 @@ def supported_handle_points(orbit: Path, masks: Path, samples: np.ndarray):
     return samples[supported]
 
 
+def split_orbit_parts(orbit: Path, foreground: Path, out: Path, prompts: dict) -> None:
+    """Split a continuous tool into two regions using an annotated metric plane."""
+    names, K, poses = check_orbit(orbit)
+    frame = names[0]
+    seed_depth = orbit / "depth" / frame
+    with Image.open(seed_depth) as image:
+        depth = np.asarray(image)
+    with Image.open(foreground / frame) as image:
+        mask = np.asarray(image.convert("L")) > 0
+
+    part_names = ("handle", "head")
+    seeds = np.zeros_like(mask)
+    centers = []
+    for part in part_names:
+        x, y, label = prompts[part][0]
+        if label != 1 or not mask[y, x] or not 0 < depth[y, x] < 10_000:
+            raise ValueError(f"No valid foreground depth for the {part} seed")
+        seeds[y, x] = True
+        centers.append(backproject(depth, seeds, K, poses[0])[0])
+        seeds[y, x] = False
+    handle, head = centers
+    axis = head - handle
+    length = np.linalg.norm(axis)
+    if length < 1e-3:
+        raise ValueError("The part seeds must define a distinct axis")
+    normal = axis / length
+    midpoint = (handle + head) / 2
+
+    folders = [out / f"{part}_masks" for part in part_names]
+    for folder in folders:
+        folder.mkdir()
+    views = _part_views(orbit, foreground)
+    for name, (depth, mask, K, pose) in zip(names, views):
+        valid = mask & (0 < depth) & (depth < 10_000)
+        points = backproject(depth, valid, K, pose)
+        toward_head = ((points - midpoint) @ normal) >= 0
+        for folder, side in zip(folders, (~toward_head, toward_head)):
+            labels = np.zeros(depth.shape, dtype=np.uint8)
+            labels[valid] = side.astype(np.uint8) * 255
+            Image.fromarray(labels).save(folder / name)
+
+    record = {
+        "method": "long_axis_plane",
+        "frame": frame,
+        "position_unit": "m",
+        "foreground_segment_sha256": sha256(foreground / "segment.json"),
+        "orbit_sha256": sha256(orbit / "orbit.json"),
+        "seed_depth_sha256": sha256(seed_depth),
+        "seed_points_W_m": dict(zip(part_names, np.asarray(centers).tolist())),
+        "plane_center_W_m": midpoint.tolist(),
+        "normal_W_toward_head": normal.tolist(),
+        "annotation": prompts["parts_annotation"],
+    }
+    for part, folder in zip(part_names, folders):
+        _write_json(
+            folder / "segment.json",
+            {
+                **record,
+                "points_xy_label": prompts[part],
+                "sha256": check_masks(orbit, folder),
+            },
+        )
+
+
 def process_parts(tools: Path, work: Path, out: Path, prompts: dict):
     """Compute the handle frame without the interactive Viser display loop."""
     import trimesh
@@ -407,8 +471,17 @@ def process_parts(tools: Path, work: Path, out: Path, prompts: dict):
     if len(names) != record["frames"] or sha256(mesh_path) != record["mesh_sha256"]:
         raise ValueError("The orbit does not match the reconstruction")
     handle_dir, head_dir = out / "handle_masks", out / "head_masks"
-    segment(tools, orbit, handle_dir, prompts["handle"])
-    segment(tools, orbit, head_dir, prompts["head"])
+    parts_method = prompts.get("parts_method", "sam2")
+    if parts_method == "long_axis_plane":
+        foreground = out / "foreground_masks"
+        foreground_points = [prompts[part][0] for part in ("handle", "head")]
+        segment(tools, orbit, foreground, foreground_points)
+        split_orbit_parts(orbit, foreground, out, prompts)
+    elif parts_method == "sam2":
+        segment(tools, orbit, handle_dir, prompts["handle"])
+        segment(tools, orbit, head_dir, prompts["head"])
+    else:
+        raise ValueError(f"Unknown part segmentation method: {parts_method}")
     handle = part_points(orbit, handle_dir)
     head = part_points(orbit, head_dir)
     grip, tip = handle.mean(0), head.mean(0)
@@ -473,6 +546,7 @@ def process_parts(tools: Path, work: Path, out: Path, prompts: dict):
             "T_C_H": T_C_H.tolist(),
             "handle_points": len(handle),
             "head_points": len(head),
+            "parts_method": parts_method,
             "head_center_W_m": tip.tolist(),
             "mesh_sha256": sha256(exported),
             "collision_parts": parts,

@@ -5,6 +5,7 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import shutil
 import subprocess
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -13,7 +14,8 @@ import numpy as np
 from PIL import Image
 
 from dextoolbench.data_paths import OFFICIAL_DATA, REPO, WORK_ROOT, check_output
-from dextoolbench.prepare_sources import TASKS, sha256
+from dextoolbench.prepare_sources import TASKS, prepare_demo, sha256
+from dextoolbench.reconstruct_mesh import verify_object
 from dextoolbench.target_trajectory import export_trajectory
 from dextoolbench.track_poses import (
     mesh_source_record,
@@ -83,6 +85,86 @@ def calibration_for(work: Path, roi: list[int]) -> dict:
         "table_normal_tilt_deg": float(tilt),
         "table_valid_depth_pixels": len(heights),
     }
+
+
+def reuse_visual_steps(
+    root: Path, task: str, version: str, previous_version: str
+) -> Path:
+    """Reuse independent masks and reconstruction when revising part labels."""
+    if version == previous_version:
+        raise ValueError("Select a new output version for reusing visual steps")
+    if not (root / "B/derived" / task / previous_version / "sources.json").is_file():
+        raise FileNotFoundError(f"Missing prior version of {task}: {previous_version}")
+    previous = prepare_demo(OFFICIAL_DATA, root, task, previous_version)
+    work = prepare_demo(OFFICIAL_DATA, root, task, version)
+    manifest = work / "sources.json"
+    previous_manifest = previous / "sources.json"
+    if read_json(manifest)["sha256"] != read_json(previous_manifest)["sha256"]:
+        raise ValueError(f"RGB-D sources differ between {previous} and {work}")
+    if any(
+        (work / stage).exists() for stage in ("demo/masks", "reconstruction", "orbit")
+    ):
+        raise FileExistsError(f"Visual results already exist in {work}")
+    segmentation = verify_object(previous / "demo")
+    old_segmentation = previous / "demo/masks/segment.json"
+    reconstruction = previous / "reconstruction/reconstruction.json"
+    stages = ["demo/masks"]
+    if reconstruction.is_file():
+        model = read_json(reconstruction)
+        mesh = previous / "reconstruction/mesh/mesh.obj"
+        if model["segmentation_sha256"] != sha256(old_segmentation) or model[
+            "mesh_sha256"
+        ] != sha256(mesh):
+            raise ValueError(f"Reconstruction inputs changed: {reconstruction}")
+        stages.append("reconstruction")
+    if (previous / "orbit/orbit.json").is_file():
+        orbit = read_json(previous / "orbit/orbit.json")
+        if (
+            "reconstruction" not in stages
+            or orbit["mesh_sha256"] != model["mesh_sha256"]
+        ):
+            raise ValueError(
+                f"Orbit does not reference the earlier reconstruction: {previous}"
+            )
+        stages.append("orbit")
+
+    with TemporaryDirectory(dir=work) as temporary:
+        staged = Path(temporary)
+        for name in stages:
+            original = previous / name
+            if any(path.is_symlink() for path in (original, *original.rglob("*"))):
+                raise ValueError(f"Linked prior visual results: {original}")
+            shutil.copytree(original, staged / name)
+        segment = staged / "demo/masks/segment.json"
+        segment.write_text(
+            json.dumps(
+                {
+                    **segmentation,
+                    "sources_sha256": sha256(manifest),
+                    "previous_version": previous_version,
+                    "previous_sources_sha256": sha256(previous_manifest),
+                    "previous_segmentation_sha256": sha256(old_segmentation),
+                },
+                indent=2,
+            )
+            + "\n"
+        )
+        if "reconstruction" in stages:
+            (staged / "reconstruction/reconstruction.json").write_text(
+                json.dumps(
+                    {
+                        **model,
+                        "segmentation_sha256": sha256(segment),
+                        "previous_version": previous_version,
+                        "previous_reconstruction_sha256": sha256(reconstruction),
+                    },
+                    indent=2,
+                )
+                + "\n"
+            )
+        for name in stages:
+            (staged / name).rename(work / name)
+    return work
 
 
 def reprocess(
@@ -179,6 +261,16 @@ def reprocess(
                 raise ValueError(
                     f"Different bake-view resolution used in {output}. Select a new version."
                 )
+            if step == "parts":
+                box = read_json(output / "grasp_box.json")
+                if box.get("parts_method", "sam2") != prompts.get(
+                    "parts_method", "sam2"
+                ) or ("reference_urdf" in box) != prompts.get(
+                    "align_to_official", False
+                ):
+                    raise ValueError(
+                        f"Different part-processing method or frame used in {output}. Select a new version."
+                    )
             for part in {"object": ("object",), "parts": ("handle", "head")}.get(
                 step, ()
             ):
@@ -224,17 +316,23 @@ def reprocess(
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("stage", choices=("vision", "parts", "track", "export"))
+    parser.add_argument(
+        "stage", choices=("vision", "fork-vision", "parts", "track", "export")
+    )
     parser.add_argument("--task", required=True, choices=TASKS)
     parser.add_argument("--version", default=DEFAULT_VERSION)
     parser.add_argument("--root", type=Path, default=WORK_ROOT)
     parser.add_argument("--prompts", type=Path)
     parser.add_argument("--asset-task", choices=TASKS)
     parser.add_argument("--asset-version")
+    parser.add_argument(
+        "--from-version",
+        help="Version supplying independent visual steps for fork-vision.",
+    )
     parser.add_argument("--bake-view-size", type=int, choices=(512, 1024), default=1024)
     parser.add_argument("--render-batch-size", type=int, choices=(32, 64, 128))
     args = parser.parse_args()
-    for version in (args.version, args.asset_version):
+    for version in (args.version, args.asset_version, args.from_version):
         if version is not None and (
             version in ("", ".", "..") or Path(version).name != version
         ):
@@ -248,6 +346,11 @@ def main() -> None:
         donor = root / "B/derived" / args.asset_task / version
     prompt_path = args.prompts or PROMPTS / f"{args.task}.json"
     try:
+        if args.stage == "fork-vision":
+            if not args.from_version:
+                parser.error("fork-vision requires --from-version")
+            print(reuse_visual_steps(root, args.task, args.version, args.from_version))
+            return
         reprocess(
             root,
             args.task,

@@ -1,6 +1,6 @@
 {
   "task": "brush/red_brush/sweep_right",
-  "align_to_official": true,
+  "align_to_official": false,
   "object": [[656, 348, 1], [786, 328, 1]],
   "table_roi_xyxy_px": [542, 376, 618, 418],
   "lift_frame": 150,
