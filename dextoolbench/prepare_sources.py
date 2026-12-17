@@ -62,7 +62,7 @@ def run_metadata(output: Path | str | None, files: list[str]) -> dict:
     }
 
 
-def inspect_demo(source: Path) -> dict:
+def inspect_demo(source: Path, *, require_valid_depth: bool = False) -> dict:
     """Report only the raw files used by SAM 2, SAM 3D Objects and FoundationPose."""
     intrinsics = source / "cam_K.txt"
     matrix = [
@@ -104,6 +104,12 @@ def inspect_demo(source: Path) -> dict:
                 ):
                     raise ValueError(f"Unexpected image format or dimensions: {frame}")
                 image.load()
+                if (
+                    require_valid_depth
+                    and frames is depth
+                    and image.getextrema()[1] == 0
+                ):
+                    raise ValueError(f"No valid depth in {frame}")
     return {
         "source": str(source.resolve()),
         "frame_count": len(rgb),
