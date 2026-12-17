@@ -113,6 +113,29 @@ def verify_arrivals(report):
     return arrivals
 
 
+def verify_timing(report):
+    rows = report["steps"]
+    starts = np.asarray([row["start_ns"] for row in rows], dtype=np.int64)
+    accepted = np.asarray([row["received_ns"] for row in report["accepted"]], dtype=np.int64)
+    applied = np.asarray([row["at_ns"] for row in report["physx"]["substeps"][::2]], dtype=np.int64)
+    stats = report["summary"]
+    assert np.all(np.diff(starts) > 0) and np.all(accepted >= starts[:-1])
+    assert np.all(applied >= accepted) and np.all(applied < starts[1:])
+    for name, times in (("source", starts), ("accepted", accepted), ("applied", applied)):
+        if len(times) > 1:
+            np.testing.assert_allclose(stats[name + "_hz"], 1e9 / np.mean(np.diff(times)), rtol=1e-9)
+    for name, times in (("receive_latency_ms", accepted), ("latency_ms", applied)):
+        ms = (times - starts[:-1]) / 1e6
+        assert stats[name]["p50"] == np.median(ms)
+        assert abs(stats[name]["p95"] - np.quantile(ms, 0.95)) < 1e-8
+        assert stats[name]["maximum"] == np.max(ms)
+    assert stats["over_one_period"] == (ms > 1000 / 60).sum()
+    assert stats["sim_seconds"] == len(applied) / 60
+    assert stats["wall_seconds"] == (report["end_ns"] - int(starts[0])) / 1e9
+    assert stats["effective_hz"] == len(applied) / stats["wall_seconds"]
+    return float(np.max(np.diff(starts)) / 1e6)
+
+
 def verify_policy(report, profile, inputs):
     player = WujiSapgPlayer(
         inputs["config"]["path"], inputs["checkpoint"]["path"], profile=profile, group_id=0
@@ -212,6 +235,7 @@ def audit(folder):
     physical_errors = []
     for name, row in episodes.items():
         assert row["scope"] == "sim2sim" and row["scenario"] == name
+        assert row["selection"]["sha256"] == files["selection"].sha256 and row["trial"] == 1
         assert row["isolation"]["current"] == run["isolation"]["current"]
         verify_channels(row)
         physical_errors.append(verify_drives(row, profile))
@@ -238,6 +262,7 @@ def audit(folder):
         "scope": "sim2sim",
         "diagnostic_only": run["diagnostic_only"],
         "task": inputs["task"],
+        "runtime": run["runtime"],
         "source": {key: asdict(value) for key, value in files.items()},
         "policy": run["policy"],
         "isolation": task["isolation"],
@@ -247,6 +272,7 @@ def audit(folder):
         "summary": task["summary"],
         "termination": task["termination"],
         "min_distance_m": min(row["distance_m"] for row in task["steps"]),
+        "max_sampling_interval_ms": verify_timing(task),
         "arrival_steps": verify_arrivals(task),
         "controlled_switch_steps": verify_arrivals(switch),
         "joint_ranges_rad": np.ptp(poses, axis=0).tolist(),

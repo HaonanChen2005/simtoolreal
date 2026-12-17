@@ -10,6 +10,7 @@ import sys
 import time
 from contextlib import ExitStack
 from dataclasses import asdict, dataclass
+from importlib.metadata import version
 from pathlib import Path
 
 import numpy as np
@@ -90,6 +91,11 @@ def select_task(
     manifest = inputs.manifest()
     record = {
         "scope": "sim2sim",
+        "runtime": {
+            "python": sys.version.split()[0],
+            "isaacsim": version("isaacsim"),
+            "torch": version("torch"),
+        },
         "diagnostic_only": diagnostic,
         "inputs": manifest,
         "policy": identity,
@@ -343,6 +349,7 @@ def launch(selection, output):
     selection.record["run"] = run_metadata(
         output,
         [
+            "scripts/isaac3.sh",
             "scripts/ros2_offline.sh",
             "deployment/ros2/isaac.py",
             "deployment/ros2/sim2sim.py",
@@ -356,9 +363,19 @@ def launch(selection, output):
             "simtoolreal_shared/task_progress.py",
             "dextoolbench/eval_inputs.py",
             "dextoolbench/eval_isaacsim.py",
+            "dextoolbench/figure7.py",
+            "isaacsimenvs/cfg/task/SimToolRealM6S.yaml",
+            "isaacsimenvs/tasks/simtoolreal/simtoolreal_env.py",
+            "isaacsimenvs/tasks/simtoolreal/simtoolreal_env_cfg.py",
+            "isaacsimenvs/tasks/simtoolreal/m6s/observation.py",
+            "isaacsimenvs/tasks/simtoolreal/utils/scene_utils.py",
+            "isaacsimenvs/tasks/simtoolreal/utils/reset_utils.py",
+            "rl_games/rl_games/algos_torch/network_builder.py",
         ],
     )
+    selection.record["run"]["run_id"] = output.resolve().name
     _write(output / "selection.json", selection.record)
+    source = asdict(InputFile.read(output / "selection.json"))
     cfg = scene_config(selection.inputs)
     options = {"headless": True, "visualizer": []}
     with launch_simulation(cfg, options), gym.make("Isaacsimenvs-SimToolReal-M6S-Direct-v0", cfg=cfg) as env:
@@ -378,6 +395,8 @@ def launch(selection, output):
                 reset=plant.reset,
                 physx=plant.physx,
                 scope="sim2sim",
+                selection=source,
+                trial=1,
                 scenario=scenario,
                 diagnostic_only=selection.record["diagnostic_only"] or scenario != "task",
             )
