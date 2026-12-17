@@ -453,7 +453,35 @@ def test_plot_cli_aligns_both_curves_and_keeps_each_trial_without_choosing_a_pol
     assert trials[-1]["source_sha256"] == descriptor(Path(trials[-1]["source"]))["sha256"]
     with Image.open(output / "figure7.png") as image:
         assert image.width >= 1200 and image.height >= 450
+        labels = image.info["Description"]
+        assert "12.500%" in labels and "25.000%" in labels and "*" not in labels
     assert not (output / "policy.json").exists()
+
+
+@pytest.mark.parametrize("arrival", [0, 1])
+def test_small_progress_is_marked_as_warmup_only_when_recorded_at_step_zero(reports, tmp_path, arrival):
+    from PIL import Image
+    from dextoolbench.eval_m6s import campaign_report
+    from dextoolbench.figure7 import plot
+
+    plan = json.loads(reports[0].with_name("plan.json").read_text())
+    for task, item in plan["tasks"].items():
+        path = Path(item["path"])
+        data = json.loads(path.read_text())
+        # One hit out of the 37 claw-hammer poses in one of 48 trials.
+        k = int(task == "hammer/claw_hammer/swing_down")
+        data["trials"][0].update(goals_reached=k, progress_pct=100 * k / 37,
+                                 status="failed", termination_reason="timeout")
+        if k:
+            data["goal_trace"] = [dict(trial=1, goal_index=1, arrival_policy_step=arrival)]
+        path.write_text(json.dumps(data))
+    reports[0].write_text(json.dumps(campaign_report(plan)))
+    output = tmp_path / "early-test-only"
+    plot(reports, output)
+    with Image.open(output / "figure7.png") as image:
+        text = image.info["Description"]
+        assert "0.056%" in text and ("0.056%*" in text) == (arrival == 0)
+        assert "25.000%*" not in text
 
 
 @pytest.mark.parametrize("fault", ["one", "duplicate", "seeds", "code", "changed_summary", "offset", "missing_reward"])

@@ -11,8 +11,8 @@ Blocked by: 09, 18, 19
 
 ## 验收标准
 
-- [ ] 用同一版本的 24 条任务评估不同存档，保留逐任务原始表。
-- [ ] 按累计训练交互步数对齐回合奖励和平均任务进度，核实日志与存档的计数时点，排除评估步数。
+- [x] 用同一版本的 24 条任务评估不同存档，保留逐任务原始表。
+- [x] 按累计训练交互步数对齐回合奖励和平均任务进度，核实日志与存档的计数时点，排除评估步数。
 - [ ] 综合曲线、容差与操作表现记录收敛和选模依据。保留首轮结果及调整记录，不新增自动早停。
 
 ## Comments
@@ -33,3 +33,7 @@ Blocked by: 09, 18, 19
 - 2026-12-18　17 将增加独立的 `recovery` 存档，仅用于恢复中断的训练。用 `training_curve` 核对父记录可读，用 `training_binding` 和 `read_frozen_policy` 核对该存档不能直接进入候选或冻结结果。原有最佳、最近、历史和最终存档规则不变。
 - 2026-12-18　[第 10 轮存档](../evidence/20-evaluation.md)在 $3\,932\,160$ 次训练交互后评估 24 项。全部超时，平均进度 $0.273297\%$。两次到达都在零动作预热时，随后到达数为 0。[独立回放](../evidence/20-e000010.json)复算 $14\,378$ 个动作，原入口仍逐字节复现 [21 的初始记录](../evidence/21-e10.json)。
 - 2026-12-18　修正了图 7 对恢复方式和父存档的核对。第 3 次启动从第 10 轮恢复，源文件重算的 11 项状态散列与[第 13、16 轮归档中的恢复记录](../evidence/20-restart.json)相符。原始存档均通过 CPU 预检。仅加载权重的对照副本被拒绝。供中断恢复的存档不能直接作为候选。[联合测试](/home/daisy/Desktop/simtoolreal-integration/outputs/spec-tickets/20/checks/19-joint.log)通过 537 项和 16 项子测试，另有 9 条已有接口的弃用警告。
+- 2026-12-18　[首版两幅图](/home/daisy/Desktop/simtoolreal-integration/outputs/spec-tickets/20/campaigns/figure7-e000010-e000016/figure7.png)中，平均进度 $0.273297\%$ 的两个点紧靠零刻度。用 `dextoolbench.figure7 plot` 的 PNG 和两张 CSV 检查数值标注、预热说明与原始数据一致性。保留首版和百分比全量程，不改变到达判据和得分。
+- 2026-12-18　已用同一评估程序和 B 版的 24 条轨迹比较[第 10 轮和第 16 轮](../evidence/20-figure7.md)。分别对应 $3\,932\,160$ 和 $6\,291\,456$ 次训练交互。[图 7](../evidence/20-figure7.png)按轮末计数对齐，[两次启动的 TensorBoard 记录](../evidence/20-tensorboard.txt)与逐轮日志相符。首版和标注版的原始数据一致。[48 条逐次记录](../evidence/20-e10-e16-trials.csv)全部超时。两次平均任务进度均为 $0.273297\%$，仅来自两项带柄板擦的预热到达。完整轨迹成功率均为 $0\%$。
+- 2026-12-18　[复算第 16 轮](../evidence/20-e000016.json)的 $14\,378$ 个动作，最大绝对差为 $1.79\times10^{-7}$。两个存档在全部 24 项的首个观测相同，首个动作均不同。第 16 轮的 3 项出现指腹进一步靠近工具原点的情况。两次均未观察到工具原点高于复位高度，策略动作后到达数为 0。课程配置容差为 $0.075\,\mathrm m$。保留[逐项对照](../evidence/20-e10-e16-pairs.csv)。尚无收敛证据，未选模或冻结，不计入正式仿真。第三项待后续训练存档复查。
+- 2026-12-18　标注版已复核。实测两点均标为 $0.273\%$，星号表示全部到达来自零动作预热。首版图像与原始数据均保留。新增标注测试后，[联合检查](/home/daisy/Desktop/simtoolreal-integration/outputs/spec-tickets/20/checks/25-joint-labeled.log)通过 539 项和 16 项子测试，另有 [Sim2Sim 冻结副本读取测试](/home/daisy/Desktop/simtoolreal-integration/outputs/spec-tickets/20/checks/27-offline-labeled.log)通过。

@@ -2,6 +2,8 @@
 
 2026-12-18　[任务 20](../issues/20-figure7.md) · [接口和复跑命令](../../../docs/checkpoint_evaluation.md) · [核对结果](20-evaluation.json) · [本机日志和回放](/home/daisy/Desktop/simtoolreal-integration/outputs/spec-tickets/20)
 
+[第 10、16 轮对照和图 7](20-figure7.md)记录了续训分支、两轮任务进度和独立回放结果。
+
 ## 第 10 轮的真实存档
 
 2026-12-18　[第 10 轮逐任务结果和首次复算](21-e10.md) · [原始评估计划](/home/daisy/Desktop/simtoolreal-integration/outputs/spec-tickets/20/campaigns/e000010/plan.json) · [首份存档](17-epoch10.json)

@@ -232,7 +232,44 @@ def _comparison(campaigns: list[Path]) -> tuple[list[dict], list[dict], list[dic
     return curve, points, trials
 
 
-def _draw(path: Path, curve: list[dict], points: list[dict]) -> None:
+def _warmup_only(trials: list[dict], run_id: str) -> bool:
+    hits = [row for row in trials if row["run_id"] == run_id and row["goals_reached"]]
+    for row in hits:
+        if row["goals_reached"] != 1:
+            return False
+        source = InputFile.verify(dict(path=row["source"], sha256=row["source_sha256"]))
+        trace = json.loads(source.read_text()).get("goal_trace") or []
+        arrivals = [t.get("arrival_policy_step") for t in trace
+                    if t.get("trial") == row["trial"] and t.get("goal_index") == 1]
+        if arrivals != [0] or type(arrivals[0]) is not int:
+            return False
+    return bool(hits)
+
+
+def _label_progress(axis, points: list[dict], trials: list[dict]) -> list[str]:
+    # Keep the full percentage axis, even when all observed progress is below 1%.
+    # Use axes coordinates so early checkpoints can share an x pixel in long runs.
+    marked = points if len(points) <= 6 else [points[0], points[-1]]
+    labels, placed = [], []
+    for point in marked:
+        frame, pct = point["frame"], point["mean_progress_pct"]
+        label = f"e{point['epoch']}   {pct:.3f}%"
+        if _warmup_only(trials, point["run_id"]):
+            label += "*"
+        x = min(0.87, max(0.13, frame / axis.get_xlim()[1]))
+        y = (pct - axis.get_ylim()[0]) / (axis.get_ylim()[1] - axis.get_ylim()[0])
+        slots = [v / 10 for v in range(1, 10) if abs(v / 10 - y) >= 0.067]
+        free = [v for v in slots if all(v != b or abs(x - a) > 0.26 for a, b in placed)]
+        placed.append((x, min(free, key=lambda v: abs(v - y))))
+        axis.annotate("", (frame, pct), xytext=placed[-1], textcoords="axes fraction", zorder=3,
+                      arrowprops=dict(arrowstyle="-", color="#569987", lw=0.9, shrinkB=5))
+        axis.text(*placed[-1], label, transform=axis.transAxes, ha="center", va="center", zorder=4,
+                  color="#175d50", fontsize=9, bbox=dict(facecolor="white", edgecolor="none", pad=1.8))
+        labels.append(label)
+    return labels
+
+
+def _draw(path: Path, curve: list[dict], points: list[dict], trials: list[dict]) -> None:
     from matplotlib.figure import Figure
     from matplotlib.font_manager import FontProperties
     from matplotlib.ticker import MaxNLocator, PercentFormatter
@@ -259,7 +296,12 @@ def _draw(path: Path, curve: list[dict], points: list[dict]) -> None:
         axis.spines[["top", "right"]].set_visible(False)
         axis.set_xlim(0, curve[-1]["frame"] * 1.04)
         axis.xaxis.set_major_locator(MaxNLocator(nbins=5))
-    fig.savefig(path, dpi=170)
+    annotations = _label_progress(right, points, trials)
+    if any(label.endswith("*") for label in annotations):
+        note = "* 仅在零动作预热时到达目标" if cjk.is_file() else "* All hits occurred in the zero-action warm-up"
+        right.set_xlabel(labels[-1] + "\n" + note, fontproperties=font, labelpad=8, linespacing=1.65)
+        annotations.append(note)
+    fig.savefig(path, dpi=170, metadata={"Description": " | ".join(annotations)})
 
 
 def plot(campaigns: list[Path], output_dir: Path) -> None:
@@ -272,7 +314,7 @@ def plot(campaigns: list[Path], output_dir: Path) -> None:
             writer = csv.DictWriter(stream, fieldnames=list(rows[0]))
             writer.writeheader()
             writer.writerows(rows)
-    _draw(output_dir / "figure7.png", curve, points)
+    _draw(output_dir / "figure7.png", curve, points, trials)
     result = dict(
         points=points, steps_per_epoch=STEPS_PER_EPOCH,
         files=[asdict(InputFile.read(output_dir / name)) for name in ("epochs.csv", "trials.csv", "figure7.png")],
