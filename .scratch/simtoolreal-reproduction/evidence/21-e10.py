@@ -1,9 +1,10 @@
-"""Read only the #20 epoch-10 campaign. Recompute policy actions and keypoint distances on CPU."""
+"""Replay epoch 10 or another verified #20 checkpoint on CPU without running Isaac Sim."""
 
 import argparse
 from contextlib import redirect_stdout
 import gzip
 import json
+import math
 from pathlib import Path
 import sys
 
@@ -21,13 +22,21 @@ EVALUATION_COMMIT = "1f69a04493fdf0c8e881622107d860bcfc0ebcc3"
 CHECKPOINT = "6ec31d6297f39b944e0e7fda4367a38e42c9a2c3585040095eb434fddabf1dc1"
 
 
-def audit(path: Path) -> dict:
+def audit(path: Path, verified: Path | None = None) -> dict:
     if not __debug__:
         raise RuntimeError("Run with assertions enabled")
     plan_path = path.with_name("plan.json")
     plan = json.loads(plan_path.read_text())
-    assert plan["scope"] == "checkpoint" and plan["run_id"] == "e000010"
-    assert plan["trial_seeds"] == [42] and plan["inputs"]["checkpoint"]["sha256"] == CHECKPOINT
+    epoch, digest = 10, CHECKPOINT
+    if verified:
+        proof = json.loads(verified.read_text())
+        training = plan["policy"]["training"]
+        epoch, digest = proof["epoch"], proof["sha256"]
+        assert all(proof[k] == v for k, v in {**training["archive"], **training["epoch"]}.items())
+        assert proof["config_sha256"] == training["resolved"]["sha256"]
+        assert sha256(Path(proof["stored"])) == digest
+    assert plan["scope"] == "checkpoint" and plan["run_id"] == f"e{epoch:06d}"
+    assert plan["trial_seeds"] == [42] and plan["inputs"]["checkpoint"]["sha256"] == digest
     report = campaign_report(plan)
     assert report == json.loads(path.read_text()) and report["overall"]["measured"] == 24
     inputs, policy = plan["inputs"], plan["policy"]
@@ -36,7 +45,7 @@ def audit(path: Path) -> dict:
         player = WujiSapgPlayer(inputs["config"]["path"], inputs["checkpoint"]["path"],
                                 profile=profile, group_id=0, device="cpu")
     assert player.has_optimizer_updates and player.lineage == policy["lineage"]
-    assert player.epoch == 10 and player.frame == 3932160
+    assert player.epoch == epoch and player.frame == epoch * 393216
     maximum_action_error = maximum_distance_error = 0.0
     decisions = 0
     results = {}
@@ -56,6 +65,8 @@ def audit(path: Path) -> dict:
         assert row["elapsed_sec"] == row["policy_steps"] / 60
         player.reset()
         active = 0
+        pads, heights = [], []
+        reset_z = raw["resets"][0]["start_pose"][2]
         with gzip.open(run["motion"]["path"], "rt") as stream:
             for step in range(row["policy_steps"]):
                 frame = json.loads(next(stream))
@@ -67,7 +78,16 @@ def audit(path: Path) -> dict:
                 assert SIMULATION.accepts(frame["distance_m"]) == (trace[active]["arrival_policy_step"] == step)
                 active += int(SIMULATION.accepts(frame["distance_m"]))
                 assert frame["action_goal_index"] == active + 1
+                if verified:
+                    # #14: the five pad positions use task axes, relative to the palm.
+                    actor = np.asarray(frame["actor"])
+                    assert actor.shape == (134,) and np.isfinite(actor).all()
+                    points = actor[92:107].reshape(5, 3) + actor[81:84]
+                    pads.append(min(math.dist(point, frame["object_pose"][:3]) for point in points))
+                    if step > 0:
+                        heights.append(frame["object_pose"][2] - reset_z)
                 action = player.get_normalized_action(torch.tensor([frame["actor"]]))[0].numpy()
+                assert np.isfinite(action).all() and np.isfinite(frame["action"]).all()
                 maximum_action_error = max(maximum_action_error, float(np.max(np.abs(action - frame["action"]))))
                 decisions += 1
             assert next(stream, None) is None
@@ -78,8 +98,14 @@ def audit(path: Path) -> dict:
             "min_first_goal_distance_m": trace[0]["minimum_distance_m"],
             "policy_steps": row["policy_steps"], "termination": row["termination_reason"],
         }
+        if verified:
+            results[task].update(
+                initial_pad_distance_m=pads[0] if pads else None,
+                min_post_warmup_pad_distance_m=min(pads[1:], default=None),
+                max_post_warmup_z_from_reset_m=max(heights, default=None),
+            )
     assert maximum_action_error < 5e-5 and maximum_distance_error < 1e-5
-    return {
+    result = {
         "scope": "checkpoint", "run_id": plan["run_id"], "evaluation_commit": EVALUATION_COMMIT,
         "sha256": {**{k: v["sha256"] for k, v in inputs.items()},
                    "plan": sha256(plan_path), "campaign": sha256(path)},
@@ -89,9 +115,14 @@ def audit(path: Path) -> dict:
         "max_abs_action_error": maximum_action_error, "max_distance_error_m": maximum_distance_error,
         "tasks": results,
     }
+    if verified:
+        result["post_warmup_hits"] = sum(row["reached"] for row in results.values()) - result["warmup_hits"]
+    return result
 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("campaign", type=Path)
-    print(json.dumps(audit(parser.parse_args().campaign), indent=2, allow_nan=False))
+    parser.add_argument("--verified", type=Path, help="The selected #17 archive's verified.json")
+    args = parser.parse_args()
+    print(json.dumps(audit(args.campaign, args.verified), indent=2, allow_nan=False))

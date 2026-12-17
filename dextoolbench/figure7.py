@@ -5,8 +5,10 @@ from __future__ import annotations
 import argparse
 import csv
 from dataclasses import asdict
+import hashlib
 import json
 import math
+import re
 import shutil
 from pathlib import Path
 from statistics import fmean
@@ -29,9 +31,35 @@ def _archive(logs: Path, digest: str) -> dict:
     raise ValueError(f"{logs}: no training checkpoint for SHA-256 {digest}")
 
 
+def _candidate_archive(logs: Path, digest: str) -> dict:
+    archive = _archive(logs, digest)
+    if archive["kind"] == "recovery":
+        raise ValueError("A recovery checkpoint can only be used to resume training")
+    return archive
+
+
 def training_curve(logs: Path, *, checkpoint_sha256: str) -> list[dict]:
     """Read the training branch through one exact archive, including null rewards."""
     return _branch(logs.resolve(), checkpoint_sha256, set())
+
+
+def _check_restored_state(logs: Path, resume: dict) -> None:
+    """Use the before/after digests recorded by CheckpointLog.resumed."""
+    path = logs / "restore-state.jsonl"
+    if not path.is_file():
+        raise ValueError(f"Missing restore evidence: {path}")
+    state, = _rows(path)
+    source = state.get("source")
+    required = {"model", "assymetric_vf_nets", "optimizer", "central_value_train", "env_state",
+                "scaler", "trackers", "epoch", "frame", "last_mean_rewards", "resume_config"}
+    if (
+        any(state.get(k) != resume[k] for k in ("experiment_id", "attempt_id"))
+        or not isinstance(source, dict) or not required.issubset(source) or source != state.get("restored")
+        or any(not isinstance(s, str) or not re.fullmatch("[0-9a-f]{64}", s) for s in source.values())
+        or any(source[k] != hashlib.sha256(json.dumps(resume["parent"][k]).encode()).hexdigest()
+               for k in ("epoch", "frame"))
+    ):
+        raise ValueError(f"{path}: incomplete or mismatched restored training state")
 
 
 def _branch(logs: Path, digest: str, visited: set[Path]) -> list[dict]:
@@ -42,13 +70,21 @@ def _branch(logs: Path, digest: str, visited: set[Path]) -> list[dict]:
     result = []
     experiment = logs.parent.name
     resume_path = logs / "resume.jsonl"
+    launch_path = logs.parent / "run.json"
     if resume_path.exists():
         resume, = _rows(resume_path)
         parent = resume["parent"]
         experiment = resume["experiment_id"]
+        launch = InputFile.read(launch_path).json_object()
+        if (
+            launch.get("checkpoint_load_mode") != "resume" or launch.get("run_id") != logs.parent.name
+            or launch.get("checkpoint") != parent["path"] or launch.get("checkpoint_sha256") != parent["sha256"]
+        ):
+            raise ValueError(f"{resume_path}: resume launch differs from the recorded parent")
+        _check_restored_state(logs, resume)
         # Each attempt has a distinct Hydra directory. The selected archive can
         # be an explicit .old backup, whose original rolling path has changed.
-        source = Path(parent["path"]).resolve()
+        source = InputFile.verify(parent).resolve()
         root = next((p for p in source.parents if p.name == parent["attempt_id"]), None)
         if root is None or resume["attempt_id"] != logs.parent.name:
             raise ValueError(f"{resume_path}: invalid parent or attempt")
@@ -57,6 +93,8 @@ def _branch(logs: Path, digest: str, visited: set[Path]) -> list[dict]:
             result[-1][key] != parent[key] for key in ("attempt_id", "epoch", "frame")
         ):
             raise ValueError(f"{resume_path}: inconsistent parent checkpoint")
+    elif launch_path.exists() and InputFile.read(launch_path).json_object().get("checkpoint"):
+        raise ValueError(f"{launch_path}: a launch with a checkpoint requires a resume record")
     for row in _rows(logs / "epochs.jsonl"):
         epoch = len(result) + 1
         reward, tolerance = row["mean_reward"], row["success_tolerance"]
@@ -133,7 +171,7 @@ def training_binding(inputs: dict, policy: dict) -> dict:
     logs = run_dir / launch["experiment"]
     digest = inputs["checkpoint"]["sha256"]
     curve = training_curve(logs, checkpoint_sha256=digest)
-    archive = _archive(logs, digest)
+    archive = _candidate_archive(logs, digest)
     if (
         any(archive[k] != policy[k] for k in ("epoch", "frame"))
         or any(archive[k] != policy["lineage"][k] for k in ("attempt_id", "experiment_id"))
@@ -351,6 +389,16 @@ def read_frozen_policy(path: Path) -> dict:
             raise ValueError(f"Frozen {key} differs from the selected version")
         if key in ("config", "checkpoint") and actual.parent != path.parent:
             raise ValueError(f"Expected the frozen copy of {key}")
+    # Read the frozen weights, but retain the provenance of the reviewed training branch.
+    training = record["policy"]["training"]
+    logs = InputFile.verify(training["run"]).parent / "0_m6s_wuji_sapg"
+    InputFile.verify(training["resolved"])
+    digest = record["inputs"]["checkpoint"]["sha256"]
+    if (
+        training_curve(logs, checkpoint_sha256=digest)[-1] != training["epoch"]
+        or _candidate_archive(logs, digest) != training["archive"]
+    ):
+        raise ValueError("Frozen policy differs from its reviewed training history")
     return record
 
 

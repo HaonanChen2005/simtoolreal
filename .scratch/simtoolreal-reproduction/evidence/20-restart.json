@@ -1,0 +1,98 @@
+{
+  "launch_e10": {
+    "path": "/home/daisy/Desktop/simtoolreal-integration/outputs/spec-tickets/17/m6s-20261218-02/run.json",
+    "sha256": "90db95b3270ed9f1d6ae7cc59957477640c74b60e53432defc801769513c3945"
+  },
+  "verified_e10": "6ec31d6297f39b944e0e7fda4367a38e42c9a2c3585040095eb434fddabf1dc1",
+  "original_e10_31_sha256": "faf2b0d104bb0a4ea99bf924fe9336976eeac6089b6ff1d19fd246cb66016f0a",
+  "branch_exclusions": [
+    11,
+    12,
+    13,
+    14,
+    15,
+    16,
+    17,
+    18,
+    19,
+    20,
+    21,
+    22,
+    23,
+    24,
+    25,
+    26,
+    27,
+    28,
+    29,
+    30,
+    31
+  ],
+  "matches": [
+    "assymetric_vf_nets",
+    "central_value_train",
+    "env_state",
+    "epoch",
+    "frame",
+    "last_mean_rewards",
+    "model",
+    "optimizer",
+    "resume_config",
+    "scaler",
+    "trackers"
+  ],
+  "attempts": [
+    {
+      "verified": "/home/daisy/Desktop/simtoolreal-integration/outputs/spec-tickets/17/m6s-20261218-03/verified/epoch-000013-best/m6s-20261218-03/verified.json",
+      "verified_sha256": "f26820ad032247702871a60f0159a9b364fbc387d64a77e6f197b60b61a8c126",
+      "run_sha256": "49b790bfd8d2ff7ef0f8ef7b1fe5a086525c6258f53528a2638bb1d5f0259b73",
+      "resume_sha256": "ab0d9c7b36d514398e7f597a2d91459488fe0bca9a66f3f1ef65d10fd136c38a",
+      "restore_sha256": "bf38a3dfc23cdbab2e728541778b0d4a31f155f349b829ae19809ffcac7dcf0a",
+      "checkpoint_sha256": "87a5c94eb159e2f965c395abae777e05b8604ab378ae4c453f82a3fac65c01e2",
+      "first": {
+        "experiment_id": "m6s-20261218-02",
+        "attempt_id": "m6s-20261218-03",
+        "epoch": 11,
+        "log_frame": 3932160,
+        "frame": 4325376,
+        "mean_reward": -2.292583703994751,
+        "success_tolerance": 0.075
+      },
+      "last": {
+        "experiment_id": "m6s-20261218-02",
+        "attempt_id": "m6s-20261218-03",
+        "epoch": 13,
+        "log_frame": 4718592,
+        "frame": 5111808,
+        "mean_reward": 0.015191888436675072,
+        "success_tolerance": 0.075
+      }
+    },
+    {
+      "verified": "/home/daisy/Desktop/simtoolreal-integration/outputs/spec-tickets/17/m6s-20261218-03/verified/epoch-000016-best/m6s-20261218-03/verified.json",
+      "verified_sha256": "7bcfd1173f6c1da0f1088e1fc728187515f62357b3e369751a8e6049d26e8820",
+      "run_sha256": "49b790bfd8d2ff7ef0f8ef7b1fe5a086525c6258f53528a2638bb1d5f0259b73",
+      "resume_sha256": "ab0d9c7b36d514398e7f597a2d91459488fe0bca9a66f3f1ef65d10fd136c38a",
+      "restore_sha256": "bf38a3dfc23cdbab2e728541778b0d4a31f155f349b829ae19809ffcac7dcf0a",
+      "checkpoint_sha256": "b071e0eeed1443c50acfb1add259ba0ca50419d53620c7a72ba5e8439f2deae8",
+      "first": {
+        "experiment_id": "m6s-20261218-02",
+        "attempt_id": "m6s-20261218-03",
+        "epoch": 11,
+        "log_frame": 3932160,
+        "frame": 4325376,
+        "mean_reward": -2.292583703994751,
+        "success_tolerance": 0.075
+      },
+      "last": {
+        "experiment_id": "m6s-20261218-02",
+        "attempt_id": "m6s-20261218-03",
+        "epoch": 16,
+        "log_frame": 5898240,
+        "frame": 6291456,
+        "mean_reward": 0.8898290991783142,
+        "success_tolerance": 0.075
+      }
+    }
+  ]
+}
