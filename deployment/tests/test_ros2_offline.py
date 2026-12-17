@@ -544,6 +544,24 @@ class TestDeployment(unittest.TestCase):
                 for node in nodes:
                     node.destroy_node()
 
+    def test_replay_cannot_add_a_report_to_a_published_recording(self):
+        import json
+        from deployment.ros2.replay import replay_file
+
+        with tempfile.TemporaryDirectory() as tmp:
+            source = Path(tmp) / "sample.json"
+            source.write_text(json.dumps({
+                "box_size_m": [0.1, 0.0225, 0.015], "goals": [A, B], "tail_ms": 25,
+                "samples": [{"at_ms": 0, "tool": {"poses": [B]}, "feedback": self.feedback}],
+            }))
+            recording = Path(tmp) / "C/raw/hammer/set"
+            recording.mkdir(parents=True)
+            alias = Path(tmp) / "alias"
+            alias.symlink_to(recording)
+            with self.assertRaisesRegex(ValueError, "protected"):
+                replay_file(source, alias / "report.json", **self.run_args)
+            self.assertEqual(list(recording.iterdir()), [])
+
     def test_a_saved_replay_identifies_its_sources_and_refuses_to_overwrite(self):
         import hashlib
         import json

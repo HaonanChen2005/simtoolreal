@@ -9,6 +9,7 @@ from pathlib import Path
 
 import numpy as np
 
+from dextoolbench.data_paths import check_report_output
 from simtoolreal_shared.robot_profile import load_robot_profile
 
 
@@ -375,6 +376,7 @@ def main():
     parser.add_argument("--output", required=True, type=Path)
     args = parser.parse_args()
     try:
+        check_report_output(args.output)
         result = compare(args.plan)
         report = json.dumps(result, indent=2, allow_nan=False)
         with args.output.open("x") as f:

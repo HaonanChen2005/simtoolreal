@@ -16,6 +16,7 @@ from rclpy.executors import SingleThreadedExecutor, TimeoutObject
 from scipy.spatial.transform import Rotation
 from sensor_msgs.msg import JointState
 
+from dextoolbench.data_paths import check_report_output
 from dextoolbench.mesh_geometry import is_rigid_transform
 
 from .isolation import offline_session, verify_graph
@@ -206,8 +207,9 @@ def run_replay(recording, *, config, checkpoint, urdf, group_id):
 def replay_file(source, output, *, config, checkpoint, urdf, group_id):
     """Keep the exact source file and the selected policy identity alongside the event trace."""
     source, output = Path(source), Path(output)
-    if output.exists():
+    if output.exists() or output.is_symlink():
         raise FileExistsError(output)
+    check_report_output(output)
     usd = Path(OmegaConf.load(config).env.assets.m6s_usd).resolve(strict=True)
 
     def describe(path):

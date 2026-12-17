@@ -97,6 +97,15 @@ class Identification(unittest.TestCase):
         self.assertFalse(self.out.exists())
         return result.stderr
 
+    def test_identification_does_not_insert_reports_in_a_recording_package(self):
+        recording = self.root / "C/raw/hammer/set"
+        recording.mkdir(parents=True)
+        alias = self.root / "alias"
+        alias.symlink_to(recording)
+        self.out = alias / "report.json"
+        self.assertIn("protected", self.compare(ok=False))
+        self.assertEqual(list(recording.iterdir()), [])
+
     def test_off_grid_feedback_uses_last_dispatched_target_and_named_native_units(self):
         reference = self.compare()["reference"]
         arm = reference["arm"]["joints"]["Joint1_L"]
