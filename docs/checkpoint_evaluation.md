@@ -29,6 +29,26 @@ flock /tmp/simtoolreal-spec-gpu.lock "${BATCH[@]}" "${CANDIDATE[@]}"
 
 单任务共用入口为 `scripts/isaac3.sh -m dextoolbench.eval_isaacsim`。选项使用下划线。给出 `--platform m6s-wuji --scope checkpoint --run_id ... --m6s_usd ... --dataset ... --config_path ... --checkpoint_path ... --object_category hammer --object_name claw_hammer --task_name swing_down --num_episodes ... --eval_seed 42 --output_dir ...`。仿真加 `--viz none`，只预检时改用 `--check_inputs`。KUKA 与 Sharpa 保持原有的 `regression` 入口和条件值 50。
 
+## 复用第 10 轮的评估条件
+
+本机的[第 10 轮记录](../.scratch/simtoolreal-reproduction/evidence/21-e10.md)使用提交 `1f69a04493fdf0c8e881622107d860bcfc0ebcc3`。后续同组比较用[复跑脚本](../.scratch/simtoolreal-reproduction/evidence/20-campaign.py)读取[原命令](/home/daisy/Desktop/simtoolreal-integration/outputs/spec-tickets/20/campaigns/e000010.launch)。脚本核对命令、原评估报告、干净工作区和代码散列。保留每项一次、种子 42 和条件值 0。正式评估使用独立入口。
+
+从集成工作区执行。将 `V` 设为[任务 17 的只读存档](../.scratch/simtoolreal-reproduction/evidence/17-save.py)中的 `verified.json`。以下两条命令可复查已有的第 10 轮结果。CPU 预检不创建试验目录。复算只读取已有文件，输出包含逐任务统计及最大动作误差。
+
+```bash
+T="$HOME/Desktop/simtoolreal-integration/outputs/spec-tickets"
+E=.scratch/simtoolreal-reproduction/evidence
+V="$T/17/m6s-20261218-02/verified/epoch-000010-best/m6s-20261218-02/verified.json"
+scripts/isaac3.sh "$E/20-campaign.py" preflight "$V"
+scripts/isaac3.sh "$E/20-campaign.py" audit "$V"
+```
+
+需要评估新存档时，先更换 `V`，再运行 `scripts/isaac3.sh "$E/20-campaign.py" run "$V"`。该命令自动预检，在原 GPU 锁内运行全部 24 项，并核对计划和代码。已有目录会被拒绝。完成后对同一份 `V` 运行 `audit`。评估过程中保留 `wt-20` 的原始版本。脚本所在工作区另行复查训练来源。
+
+续训时，`run.json` 必须指定 `resume`，其父存档路径和 SHA-256 须与 `resume.jsonl` 及父文件一致。核对 `restore-state.jsonl` 中两张网络、优化器、课程和计数等 11 项恢复前后的散列。沿父存档取截至该轮的记录。保留父存档、启动记录、解析配置和各段日志的原路径，供绘图、冻结及正式评估复查。
+
+仅供中断恢复的 `kind=recovery` 存档可以作为训练分支的父存档。不能将它直接用于图 7 评估、策略冻结或正式仿真。
+
 ## 图 7 和选模
 
 至少给出两个同一训练分支、不同轮次的完整存档评估。下列 `EVAL_A`、`EVAL_B` 和 `SELECTED` 为评估运行编号。用新的 `FIGURE`、`POLICY` 目录分别保存图表和冻结结果。
@@ -43,6 +63,8 @@ scripts/isaac3.sh -m dextoolbench.figure7 freeze \
 ```
 
 `figure7.png` 左图为程序化工具上的原始平均回合奖励。右图先算每项的平均任务进度，再对 24 项等权平均。横轴为累计训练交互数。第 $e$ 轮日志的轮初计数为 $(e-1)\times393\,216$，两图采用轮末存档的 $e\times393\,216$。评估步、物理子步及复用样本均不计入。奖励来自更新前的采样，存档保存更新后的策略。无已完成回合时奖励留空。另保留 `epochs.csv`、`trials.csv`、`figure7.json` 及原始文件散列。绘图不选模，也不改变训练上限。
+
+右图保留完整的百分比量程。最多 6 个存档时标注各点的训练轮次和平均进度，更多存档仅标注首末两点。星号表示该存档的全部到达都发生在第 0 步零动作预热时。仅在原始目标记录支持该结论时添加星号。标注不改变进度、逐项表或候选列表。见[第 10、16 轮的结果](../.scratch/simtoolreal-reproduction/evidence/20-figure7.md)。
 
 `REVIEW` 指向一次显式判断的 JSON。下列字段记录实际证据，文字不可为空。
 
