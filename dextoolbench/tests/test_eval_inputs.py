@@ -465,6 +465,11 @@ def test_invalid_config_reports_the_selected_file(policy, alternate, contents):
         "B/derived/hammer/claw_hammer/swing_down/v1/demo/rgb",
         "C/derived/hammer/claw_hammer/swing_down/v1/mesh",
         "runs/kuka-sharpa/example/checkpoints",
+        "B/datasets",
+        "C/datasets",
+        "m6s-20261218-04/0_m6s_wuji_sapg/nn",
+        "m6s-20261218-04/0_m6s_wuji_sapg/last",
+        "m6s-20261218-04/0_m6s_wuji_sapg/recovery",
     ],
 )
 @pytest.mark.parametrize("alias", [False, True])
