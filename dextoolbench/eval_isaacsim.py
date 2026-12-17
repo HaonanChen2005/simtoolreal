@@ -22,6 +22,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import math
 import sys
 import tempfile
 from pathlib import Path
@@ -60,6 +61,8 @@ def _build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--check_inputs", action="store_true",
                         help="Check files and actor dimensions without starting Isaac Sim.")
     parser.add_argument("--output_dir", default=None)
+    parser.add_argument("--trace_goals", action="store_true",
+                        help="Record live goal poses and arrival distances in eval.json.")
     parser.add_argument("--num_episodes", type=int, default=1)
     parser.add_argument("--downsample_factor", type=int, default=1,
                         help="Downsample factor for trajectory goals.")
@@ -75,6 +78,8 @@ def _build_parser() -> argparse.ArgumentParser:
 def _select(parser: argparse.ArgumentParser, args: argparse.Namespace) -> tuple[EvaluationInputs, dict]:
     if args.num_episodes < 1:
         parser.error("--num_episodes must be positive")
+    if args.trace_goals and not args.output_dir:
+        parser.error("--trace_goals requires --output_dir")
     try:
         check_evaluation_output(args.output_dir, capture_video=getattr(args, "capture_video", False))
         inputs = resolve_inputs(
@@ -107,7 +112,8 @@ def main() -> None:
     args = parser.parse_args()
     inputs, weights = _select(parser, args)
     log = EvaluationLog(
-        inputs, scope=args.scope, num_episodes=args.num_episodes, output_dir=args.output_dir
+        inputs, scope=args.scope, num_episodes=args.num_episodes, output_dir=args.output_dir,
+        trace_goals=args.trace_goals,
     )
     log.run.update(
         capture_video=getattr(args, "capture_video", False),
@@ -192,6 +198,18 @@ def _evaluate(cfg, args, tmp_dir: Path, log: EvaluationLog, weights: dict) -> No
         _run_trials(env, args, log, weights)
 
 
+def _verify_pose(actual, expected: list[float], label: str):
+    import numpy as np
+
+    # A quaternion and its negative represent the same orientation.
+    actual = np.asarray(actual).copy()
+    if np.dot(actual[3:], expected[3:]) < 0:
+        actual[3:] *= -1
+    if not np.allclose(actual, expected, rtol=0, atol=1e-6):
+        raise ValueError(f"{label}: unexpected pose {actual}, expected {expected}")
+    return actual
+
+
 def _verify_reset(inner, obs, inputs: EvaluationInputs) -> dict:
     """Check the live asset, poses and scale seen by the actor at reset."""
     import numpy as np
@@ -210,12 +228,7 @@ def _verify_reset(inner, obs, inputs: EvaluationInputs) -> dict:
         raise ValueError(f"Unexpected tool loaded at reset: {tool} ({count} collisions)")
     state = capture_pose_viewer_frame(inner, 0)
     for key, expected in (("object_pose", inputs.start_pose), ("goal_pose", inputs.goals[0])):
-        actual = state[key]
-        # A quaternion and its negative represent the same orientation.
-        if np.dot(actual[3:], expected[3:]) < 0:
-            actual[3:] *= -1
-        if not np.allclose(actual, expected, rtol=0, atol=1e-6):
-            raise ValueError(f"{inputs.trajectory.path}: unexpected {key} at reset: {actual}")
+        state[key] = _verify_pose(state[key], expected, f"{inputs.trajectory.path}: {key} at reset")
     scale = obs["policy"][0, -3:].cpu().numpy()
     if not np.allclose(scale, inputs.policy_scale, rtol=0, atol=1e-6):
         raise ValueError(f"{inputs.grasp_box.path}: unexpected observed policy scale: {scale}")
@@ -234,11 +247,13 @@ class EvaluationLog:
     def __init__(
         self, inputs: EvaluationInputs, *, scope: str, num_episodes: int,
         output_dir: str | Path | None = None,
+        trace_goals: bool = False,
     ):
         self.inputs = inputs
         self.scope = scope
         self.num_episodes = num_episodes
         self.trials: list[dict] = []
+        self.goal_trace: list[dict] | None = [] if trace_goals else None
         self.run = run_metadata(output_dir, [
             "dextoolbench/eval_isaacsim.py",
             "dextoolbench/eval_inputs.py",
@@ -252,6 +267,20 @@ class EvaluationLog:
             "isaacsimenvs/tasks/simtoolreal/utils/scene_utils.py",
         ])
         self.run.update(scope=scope, num_episodes=num_episodes, control_hz=CONTROL_HZ)
+
+    def activate_goal(self, index: int, pose: list[float], after_step: int | None) -> None:
+        if self.goal_trace is None:
+            return
+        _verify_pose(pose, self.inputs.goals[index], f"{self.inputs.trajectory.path}: goal {index + 1}")
+        self.goal_trace.append({
+            "trial": len(self.trials) + 1,
+            "goal_index": index + 1,
+            "pose": pose,
+            "activated_after_policy_step": after_step,
+            "minimum_distance_m": None,
+            "arrival_policy_step": None,
+            "arrival_distance_m": None,
+        })
 
     def _record(self, reached: int, steps: int | None, status: str, reason: str) -> None:
         if len(self.trials) >= self.num_episodes:
@@ -297,6 +326,7 @@ class EvaluationLog:
             "avg_time_sec": fmean(lengths) / CONTROL_HZ if lengths else None,
             "episode_goal_pcts": scores,
             "episode_lengths": lengths,
+            **({"goal_trace": self.goal_trace} if self.goal_trace is not None else {}),
         }
 
 
@@ -335,24 +365,29 @@ def _run_trials(env, args, log: EvaluationLog, weights: dict) -> None:
             player.player.init_rnn()
             obs, _ = env.reset()
             reset = _verify_reset(inner, obs, inputs)
+            log.activate_goal(0, reset["first_goal"], None)
             if ep == 0:
                 print("[eval] reset", json.dumps(reset))
             # Match gym driver's reset timing: one physics tick before the first
             # policy action (gym's first step doubles as the reset trigger).
             step, final = 0, None
-            obs, _, terminated, truncated, info = env.step(
-                torch.zeros((1, n_act), device=inner.device)
-            )
-            final = info["episode_final"]
+            action = torch.zeros((1, n_act), device=inner.device)
+            next_step = 0
+            reached = 0
             # The environment's timeout is per goal, not per trajectory.
-            while not (terminated[0].item() or truncated[0].item()):
+            while True:
+                obs, _, terminated, truncated, info = env.step(action)
+                step, final = next_step, info["episode_final"]
+                done = terminated[0].item() or truncated[0].item()
+                if log.goal_trace is not None:
+                    reached = _trace_goal_step(inner, log, final, step, reached, done)
+                if done:
+                    break
                 policy_obs = obs["policy"].to(args.rl_device)
                 action = player.get_normalized_action(
                     policy_obs, deterministic_actions=True
                 ).to(inner.device)
-                obs, _, terminated, truncated, info = env.step(action)
-                # Keep the last returned snapshot, even across auto-reset.
-                step, final = step + 1, info["episode_final"]
+                next_step += 1
 
             reached = int(final["successes"][0].item())
             reason = "+".join(
@@ -376,6 +411,28 @@ def _run_trials(env, args, log: EvaluationLog, weights: dict) -> None:
         raise
 
     _save_report(args, log, reset)
+
+
+def _trace_goal_step(inner, log: EvaluationLog, final: dict, step: int,
+                     previous_reached: int, done: bool) -> int:
+    from isaacsimenvs.tasks.simtoolreal.pose_viewer import capture_pose_viewer_frame
+
+    assert log.goal_trace is not None
+    entry = log.goal_trace[-1]
+    # Both values describe the step before automatic reset.
+    distance = float(inner._keypoints_max_dist[0].item())
+    reached = int(final["successes"][0].item())
+    if not math.isfinite(distance) or reached - previous_reached != int(SIMULATION.accepts(distance)):
+        raise ValueError(f"Invalid goal state at policy step {step}: {reached}, distance {distance}")
+    minimum = entry["minimum_distance_m"]
+    entry["minimum_distance_m"] = distance if minimum is None else min(minimum, distance)
+    if reached != previous_reached:
+        entry["arrival_policy_step"] = step
+        entry["arrival_distance_m"] = distance
+        if not done:
+            pose = capture_pose_viewer_frame(inner, 0)["goal_pose"].tolist()
+            log.activate_goal(reached, pose, step)
+    return reached
 
 
 def _save_report(args, log: EvaluationLog, reset: dict) -> None:

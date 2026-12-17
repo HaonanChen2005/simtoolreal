@@ -391,6 +391,17 @@ def test_recording_needs_an_explicit_output_directory():
         check_evaluation_output(None, capture_video=True)
 
 
+def test_goal_trace_requires_an_output_directory(policy, alternate):
+    result = subprocess.run(
+        [*command(policy, alternate), "--trace_goals"],
+        check=False,
+        capture_output=True,
+        text=True,
+    )
+    assert result.returncode == 2
+    assert "--trace_goals requires --output_dir" in result.stderr
+
+
 def test_reject_zero_episodes_before_launch(policy, alternate):
     result = subprocess.run(
         [*command(policy, alternate), "--num_episodes", "0"],
