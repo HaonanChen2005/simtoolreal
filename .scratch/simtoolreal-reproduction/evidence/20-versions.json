@@ -1,0 +1,14 @@
+{
+  "brush/blue_brush/sweep_right": "b09-v3",
+  "eraser/handle_eraser/wipe_smile": "b09-v3",
+  "hammer/mallet_hammer/swing_down": "b09-v2",
+  "hammer/mallet_hammer/swing_side": "b09-v2",
+  "marker/sharpie_marker/write_c": "b09-v2",
+  "marker/sharpie_marker/draw_smile": "b09-v2",
+  "marker/staples_marker/write_c": "b09-v2",
+  "marker/staples_marker/draw_smile": "b09-v2",
+  "brush/blue_brush/sweep_forward": "b09-v2",
+  "spatula/flat_spatula/serve_plate": "b09-v2",
+  "spatula/flat_spatula/flip_over": "b20-v1",
+  "spatula/spoon_spatula/flip_over": "b09-v2"
+}
