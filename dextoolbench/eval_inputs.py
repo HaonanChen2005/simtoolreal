@@ -1,0 +1,340 @@
+"""Resolve and fingerprint DexToolBench evaluation inputs without Isaac Sim."""
+
+from __future__ import annotations
+
+import json
+import math
+import xml.etree.ElementTree as ET
+from dataclasses import asdict, dataclass
+from pathlib import Path
+
+import numpy as np
+import yaml
+
+from dextoolbench.data_paths import (
+    OFFICIAL_DATA,
+    OFFICIAL_POLICY,
+    OFFICIAL_TRAJECTORIES,
+    check_output,
+)
+from dextoolbench.mesh_geometry import OBJECT_BASE_SIZE_M
+from dextoolbench.prepare_sources import TASKS, sha256
+
+
+def check_evaluation_output(
+    directory: Path | str | None, *, capture_video: bool
+) -> None:
+    """Reserve only fresh result paths, including an optional video directory."""
+    if capture_video and not directory:
+        raise ValueError("--capture_video requires --output_dir")
+    if directory is None:
+        return
+    output = Path(directory)
+    check_output(output, OFFICIAL_DATA)
+    for name in ("eval.json", "videos") if capture_video else ("eval.json",):
+        target = output / name
+        if target.exists() or target.is_symlink():
+            raise FileExistsError(f"Refusing to replace {target}")
+
+
+@dataclass(frozen=True)
+class InputFile:
+    path: str
+    sha256: str
+
+    @classmethod
+    def read(cls, path: Path) -> InputFile:
+        if not path.is_file():
+            raise FileNotFoundError(f"Evaluation input not found: {path}")
+        if not path.stat().st_size:
+            raise ValueError(f"Empty evaluation input: {path}")
+        return cls(str(path.resolve()), sha256(path))
+
+    def json_object(self) -> dict:
+        try:
+            data = json.loads(Path(self.path).read_text())
+        except ValueError as exc:
+            raise ValueError(f"{self.path}: {exc}") from exc
+        if isinstance(data, dict):
+            return data
+        raise ValueError(f"{self.path}: expected a JSON object")
+
+
+@dataclass(frozen=True)
+class EvaluationInputs:
+    platform: str
+    task: str
+    config: InputFile
+    checkpoint: InputFile
+    object_urdf: InputFile
+    visual_mesh: InputFile
+    collision_meshes: list[InputFile]
+    tool_frame: str
+    grasp_box: InputFile
+    scale_source: str
+    policy_scale: tuple[float, float, float]
+    trajectory: InputFile
+    z_offset_m: float
+    downsample_factor: int
+    start_pose: list[float]
+    goals: list[list[float]]
+
+    def load_weights(self) -> dict:
+        """Read exactly this SAPG actor. The training loader can fall back to .old."""
+        import torch
+        from numpy.core.multiarray import scalar
+
+        # The original archive includes NumPy scalars from before NumPy 2.
+        try:
+            with torch.serialization.safe_globals(
+                [
+                    (scalar, "numpy.core.multiarray.scalar"),
+                    np.dtype,
+                    type(np.dtype(np.float64)),
+                    type(np.dtype(np.float32)),
+                    type(np.dtype(np.int64)),
+                    type(np.dtype(np.int32)),
+                ]
+            ):
+                saved = torch.load(
+                    self.checkpoint.path, map_location="cpu", weights_only=True
+                )
+            actor = saved.get(0, saved)
+            model = actor["model"]
+            if model["running_mean_std.running_mean"].shape != (140,) or (
+                model["a2c_network.mu.bias"].shape != (29,)
+            ):
+                raise ValueError(
+                    "expected 140 observations and 29 actions for kuka-sharpa"
+                )
+            return {k: actor[k] for k in ("model", "running_mean_std") if k in actor}
+        except Exception as exc:
+            raise ValueError(
+                f"Invalid checkpoint {self.checkpoint.path}: {exc}"
+            ) from exc
+
+    def manifest(self) -> dict:
+        """Describe the files and the exact pose selection sent to the simulator."""
+        result = asdict(self)
+        goals = result.pop("goals")
+        return {
+            **result,
+            "object_base_size_m": OBJECT_BASE_SIZE_M,
+            "frame": "world",
+            "position_unit": "m",
+            "quaternion_order": "xyzw",
+            "goal_count": len(goals),
+            "first_goal": goals[0],
+            "last_goal": goals[-1],
+        }
+
+
+def _tool_meshes(urdf: Path, name: str) -> tuple[InputFile, list[InputFile]]:
+    """The grasp box and poses describe the single, metric tool link."""
+    import trimesh
+
+    try:
+        robot = ET.parse(urdf).getroot()
+    except ET.ParseError as exc:
+        raise ValueError(f"{urdf}: {exc}") from exc
+    links = robot.findall("link")
+    if robot.get("name") != name or len(links) != 1 or links[0].get("name") != name:
+        raise ValueError(f"{urdf}: expected a single tool link named {name}")
+    visuals = links[0].findall("visual")
+    collisions = links[0].findall("collision")
+    if len(visuals) != 1 or not collisions:
+        raise ValueError(f"{urdf}: expected one visual and at least one collision")
+
+    def mesh(element: ET.Element) -> InputFile:
+        spec = element.find("geometry/mesh")
+        if spec is None or not spec.get("filename"):
+            raise ValueError(f"{urdf}: missing {element.tag} mesh filename")
+        origin = element.find("origin")
+        try:
+            if [float(v) for v in spec.get("scale", "1 1 1").split()] != [1, 1, 1]:
+                raise ValueError("expected unit mesh scale")
+            if origin is not None:
+                for key in ("xyz", "rpy"):
+                    if [float(v) for v in origin.get(key, "0 0 0").split()] != [
+                        0,
+                        0,
+                        0,
+                    ]:
+                        raise ValueError(f"expected identity origin ({key})")
+        except ValueError as exc:
+            raise ValueError(f"{urdf}: {element.tag} {exc}") from exc
+        return InputFile.read(urdf.parent / spec.attrib["filename"])
+
+    visual = mesh(visuals[0])
+    parts = [mesh(c) for c in collisions]
+
+    def bounds(source: InputFile) -> np.ndarray:
+        try:
+            shape = trimesh.load_mesh(source.path, process=False, skip_materials=True)
+            if (
+                shape.is_empty
+                or not np.isfinite(shape.vertices).all()
+                or not len(shape.faces)
+            ):
+                raise ValueError("expected a finite triangle mesh")
+            return np.asarray(shape.bounds)
+        except (ValueError, TypeError, IndexError, KeyError) as exc:
+            raise ValueError(f"{source.path}: {exc}") from exc
+
+    # CoACD moves the bounds by up to 0.6% of tool length on shipped tools.
+    # Catch frame and unit mix-ups without requiring identical surfaces.
+    outer = bounds(visual)
+    hulls = np.stack([bounds(part) for part in parts])
+    combined = np.stack([hulls[:, 0].min(axis=0), hulls[:, 1].max(axis=0)])
+    if np.max(np.abs(outer - combined)) > 0.01 * np.max(outer[1] - outer[0]):
+        raise ValueError(f"{urdf}: collision and visual mesh bounds do not match")
+    return visual, parts
+
+
+def _vector(value, n: int, field: str) -> list[float]:
+    if (
+        not isinstance(value, list)
+        or len(value) != n
+        or not all(type(v) in (float, int) and math.isfinite(v) for v in value)
+    ):
+        raise ValueError(f"{field}: expected {n} finite numbers")
+    return value
+
+
+def _grasp_scale(
+    path: Path, data: dict, visual: InputFile, parts: int
+) -> tuple[float, float, float]:
+    for key, expected in {
+        "frame": "H",
+        "mesh_sha256": visual.sha256,
+        "collision_parts": parts,
+        "object_base_size_m": OBJECT_BASE_SIZE_M,
+    }.items():
+        if data.get(key) != expected:
+            raise ValueError(f"{path}: expected {key}={expected}")
+    size = _vector(data.get("size_m"), 3, f"{path}: size_m")
+    scale = _vector(data.get("policy_scale"), 3, f"{path}: policy_scale")
+    for length, factor in zip(size, scale):
+        if length <= 0 or not math.isclose(
+            factor, length / OBJECT_BASE_SIZE_M, rel_tol=1e-6
+        ):
+            raise ValueError(f"{path}: expected positive policy_scale = size_m / 0.04")
+    return scale[0], scale[1], scale[2]
+
+
+def _pose(value, field: str) -> list[float]:
+    pose = _vector(value, 7, field)
+    if not math.isclose(math.hypot(*pose[3:]), 1.0, abs_tol=1e-5):
+        raise ValueError(f"{field}: expected a unit quaternion in xyzw order")
+    return pose
+
+
+def _policy_config(path: Path, platform: str) -> InputFile:
+    source = InputFile.read(path)
+    try:
+        cfg = yaml.safe_load(path.read_text())
+        if not isinstance(cfg["train"]["params"], dict):
+            raise TypeError("expected train.params")
+        if cfg.get("platform", platform) != platform:
+            raise ValueError(f"expected platform={platform}")
+        env = cfg.get("task", {}).get("env", {})
+        if env.get("objectBaseSize", OBJECT_BASE_SIZE_M) != OBJECT_BASE_SIZE_M:
+            raise ValueError(f"expected objectBaseSize={OBJECT_BASE_SIZE_M}")
+    except (yaml.YAMLError, KeyError, AttributeError, TypeError, ValueError) as exc:
+        raise ValueError(f"Invalid policy config {path}: {exc}") from exc
+    return source
+
+
+def resolve_inputs(
+    task: str,
+    *,
+    platform: str = "kuka-sharpa",
+    config_path: Path = OFFICIAL_POLICY / "config.yaml",
+    checkpoint_path: Path = OFFICIAL_POLICY / "model.pth",
+    object_urdf: Path | None = None,
+    grasp_box: Path | None = None,
+    trajectory_path: Path | None = None,
+    z_offset: float = 0.03,
+    downsample_factor: int = 1,
+) -> EvaluationInputs:
+    """Load the tool, box and world poses used by a single evaluation."""
+    from dextoolbench import objects
+
+    if task not in TASKS:
+        raise ValueError(f"Unknown DexToolBench task: {task}")
+    if platform != "kuka-sharpa":
+        raise ValueError(f"Unsupported platform: {platform}. Expected kuka-sharpa")
+    if type(downsample_factor) is not int or downsample_factor <= 0:
+        raise ValueError("downsample_factor must be a positive integer")
+    if not math.isfinite(z_offset):
+        raise ValueError("z_offset must be finite")
+
+    _, name, _ = task.split("/")
+    obj = objects.NAME_TO_OBJECT[name]
+    urdf = object_urdf or obj.decomposed_urdf_path
+    tool = InputFile.read(urdf)
+    custom_tool = Path(tool.path) != obj.decomposed_urdf_path.resolve()
+    if custom_tool and (grasp_box is None or trajectory_path is None):
+        raise ValueError(f"{urdf}: specify both --grasp_box and --trajectory_path")
+    visual, collisions = _tool_meshes(Path(tool.path), name)
+
+    reference = None
+    if grasp_box is None:
+        box = InputFile.read(Path(objects.__file__))
+        scale = obj.scale
+    else:
+        box = InputFile.read(grasp_box)
+        box_data = box.json_object()
+        scale = _grasp_scale(grasp_box, box_data, visual, len(collisions))
+        reference = box_data.get("reference_urdf_sha256")
+    official_trajectory = OFFICIAL_TRAJECTORIES / f"{task}.json"
+    trajectory = trajectory_path or official_trajectory
+    source = InputFile.read(trajectory)
+    data = source.json_object()
+    official_goals = Path(source.path) == official_trajectory
+    if (
+        custom_tool
+        and (official_goals or reference is not None)
+        and reference != sha256(obj.decomposed_urdf_path)
+    ):
+        raise ValueError(f"{grasp_box}: expected reference_urdf_sha256 for {name}")
+    if not official_goals:
+        for key, expected in {
+            "task": task,
+            "tool_frame": "H",
+            "mesh_sha256": visual.sha256,
+            "frame": "world",
+            "position_unit": "m",
+            "quaternion_order": "xyzw",
+        }.items():
+            if data.get(key) != expected:
+                raise ValueError(f"{trajectory}: expected {key}={expected}")
+    start_pose = _pose(data.get("start_pose"), f"{trajectory}: start_pose")
+    start_pose[2] += z_offset
+    goals = data.get("goals")
+    if not isinstance(goals, list) or not goals:
+        raise ValueError(f"{trajectory}: expected nonempty goals")
+    for i, goal in enumerate(goals):
+        _pose(goal, f"{trajectory}: goals[{i}]")
+    return EvaluationInputs(
+        platform=platform,
+        task=task,
+        config=_policy_config(config_path, platform),
+        checkpoint=InputFile.read(checkpoint_path),
+        object_urdf=tool,
+        visual_mesh=visual,
+        collision_meshes=collisions,
+        tool_frame="H",
+        grasp_box=box,
+        scale_source=(
+            f"NAME_TO_OBJECT[{name}].scale"
+            if grasp_box is None
+            else f"{grasp_box.name}:policy_scale"
+        ),
+        policy_scale=scale,
+        trajectory=source,
+        z_offset_m=z_offset,
+        downsample_factor=downsample_factor,
+        start_pose=start_pose,
+        goals=goals[::downsample_factor],
+    )
