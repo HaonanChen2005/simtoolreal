@@ -1774,23 +1774,34 @@ def setup_scene(env, asset_dir: str) -> None:
     bake_root = Path(asset_dir) / "baked_usd"
     usd_work_dir.mkdir(parents=True, exist_ok=True)
 
-    object_raw_usds = [
-        _convert_urdf_to_usd(str(urdf), usd_work_dir, fix_base=False)
-        for urdf in urdf_paths
-    ]
-    object_usd_paths = [
-        _bake_usd(usd, bake_root, "object", replace_cylinders_with_capsules=True, props=dict(
-            kinematic_enabled=False, disable_gravity=False,
-            max_depenetration_velocity=1000.0, articulation_enabled=False,
-        ))
-        for usd in object_raw_usds
-    ]
-    goalviz_usd_paths = [
-        _bake_usd(usd, bake_root, "goalviz", props=dict(
-            kinematic_enabled=True, disable_gravity=True, articulation_enabled=False,
-        ), collision_enabled=False)
-        for usd in object_raw_usds
-    ]
+    if assets_cfg.m6s_tool_cache:
+        from ..m6s.training_tools import restore_training_tools
+
+        if env.robot_profile.name != "m6s-wuji" or assets_cfg.object_urdf:
+            raise ValueError("A baked tool archive is only valid for procedural M6S runs")
+        object_usd_paths, goalviz_usd_paths = restore_training_tools(
+            urdf_paths, assets_cfg.m6s_tool_cache, assets_cfg.m6s_tool_cache_sha256,
+            Path(asset_dir) / "verified",
+        )
+        _log_scene_step(setup_t0, f"verified and loaded {len(object_usd_paths)} baked tool/goal pairs")
+    else:
+        object_raw_usds = [
+            _convert_urdf_to_usd(str(urdf), usd_work_dir, fix_base=False)
+            for urdf in urdf_paths
+        ]
+        object_usd_paths = [
+            _bake_usd(usd, bake_root, "object", replace_cylinders_with_capsules=True, props=dict(
+                kinematic_enabled=False, disable_gravity=False,
+                max_depenetration_velocity=1000.0, articulation_enabled=False,
+            ))
+            for usd in object_raw_usds
+        ]
+        goalviz_usd_paths = [
+            _bake_usd(usd, bake_root, "goalviz", props=dict(
+                kinematic_enabled=True, disable_gravity=True, articulation_enabled=False,
+            ), collision_enabled=False)
+            for usd in object_raw_usds
+        ]
 
     if env.robot_profile.name == "m6s-wuji":
         # Already built with the fixed right side, self-collision filters and SI drives.

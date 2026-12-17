@@ -1,0 +1,45 @@
+独立控制检查，无权重更新，无训练交互。
+rollout-original.json e85b15ba769a4868d33bb93e75c9ce2791c843e1c23257b455649cba03cf1375
+retained_bytes 3849879552
+peak_bytes 5174820864
+rollout-compact.json 13cc6938069eb120849f4f2dd02073f05869f90c7537ae08e8462bd682309528
+retained_bytes 628654080
+peak_bytes 2032624128
+数据摘要一致 25
+
+gradient-initial.json 5592f3606f97416bb4515ed4dcad2c878b9460da8ee5df4eb5887a3aabbc188a
+retained_bytes 628654080
+peak_bytes 2032624128
+反向传播字节 [('critic', 7257351168), ('critic_reserved', 8254390272), ('actor', 8837271040), ('actor_reserved', 9944694784)]
+gradient-final.json faa63d6e27822c59b1184729adbd1adbac6603317011e12f37d8eca858c72993
+retained_bytes 603029504
+peak_bytes 2004940288
+反向传播字节 [('critic', 4938854400), ('critic_reserved', 5131730944), ('actor', 5864636928), ('actor_reserved', 6610223104)]
+数据摘要一致 25
+actor_grads 一致 20
+critic_grads 一致 11
+actor_stats 一致 6
+critic_stats 一致 6
+
+live-original.json cac51428763daa81c215335451c74ea569c87bea7af461fee02dc3dda9af24ea
+retained [2033406464, 2134528512]
+live-final.json 63e285bfad411ca82ea0307c364c7f59d83d2cdc548aa48abfbb42f3e0364a0f
+retained [1238716928, 1339838976]
+数据摘要一致 148
+
+pool-tests.log 539ced2fe87f6445b92a17cdeb8c3a8fdc956601f731c98b1126ba49701986f3
+Ran 2 tests in 2.219s
+OK
+final-tests.log 4f4beda0084894c0c37ddbaa9cfa924b6520d6800e2030420fa4e477e65b1307
+Ran 4 tests in 8.183s
+OK
+physics-guard-final.log c443ceaa7f26a2bb5eb9aea1cdb781c75ed844e34d2525793154d6c69e9c24cf
+[test] Replayed PhysX allocation failure rejected before an update
+checkpoints-18.log 31290597b23ac16fdb031d78a19cc3b3e9a7ff1ee9e1332fd4db867a5f4034e9
+Ran 12 tests in 7.729s
+OK
+deployment-unit.log 81220c2592d8df4a39465a239ec7fd990c7d29c1c12e9edffa0a19d2ec97c56c
+Ran 6 tests in 1.884s
+OK
+kuka-unit.log 8efc4c00db4bc68bdc20b12f4e78e96ac065203c958d4434ccd6d5b05195a4d3
+Original KUKA actor on CPU (1, 29) finite

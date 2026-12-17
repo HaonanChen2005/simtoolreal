@@ -561,6 +561,60 @@ def frozen_files(directory, record):
     return manifest
 
 
+def formal_trace(raw, path):
+    """Use released goals in a temporary controlled replay, without running a policy."""
+    import gzip
+
+    inputs = raw["inputs"]
+    root = Path(inputs["dataset"]["path"]).parents[2]
+    for ref in (inputs["trajectory"], inputs["visual_mesh"], inputs["object_urdf"],
+                inputs["grasp_box"], *inputs["collision_meshes"]):
+        ref["path"] = str(root / ref.pop("work_path"))
+    data = json.loads(Path(inputs["trajectory"]["path"]).read_text())
+    goals = data["goals"]
+    start = data["start_pose"]
+    start[2] += 0.03
+    scale = json.loads(Path(inputs["grasp_box"]["path"]).read_text())["policy_scale"]
+    inputs.update(start_pose=start, first_goal=goals[0], last_goal=goals[-1], policy_scale=scale)
+    for reset in raw["resets"]:
+        reset.update(start_pose=start, first_goal=goals[0], policy_scale=scale,
+                     collision_shapes=len(inputs["collision_meshes"]), object_urdf=inputs["object_urdf"]["path"])
+    raw["goal_trace"] = []
+    raw["run"].update(trace_goals=True, output_dir=str(path.parent))
+    for trial in raw["trials"]:
+        hit = trial["status"] == "completed"
+        steps = 60 if hit else 2
+        trial.update(policy_steps=steps, elapsed_sec=steps / 60,
+                     termination_reason="max_successes" if hit else "fall")
+        previous = None
+        for index, goal in enumerate(goals if hit else goals[:1], 1):
+            arrival = steps - len(goals) + index if hit else None
+            raw["goal_trace"].append(dict(
+                trial=trial["trial"], goal_index=index, pose=goal,
+                activated_after_policy_step=previous, minimum_distance_m=0.015 if hit else 0.02,
+                arrival_policy_step=arrival, arrival_distance_m=0.015 if hit else None,
+            ))
+            previous = arrival
+
+    motion = path.with_name("motion.jsonl.gz")
+    with gzip.open(motion, "wt", compresslevel=1) as stream:
+        for trial in raw["trials"]:
+            active = 1
+            for step in range(trial["policy_steps"]):
+                hit = trial["status"] == "completed" and step >= 61 - len(goals)
+                distance = 0.015 if hit else 0.02
+                pose = goals[active - 1].copy()
+                pose[0] += distance
+                frame = dict(
+                    trial=trial["trial"], step=step, object_pose=pose, distance_m=distance,
+                    goal_index=active, action_goal_index=active + int(hit),
+                    q_rad=[0] * 27, actor=[0] * 134, action=[0] * 27,
+                )
+                stream.write(json.dumps(frame) + "\n")
+                active += int(hit)
+    raw["run"]["motion"] = descriptor(motion)
+
+
 @pytest.fixture
 def formal_plan(selection, tmp_path):
     from copy import deepcopy
@@ -585,6 +639,7 @@ def formal_plan(selection, tmp_path):
                          for i in range(1, 11)]
         path = output / key / "eval.json"
         path.parent.mkdir(parents=True)
+        formal_trace(raw, path)
         path.write_text(json.dumps(raw))
         task["path"] = str(path)
     return plan

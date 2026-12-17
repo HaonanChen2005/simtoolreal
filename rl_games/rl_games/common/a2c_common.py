@@ -925,9 +925,17 @@ class A2CBase(BaseAlgorithm):
         update_list = self.update_list
         step_time = 0.0
         
+        # The asymmetric critic computes replay values from states alone.
+        # Keep the actor's sequence starts, but avoid the unused per-step
+        # copy of its LSTM state (3 GiB at 24,576 actors and horizon 16).
+        rnn_state_buffer = None
         if self.is_rnn:
             mb_rnn_states = self.mb_rnn_states
-            rnn_state_buffer = [torch.zeros((self.horizon_length, *s.shape), dtype=s.dtype, device=s.device) for s in self.rnn_states]
+            if not self.has_central_value:
+                rnn_state_buffer = [
+                    torch.zeros((self.horizon_length, *s.shape), dtype=s.dtype, device=s.device)
+                    for s in self.rnn_states
+                ]
 
         for n in range(self.horizon_length):
             if self.is_rnn:
@@ -935,8 +943,9 @@ class A2CBase(BaseAlgorithm):
                     for s, mb_s in zip(self.rnn_states, mb_rnn_states):
                         mb_s[n // self.seq_length,:,:,:] = s
 
-                for i, s in enumerate(self.rnn_states):
-                    rnn_state_buffer[i][n,:,:,:] = s
+                if rnn_state_buffer is not None:
+                    for i, s in enumerate(self.rnn_states):
+                        rnn_state_buffer[i][n,:,:,:] = s
 
                 if self.has_central_value:
                     self.central_value_net.pre_step_rnn(n)
@@ -1034,7 +1043,7 @@ class A2CBase(BaseAlgorithm):
             'states' : self.experience_buffer.tensor_dict.get('states', None),
             'dones' : mb_fdones,
             'last_dones' : fdones,
-            'rnn_states' : rnn_state_buffer if self.is_rnn else None,
+            'rnn_states' : rnn_state_buffer,
             'last_rnn_states' : self.rnn_states,
             'mb_intr_rewards' : mb_intr_rewards if self.intr_reward_model is not None else None,
             'mb_extr_rewards' : mb_rewards,
@@ -1439,13 +1448,34 @@ class ContinuousA2CBase(A2CBase):
 
         self.set_eval()
         play_time_start = time.time()
+        release_storage = self.config.get('release_rollout_storage', False)
+        track_cuda = release_storage and self.checkpoint_log and torch.device(self.ppo_device).type == 'cuda'
+        if track_cuda:
+            # PhysX allocates solver memory outside PyTorch. Return inactive
+            # training segments to the driver before the next physics step.
+            self.checkpoint_log.gpu_usage(self.epoch_num, 'before_reclaim', self.ppo_device)
+            torch.cuda.empty_cache()
+            torch.cuda.reset_peak_memory_stats(self.ppo_device)
+            self.checkpoint_log.gpu_usage(self.epoch_num, 'before_sampling', self.ppo_device)
+        if release_storage and self.experience_buffer is None:
+            # init_tensors keeps the current episodes, dones and live LSTM states.
+            self.init_tensors()
         with torch.no_grad():
             orig_batch_dict, ps_extras = self.play_steps()
+            if track_cuda:
+                self.checkpoint_log.gpu_usage(self.epoch_num, 'after_sampling', self.ppo_device)
             
             if self.expl_type.startswith('mixed_expl') and self.use_others_experience != 'none':
                 batch_dict = self.augment_batch_for_mixed_expl(orig_batch_dict, ps_extras)
             else:
                 batch_dict = orig_batch_dict
+            # Augmentation returns an independent set of training rows.
+            del orig_batch_dict
+            if release_storage:
+                # Only reward summaries are consumed after replay augmentation.
+                ps_extras = {key: ps_extras[key] for key in ('mb_intr_rewards', 'rewards')}
+                self.experience_buffer = None
+                self.mb_rnn_states = None
             if self.expl_type.startswith('mixed_expl'):
                 batch_dict = shuffle_batch(batch_dict, self.seq_length)
 
@@ -1463,6 +1493,14 @@ class ContinuousA2CBase(A2CBase):
         
         if self.has_central_value:
             self.train_central_value()
+            if release_storage:
+                self.central_value_net.dataset.update_values_dict(None)
+                batch_dict.pop('states', None)
+            if track_cuda:
+                self.checkpoint_log.gpu_usage(self.epoch_num, 'after_critic', self.ppo_device)
+                torch.cuda.empty_cache()
+                torch.cuda.reset_peak_memory_stats(self.ppo_device)
+                self.checkpoint_log.gpu_usage(self.epoch_num, 'before_actor', self.ppo_device)
 
         a_losses = []
         c_losses = []
@@ -1523,6 +1561,8 @@ class ContinuousA2CBase(A2CBase):
         play_time = play_time_end - play_time_start
         update_time = update_time_end - update_time_start
         total_time = update_time_end - play_time_start
+        if track_cuda:
+            self.checkpoint_log.gpu_usage(self.epoch_num, 'after_actor', self.ppo_device)
         DECIMALS = 3
         print("\nTiming:")
         print(f"  Play time               : {play_time:.{DECIMALS}f} s")
@@ -1760,6 +1800,13 @@ class ContinuousA2CBase(A2CBase):
                         + '_rew_' + str(mean_rewards).replace('[', '_').replace(']', '_')), all_state_dict, kind='final_frame')
                     print('MAX FRAMES NUM!')
                     should_exit = True
+
+                if (not should_exit and not self.multi_gpu and self.checkpoint_log and self.save_freq > 0
+                        and epoch_num % 200 == 0 and mean_reward is not None
+                        and self.checkpoint_log.requested_pause(
+                            epoch_num, self.frame, self.max_epochs, self._validate_episode_resume)):
+                    self.writer.flush()
+                    return self.last_mean_rewards, epoch_num
 
                 update_time = 0
             else:

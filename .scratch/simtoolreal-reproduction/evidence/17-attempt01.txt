@@ -1,0 +1,90 @@
+	Environment device    : cuda:0
+	Environment seed      : 42
+	Physics step-size     : 0.008333333333333333
+	Rendering step-size   : 0.016666666666666666
+	Environment step-size : 0.016666666666666666
+[scene_utils][+0.00s] setup start num_envs=24576 num_assets_per_type=100
+[scene_utils][+0.03s] generated 1200 object URDFs
+2026-12-17T17:57:33Z [994,049ms] [Warning] [isaacsim.asset.transformer.rules.utils] omni.kit.material.library is not available; using hardcoded built-in MDL list (15 basename(s)).
+[INFO]: Time taken for simulation start Last: 282.810704 s, Mean: 282.810704 s, Std: 0.000000 s, N: 1
+[INFO]: Completed setting up the environment...
+[scene_utils][+3.73s] applied PhysX material properties
+self.seed = 42
+Started to train
+Exact experiment name requested from command line: 0_m6s_wuji_sapg
+Adding Central Value Network
+seq_length: 16
+current training device: cuda:0
+num_minibatches: 4
+/home/daisy/.cache/simtoolreal-spec/wt-17/rl_games/rl_games/common/a2c_common.py:256: FutureWarning: `torch.cuda.amp.GradScaler(args...)` is deprecated. Please use `torch.amp.GradScaler('cuda', args...)` instead.
+  self.scaler = torch.cuda.amp.GradScaler(enabled=self.mixed_precision and self.ppo_device != 'cpu')
+wandb: WARNING Found log directory outside of given root_logdir, dropping given root_logdir for event file in /home/daisy/Desktop/simtoolreal-integration/outputs/spec-tickets/17/m6s-20261218-01/0_m6s_wuji_sapg/summaries
+build mlp: 1024
+RunningMeanStd:  (1,)
+RunningMeanStd:  (134,)
+build mlp: 188
+RunningMeanStd:  (1,)
+RunningMeanStd:  (156,)
+2026-12-17T17:57:44Z [1,005,069ms] [Error] [omni.physx.plugin] PhysX error: PxgCudaDeviceMemoryAllocator failed to allocate memory 67108864 bytes! Result = 2, FILE /builds/omniverse/physics/physx/source/gpucommon/src/PxgCudaMemoryAllocator.cpp, LINE 164
+2026-12-17T17:57:44Z [1,005,350ms] [Error] [omni.physx.plugin] PhysX error: GPU zero bodies fail to launch kernel!!
+, FILE /builds/omniverse/physics/physx/source/gpusolver/src/PxgSolverCore.cpp, LINE 633
+2026-12-17T17:57:44Z [1,005,354ms] [Error] [omni.physx.plugin] PhysX error: GPU contactConstraintPrepare fail to launch kernel!!
+, FILE /builds/omniverse/physics/physx/source/gpusolver/src/PxgTGSCudaSolverCore.cpp, LINE 981
+2026-12-17T17:57:44Z [1,005,354ms] [Error] [omni.physx.plugin] PhysX error: GPU artiContactConstraintPrepare fail to launch kernel!!
+, FILE /builds/omniverse/physics/physx/source/gpusolver/src/PxgTGSCudaSolverCore.cpp, LINE 1045
+    ret_val = self.train_epoch()
+              ^^^^^^^^^^^^^^^^^^
+  File "/home/daisy/.cache/simtoolreal-spec/wt-17/rl_games/rl_games/common/a2c_common.py", line 1398, in train_epoch
+    self.train_central_value()
+  File "/home/daisy/.cache/simtoolreal-spec/wt-17/rl_games/rl_games/common/a2c_common.py", line 678, in train_central_value
+    return self.central_value_net.train_net()
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/daisy/.cache/simtoolreal-spec/wt-17/rl_games/rl_games/algos_torch/central_value.py", line 228, in train_net
+    loss += self.train_critic(self.dataset[idx])
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/daisy/.cache/simtoolreal-spec/wt-17/rl_games/rl_games/algos_torch/central_value.py", line 209, in train_critic
+    loss = self.calc_gradients(input_dict)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/daisy/.cache/simtoolreal-spec/wt-17/rl_games/rl_games/algos_torch/central_value.py", line 257, in calc_gradients
+    res_dict = self.model(batch_dict)
+               ^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/daisy/.venvs/isaac3/lib/python3.12/site-packages/torch/nn/modules/module.py", line 1779, in _wrapped_call_impl
+    return self._call_impl(*args, **kwargs)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/daisy/.venvs/isaac3/lib/python3.12/site-packages/torch/nn/modules/module.py", line 1790, in _call_impl
+    return forward_call(*args, **kwargs)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/daisy/.cache/simtoolreal-spec/wt-17/rl_games/rl_games/algos_torch/models.py", line 466, in forward
+    value, states = self.a2c_network(input_dict)
+                    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/daisy/.venvs/isaac3/lib/python3.12/site-packages/torch/nn/modules/module.py", line 1779, in _wrapped_call_impl
+    return self._call_impl(*args, **kwargs)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/daisy/.venvs/isaac3/lib/python3.12/site-packages/torch/nn/modules/module.py", line 1790, in _call_impl
+    return forward_call(*args, **kwargs)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/daisy/.cache/simtoolreal-spec/wt-17/rl_games/rl_games/algos_torch/network_builder.py", line 453, in forward
+    out = self.actor_mlp(out)
+          ^^^^^^^^^^^^^^^^^^^
+  File "/home/daisy/.venvs/isaac3/lib/python3.12/site-packages/torch/nn/modules/module.py", line 1779, in _wrapped_call_impl
+    return self._call_impl(*args, **kwargs)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/daisy/.venvs/isaac3/lib/python3.12/site-packages/torch/nn/modules/module.py", line 1790, in _call_impl
+    return forward_call(*args, **kwargs)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/daisy/.venvs/isaac3/lib/python3.12/site-packages/torch/nn/modules/container.py", line 253, in forward
+    input = module(input)
+            ^^^^^^^^^^^^^
+  File "/home/daisy/.venvs/isaac3/lib/python3.12/site-packages/torch/nn/modules/module.py", line 1779, in _wrapped_call_impl
+    return self._call_impl(*args, **kwargs)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/daisy/.venvs/isaac3/lib/python3.12/site-packages/torch/nn/modules/module.py", line 1790, in _call_impl
+    return forward_call(*args, **kwargs)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/daisy/.venvs/isaac3/lib/python3.12/site-packages/torch/nn/modules/activation.py", line 619, in forward
+    return F.elu(input, self.alpha, self.inplace)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/daisy/.venvs/isaac3/lib/python3.12/site-packages/torch/nn/functional.py", line 1825, in elu
+    result = torch._C._nn.elu(input, alpha)
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+torch.OutOfMemoryError: CUDA out of memory. Tried to allocate 384.00 MiB. GPU 0 has a total capacity of 23.53 GiB of which 215.06 MiB is free. Process 34914 has 18.66 MiB memory in use. Including non-PyTorch memory, this process has 21.28 GiB memory in use. Of the allocated memory 6.82 GiB is allocated by PyTorch, and 597.06 MiB is reserved by PyTorch but unallocated. If reserved but unallocated memory is large try setting PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True to avoid fragmentation.  See documentation for Memory Management  (https://docs.pytorch.org/docs/stable/notes/cuda.html#optimizing-memory-usage-with-pytorch-cuda-alloc-conf)
