@@ -1096,31 +1096,34 @@ class A2CBase(BaseAlgorithm):
         new_returns_list = [batch_dict['returns']]
         new_values_list = [batch_dict['values']]
         
+        def replay_values(obs, states, rnn_states, ids):
+            # Both the policy and asymmetric critic must see the target group.
+            # Relabel one inference chunk at a time, never the live or stored rollout.
+            values = []
+            for start in range(0, len(obs), 8192):
+                rows = slice(start, start + 8192)
+                group = ids[rows]
+                inputs = {"obs": torch.cat((obs[rows, :-group.size(1)], group), dim=1)}
+                if states is not None:
+                    inputs["states"] = torch.cat((states[rows, :-group.size(1)], group), dim=1)
+                hidden = [state[:, rows] for state in rnn_states] if rnn_states is not None else None
+                values.append(self.get_values(inputs, rnn_states=hidden))
+            return torch.cat(values, dim=0)
+
         for r_k in repeat_idxs[1:]:
             mb_rewards = extras['rewards']
             mb_obs = extras['obs']
-            last_obs_and_states = extras['last_obs']
-            last_rnn_states = extras['last_rnn_states']
             mb_states = extras['states']
             mb_rnn_states = extras['rnn_states']
-            
-            mb_obs[:,:, -self.intr_reward_coef_embd.shape[-1]:] = torch.roll(self.intr_reward_coef_embd, self.intr_coef_block_size*r_k, dims=0)
-            last_obs_and_states['obs'][:,-self.intr_reward_coef_embd.shape[-1]:] = torch.roll(self.intr_reward_coef_embd, self.intr_coef_block_size*r_k, dims=0)
-            
-            flattened_rnn_states = [rnn_s.transpose(0, 1).reshape(rnn_s.transpose(0, 1).shape[0], -1, *rnn_s.shape[3:]) for rnn_s in mb_rnn_states] if mb_rnn_states is not None else None
-
-            flattened_mb_obs = mb_obs.reshape(-1, *mb_obs.shape[2:])
-            flattened_mb_states = mb_states.reshape(-1, *mb_states.shape[2:]) if mb_states is not None else None
-            
-            mb_values = []
-            for i in range((flattened_mb_obs.shape[0] + 8191) // 8192):
-                mb_values.append(self.get_values({
-                    'obs': flattened_mb_obs[i*8192:(i+1)*8192], 
-                    'states': flattened_mb_states[i*8192:(i+1)*8192] if mb_states is not None else None
-                    }, rnn_states=[s[:, i*8192:(i+1)*8192] for s in flattened_rnn_states] if flattened_rnn_states is not None else None))
-            mb_values = torch.cat(mb_values, dim=0)
-            last_values = self.get_values(last_obs_and_states, last_rnn_states)
-            
+            if mb_rnn_states is not None:
+                mb_rnn_states = [s.transpose(0, 1).flatten(1, 2) for s in mb_rnn_states]
+            group = torch.roll(self.intr_reward_coef_embd, self.intr_coef_block_size * r_k, dims=0)
+            mb_values = replay_values(
+                mb_obs.flatten(0, 1), mb_states.flatten(0, 1) if mb_states is not None else None,
+                mb_rnn_states, group.repeat(self.horizon_length, 1),
+            )
+            last = extras['last_obs']
+            last_values = replay_values(last['obs'], last.get('states'), extras['last_rnn_states'], group)
             mb_values = mb_values.reshape(*mb_obs.shape[:2], *mb_values.shape[1:])
             mb_values = torch.cat([mb_values, last_values.unsqueeze(0)], dim=0)
 
@@ -1139,10 +1142,6 @@ class A2CBase(BaseAlgorithm):
             new_batch_dict['returns'] = filter_leader(new_batch_dict['returns'], len(batch_dict['returns']), repeat_idxs, num_blocks)
             new_batch_dict['values'] = filter_leader(new_batch_dict['values'], len(batch_dict['values']), repeat_idxs, num_blocks)
         
-        # reset obs and last obs in extras
-        extras['obs'][:,:, -self.intr_reward_coef_embd.shape[-1]:] = self.intr_reward_coef_embd
-        extras['last_obs']['obs'][:,-self.intr_reward_coef_embd.shape[-1]:] = self.intr_reward_coef_embd
-
         return new_batch_dict
 
 
