@@ -7,6 +7,13 @@ import math
 import torch
 from isaaclab.utils.math import quat_apply, quat_from_angle_axis, quat_mul
 
+from simtoolreal_shared.observation_layout import (
+    NUM_FINGERTIPS,
+    NUM_JOINTS,
+    NUM_KEYPOINTS,
+    OBS_FIELD_SIZES,
+    field_sizes,
+)
 from simtoolreal_shared.task_progress import KEYPOINT_CORNERS
 
 # ----------------------------------------------------------------------------
@@ -14,50 +21,28 @@ from simtoolreal_shared.task_progress import KEYPOINT_CORNERS
 # ----------------------------------------------------------------------------
 
 
-NUM_JOINTS: int = 29
-NUM_FINGERTIPS: int = 5
-NUM_KEYPOINTS: int = 4
-
-# Policy was trained against the palm center, not the raw wrist body.
+# Original KUKA/Sharpa offsets. Wuji uses the installed geometry instead.
 PALM_CENTER_OFFSET: tuple[float, float, float] = (-0.0, -0.02, 0.16)
 
 # Shift fingertip body origins to the approximate pad centers.
 FINGERTIP_OFFSET: tuple[float, float, float] = (0.02, 0.002, 0.0)
 
-OBS_FIELD_SIZES: dict[str, int] = {
-    "joint_pos": NUM_JOINTS,
-    "joint_vel": NUM_JOINTS,
-    "prev_action_targets": NUM_JOINTS,
-    "palm_pos": 3,
-    "palm_rot": 4,
-    "palm_vel": 6,
-    "object_rot": 4,
-    "object_vel": 6,
-    "fingertip_pos_rel_palm": 3 * NUM_FINGERTIPS,  # 15
-    "keypoints_rel_palm": 3 * NUM_KEYPOINTS,  # 12
-    "keypoints_rel_goal": 3 * NUM_KEYPOINTS,  # 12
-    "object_scales": 3,
-    "closest_keypoint_max_dist": 1,
-    "closest_fingertip_dist": NUM_FINGERTIPS,  # 5
-    "lifted_object": 1,
-    "progress": 1,
-    "successes": 1,
-    "reward": 1,
-}
-
 
 def compute_obs_dim(field_list, num_joints: int = NUM_JOINTS) -> int:
-    """Return total tensor dim for an ordered list of obs field names."""
-    joint_fields = ("joint_pos", "joint_vel", "prev_action_targets")
-    return sum(num_joints if f in joint_fields else OBS_FIELD_SIZES[f] for f in field_list)
+    """Return total tensor dimension for an ordered list of observation fields."""
+    sizes = field_sizes(num_joints)
+    return sum(sizes[f] for f in field_list)
 
 
-def _stack_obs_dict(obs_dict: dict[str, torch.Tensor], field_list) -> torch.Tensor:
-    """Concatenate named tensors in config order."""
-    return torch.cat(
-        [obs_dict[f].reshape(obs_dict[f].shape[0], -1) for f in field_list],
-        dim=-1,
-    )
+def _stack_obs_dict(obs_dict: dict[str, torch.Tensor], fields: dict[str, int]) -> torch.Tensor:
+    """Check column widths before concatenation. No GPU synchronization."""
+    columns = []
+    for name, width in fields.items():
+        data = obs_dict[name].flatten(1)
+        if data.shape[1] != width:
+            raise ValueError(f"{name} requires {width} columns, received {data.shape[1]}")
+        columns.append(data)
+    return torch.cat(columns, dim=-1)
 
 
 # ----------------------------------------------------------------------------
@@ -78,15 +63,21 @@ def _perturb_quat(q_xyzw: torch.Tensor, max_deg: float) -> torch.Tensor:
     return quat_mul(dq, q_xyzw)
 
 
+def _canonical_quat(q: torch.Tensor) -> torch.Tensor:
+    """Match SciPy's canonical xyzw even for half turns with w = 0."""
+    x, y, z, w = q.unbind(dim=-1)
+    first = torch.where(w != 0, w, torch.where(x != 0, x, torch.where(y != 0, y, z)))
+    return torch.where(first[:, None] < 0, -q, q)
+
+
 def _apply_local_offset(
     pos_w: torch.Tensor,
     rot_xyzw: torch.Tensor,
-    offset: tuple[float, float, float],
+    offset: torch.Tensor,
     batch_shape: tuple[int, ...],
 ) -> torch.Tensor:
     """Apply one local-frame offset to batched world poses."""
-    offset_t = torch.as_tensor(offset, device=pos_w.device, dtype=pos_w.dtype)
-    offset_t = offset_t.expand(*batch_shape, 3)
+    offset_t = offset.expand(*batch_shape, 3)
     shifted = quat_apply(
         rot_xyzw.reshape(-1, 4), offset_t.reshape(-1, 3)
     ).reshape(*batch_shape, 3)
@@ -165,7 +156,13 @@ def compute_intermediate_values(env) -> None:
     goal_rot = env.goal_viz.data.root_quat_w.torch
 
     ft_pose = env.robot.data.body_link_pose_w.torch[:, env._fingertip_body_ids, :]
+    # The original Lab task measures distance from the Sharpa link origins.
+    # Wuji has explicit tip frames, distinct from the observed pad surfaces.
     ft_pos = ft_pose[:, :, 0:3] - env_origins.unsqueeze(1)
+    if env._tip_offsets is not None:
+        ft_pos = _apply_local_offset(
+            ft_pos, ft_pose[:, :, 3:7], env._tip_offsets, (env.num_envs, NUM_FINGERTIPS)
+        )
     env._curr_fingertip_distances = torch.norm(
         ft_pos - obj_pos.unsqueeze(1), dim=-1
     )  # (N, 5)
@@ -250,9 +247,17 @@ def build_observations(env) -> dict[str, torch.Tensor]:
     palm_vel = env.robot.data.body_com_vel_w.torch[:, env._palm_body_id, :]
 
     palm_center_pos_w = _apply_local_offset(
-        palm_pos_w, palm_rot, PALM_CENTER_OFFSET, (env.num_envs,)
+        palm_pos_w, palm_rot, env._palm_offset, (env.num_envs,)
     )
     palm_pos = palm_center_pos_w - env_origins
+    if env._palm_rotation is not None:
+        # The measured palm centre moves with Link7_L. Transport the
+        # velocity from its centre of mass without rotating the task axes.
+        com = env.robot.data.body_com_pose_b.torch[:, env._palm_body_id, :3]
+        lever = quat_apply(palm_rot, env._palm_offset - com)
+        omega = palm_vel[:, 3:]
+        palm_vel = torch.cat((palm_vel[:, :3] + torch.linalg.cross(omega, lever), omega), dim=1)
+        palm_rot = _canonical_quat(quat_mul(palm_rot, env._palm_rotation.expand_as(palm_rot)))
 
     ft_pose = env.robot.data.body_link_pose_w.torch[:, env._fingertip_body_ids, :]  # (N, 5, 7)
     ft_body_pos_w = ft_pose[:, :, 0:3]
@@ -261,7 +266,7 @@ def build_observations(env) -> dict[str, torch.Tensor]:
     ft_pos_w = _apply_local_offset(
         ft_body_pos_w,
         ft_body_rot_w,
-        FINGERTIP_OFFSET,
+        env._pad_offsets,
         (env.num_envs, NUM_FINGERTIPS),
     )
 
@@ -279,10 +284,18 @@ def build_observations(env) -> dict[str, torch.Tensor]:
     else:
         noisy_obj_pos, noisy_obj_rot, noisy_obj_vel = obj_pos, obj_rot, obj_vel
 
-    kp_offsets = env._keypoint_offsets * env._object_scale_multiplier.unsqueeze(1)
-    obj_kp = _keypoints_world(obj_pos, obj_rot, kp_offsets)
-    goal_kp = _keypoints_world(goal_pos, goal_rot, kp_offsets)
-    noisy_obj_kp = _keypoints_world(noisy_obj_pos, noisy_obj_rot, kp_offsets)
+    wuji = env.robot_profile.name == "m6s-wuji"
+    if wuji:
+        obj_rot = _canonical_quat(obj_rot)
+        noisy_obj_rot = _canonical_quat(noisy_obj_rot)
+
+    # Both observed poses use the same estimated box. The Wuji critic
+    # sees the true box. Keep the original Sharpa critic's scale noise.
+    observed_offsets = env._keypoint_offsets * env._object_scale_multiplier.unsqueeze(1)
+    critic_offsets = env._keypoint_offsets if wuji else observed_offsets
+    obj_kp = _keypoints_world(obj_pos, obj_rot, critic_offsets)
+    goal_kp = _keypoints_world(goal_pos, goal_rot, critic_offsets)
+    noisy_obj_kp = _keypoints_world(noisy_obj_pos, noisy_obj_rot, observed_offsets)
 
     # Optional per-env yaw noise on the observed goal (world +Z about goal_pos).
     goal_yaw_obs_noise = getattr(env, "goal_yaw_obs_noise", None)
@@ -292,7 +305,9 @@ def build_observations(env) -> dict[str, torch.Tensor]:
         ).unsqueeze(0).expand(env.num_envs, -1)
         yaw_q = quat_from_angle_axis(goal_yaw_obs_noise, z_axis)
         noisy_goal_rot = quat_mul(yaw_q, goal_rot)
-        noisy_goal_kp = _keypoints_world(goal_pos, noisy_goal_rot, kp_offsets)
+        noisy_goal_kp = _keypoints_world(goal_pos, noisy_goal_rot, observed_offsets)
+    elif wuji:
+        noisy_goal_kp = _keypoints_world(goal_pos, goal_rot, observed_offsets)
     else:
         noisy_goal_kp = goal_kp
 
@@ -319,7 +334,7 @@ def build_observations(env) -> dict[str, torch.Tensor]:
         "fingertip_pos_rel_palm": fingertip_pos_rel_palm,
         "keypoints_rel_palm": keypoints_rel_palm_clean,
         "keypoints_rel_goal": keypoints_rel_goal_clean,
-        "object_scales": object_scales_obs,
+        "object_scales": env._object_scale_per_env if wuji else object_scales_obs,
         "closest_keypoint_max_dist": env._closest_keypoint_max_dist.unsqueeze(-1),
         "closest_fingertip_dist": env._closest_fingertip_dist,
         "lifted_object": env._lifted_object.float().unsqueeze(-1),
@@ -329,6 +344,7 @@ def build_observations(env) -> dict[str, torch.Tensor]:
     }
 
     obs_noisy = dict(obs_clean)
+    obs_noisy["object_scales"] = object_scales_obs
     obs_noisy["object_rot"] = noisy_obj_rot
     obs_noisy["object_vel"] = noisy_obj_vel
     obs_noisy["keypoints_rel_palm"] = keypoints_rel_palm_noisy
@@ -338,8 +354,8 @@ def build_observations(env) -> dict[str, torch.Tensor]:
             joint_vel + torch.randn_like(joint_vel) * dr.joint_velocity_obs_noise_std
         )
 
-    state_tensor = _stack_obs_dict(obs_clean, env.cfg.obs.state_list)
-    policy_tensor = _stack_obs_dict(obs_noisy, env.cfg.obs.obs_list)
+    state_tensor = _stack_obs_dict(obs_clean, env.observation_layout.critic)
+    policy_tensor = _stack_obs_dict(obs_noisy, env.observation_layout.actor)
 
     if dr.use_obs_delay:
         policy_tensor = _apply_obs_delay(env, policy_tensor)
