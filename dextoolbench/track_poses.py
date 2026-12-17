@@ -37,6 +37,7 @@ WEIGHTS = {
 
 def _verify_mesh(work: Path, T_W_H: np.ndarray) -> dict:
     import trimesh
+    from trimesh.visual import TextureVisuals
 
     original = work / "reconstruction/mesh"
     full = work / FULL_MESH
@@ -51,6 +52,8 @@ def _verify_mesh(work: Path, T_W_H: np.ndarray) -> dict:
     if (
         not is_rigid_transform(T_W_H)
         or not np.array_equal(raw.faces, mesh.faces)
+        or not isinstance(raw.visual, TextureVisuals)
+        or not isinstance(mesh.visual, TextureVisuals)
         or not np.array_equal(raw.visual.uv, mesh.visual.uv)
         or raw.vertices.shape != mesh.vertices.shape
         or not np.allclose(
@@ -61,8 +64,64 @@ def _verify_mesh(work: Path, T_W_H: np.ndarray) -> dict:
     return materials
 
 
+def mesh_source_record(work: Path) -> dict:
+    """Fingerprint the donor version and all files consumed as the tool asset."""
+    files = [
+        work / "sources.json",
+        work / "demo/masks/segment.json",
+        work / "reconstruction/reconstruction.json",
+        *sorted((work / "reconstruction/mesh").glob("*")),
+        *sorted((work / FULL_MESH.parent).rglob("*")),
+        work / "mesh/grasp_box.json",
+    ]
+    hashes = {}
+    for path in files:
+        if path.resolve() != path or path.is_symlink():
+            raise ValueError(f"Linked asset input: {path}")
+        if path.is_dir():
+            continue
+        hashes[str(path.relative_to(work))] = sha256(path)
+    if str(FULL_MESH) not in hashes:
+        raise ValueError(f"Missing full tool mesh in {work}")
+    return {
+        "task": "/".join(work.parts[-4:-1]),
+        "version": work.name,
+        "sha256": hashes,
+    }
+
+
+def reconstruction_source(work: Path) -> Path:
+    """Resolve an independently reconstructed asset shared by the two demos."""
+    work = work.absolute()
+    asset = work / "mesh_source.json"
+    if not asset.exists():
+        return work
+    if asset.is_symlink():
+        raise ValueError(f"Linked reconstruction source record: {asset}")
+    record = json.loads(asset.read_text())
+    task = "/".join(work.parts[-4:-1])
+    donor = work.parents[3] / record["task"] / record["version"]
+    if (
+        donor == work
+        or donor.resolve() != donor
+        or record["task"] not in TASKS
+        or record["task"].rsplit("/", 1)[0] != task.rsplit("/", 1)[0]
+        or record["version"] in ("", ".", "..")
+        or Path(record["version"]).name != record["version"]
+        or donor.joinpath("mesh_source.json").exists()
+        or (work / "mesh").exists()
+    ):
+        raise ValueError(
+            f"Expected a reconstructed asset of the same tool instance: {asset}"
+        )
+    if mesh_source_record(donor) != record:
+        raise ValueError(f"Changed asset in its reconstruction source: {donor}")
+    return donor
+
+
 def tracking_inputs(work: Path) -> dict:
     """Verify the working frames against the manifest without reading reference poses."""
+    work = work.absolute()
     for folder in ("demo", "mesh", "reconstruction"):
         root = work / folder
         for path in (root, *root.rglob("*")):
@@ -86,6 +145,24 @@ def tracking_inputs(work: Path) -> dict:
     segment = work / "demo/masks/segment.json"
     if masks["frame"] != raw["first_frame"] or masks["size_wh"] != raw["size_wh"]:
         raise ValueError(f"First mask frame or size differs: {segment}")
+    inputs = {
+        **raw,
+        "sources_sha256": sha256(work / "sources.json"),
+        "segmentation_sha256": sha256(segment),
+        "initial_mask_sha256": masks["sha256"]["frame_0000.png"],
+    }
+    origin = reconstruction_source(work)
+    if origin != work:
+        donor_inputs = tracking_inputs(origin)
+        return {
+            **inputs,
+            "tool_frame": donor_inputs["tool_frame"],
+            "mesh_sha256": donor_inputs["mesh_sha256"],
+            "material_sha256": donor_inputs["material_sha256"],
+            "mesh_source_sha256": sha256(work / "mesh_source.json"),
+            "mesh_source_task": donor_inputs["task"],
+            "mesh_source_segmentation_sha256": donor_inputs["segmentation_sha256"],
+        }
     reconstruction = work / "reconstruction/reconstruction.json"
     model = json.loads(reconstruction.read_text())
     _, mask, depth, _ = read_first_frame(work / "demo")
@@ -94,7 +171,7 @@ def tracking_inputs(work: Path) -> dict:
         "depth_unit": raw["depth_unit"],
         "depth_median_m": float(np.median(depth[mask & (depth > 0)])),
         "K_px": raw["K"],
-        "segmentation_sha256": sha256(segment),
+        "segmentation_sha256": inputs["segmentation_sha256"],
         "mesh_sha256": sha256(work / "reconstruction/mesh/mesh.obj"),
     }.items():
         if model.get(key) != expected:
@@ -112,13 +189,10 @@ def tracking_inputs(work: Path) -> dict:
     ):
         raise ValueError(f"Mesh or tool frame differs from {grasp}")
     return {
-        **raw,
-        "sources_sha256": sha256(work / "sources.json"),
+        **inputs,
         "tool_frame": box["frame"],
         "mesh_sha256": box["mesh_sha256"],
         "material_sha256": _verify_mesh(work, T_W_H),
-        "segmentation_sha256": model["segmentation_sha256"],
-        "initial_mask_sha256": masks["sha256"]["frame_0000.png"],
     }
 
 
@@ -213,6 +287,8 @@ def run_tracking(
     """Publish a complete camera track and replay together under the B version."""
     from dextoolbench.pose_review import replay
 
+    work = work.absolute()
+
     if not run or run in (".", "..") or Path(run).name != run:
         raise ValueError(f"Invalid tracking run name: {run!r}")
     dest = work / "tracking" / run
@@ -220,6 +296,7 @@ def run_tracking(
     if dest.exists() or dest.resolve() != dest.absolute():
         raise FileExistsError(f"Existing or linked tracking output: {dest}")
     inputs = tracking_inputs(work)
+    mesh_path = reconstruction_source(work) / FULL_MESH
     metadata = run_metadata(
         dest,
         [
@@ -239,10 +316,10 @@ def run_tracking(
     with TemporaryDirectory(dir=work) as tmp:
         stage = Path(tmp) / "track"
         stage.mkdir()
-        model = _estimator(foundationpose, work / FULL_MESH, Path(tmp))
+        model = _estimator(foundationpose, mesh_path, Path(tmp))
         poses = track_frames(work / "demo", model, fps=fps)
         print(f"Reprojecting {len(poses['poses_cam'])} camera poses")
-        result = replay(work, poses, stage, lift_frame=lift_frame)
+        result = replay(work, poses, stage, lift_frame=lift_frame, mesh_path=mesh_path)
         result.update(
             inputs=inputs,
             transform="T_C_H",

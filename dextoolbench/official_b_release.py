@@ -1,0 +1,366 @@
+"""Audit the 24 B-phase demonstrations and publish a fixed dataset manifest."""
+
+from __future__ import annotations
+
+import argparse
+import json
+import subprocess
+from pathlib import Path
+
+import numpy as np
+from scipy.spatial.transform import Rotation
+
+from dextoolbench.data_paths import (
+    OFFICIAL_ARCHIVES,
+    OFFICIAL_DATA,
+    OFFICIAL_TRAJECTORIES,
+    WORK_ROOT,
+    check_output,
+)
+from dextoolbench.eval_inputs import resolve_inputs
+from dextoolbench.prepare_sources import TASKS, sha256
+from dextoolbench.reprocess_official import (
+    DEFAULT_VERSION,
+    HAMMER,
+    HAMMER_CALIBRATION,
+    read_json,
+    write_new_json,
+)
+from dextoolbench.track_poses import reconstruction_source, tracking_inputs
+
+
+def check_world_frame(trajectory: dict, camera: dict) -> None:
+    poses = np.asarray(camera["poses_cam"])
+    robot = np.asarray(trajectory["poses_robot"])
+    world = np.asarray(trajectory["poses_world"])
+    calibration = trajectory["calibration"]
+    camera_to_robot = np.asarray(calibration["T_R_C"])
+    robot_to_world = np.asarray(calibration["T_W_R"])
+    offset = np.asarray(calibration["historical_robot_offset_m"])
+    np.testing.assert_allclose(
+        (robot[:, :3] - camera_to_robot[:3, 3] - offset) @ camera_to_robot[:3, :3],
+        poses[:, :3],
+        atol=1e-9,
+        rtol=0,
+        err_msg="Robot positions do not map back to the tracked camera poses",
+    )
+    np.testing.assert_allclose(
+        (world[:, :3] - robot_to_world[:3, 3]) @ robot_to_world[:3, :3],
+        robot[:, :3],
+        atol=1e-9,
+        rtol=0,
+        err_msg="World positions do not map back to the robot poses",
+    )
+    rotations = [
+        Rotation.from_quat(values[:, 3:]).as_matrix()
+        for values in (poses, robot, world)
+    ]
+    np.testing.assert_allclose(
+        camera_to_robot[:3, :3].T @ rotations[1], rotations[0], atol=1e-9, rtol=0
+    )
+    np.testing.assert_allclose(
+        robot_to_world[:3, :3].T @ rotations[2], rotations[1], atol=1e-9, rtol=0
+    )
+    frames = np.asarray(trajectory["goal_frames"])
+    if (
+        frames.ndim != 1
+        or frames.size == 0
+        or frames[0] < 0
+        or frames[-1] >= len(world)
+        or np.any(np.diff(frames) <= 0)
+    ):
+        raise ValueError("Invalid goal frame indices")
+    np.testing.assert_array_equal(trajectory["start_pose"], world[0])
+    np.testing.assert_array_equal(trajectory["goals"], world[frames])
+    timestamps = np.asarray(camera["timestamps_s"])
+    np.testing.assert_array_equal(trajectory["goal_timestamps_s"], timestamps[frames])
+    np.testing.assert_allclose(
+        trajectory["goal_grid_s"],
+        timestamps[frames[0]] + np.arange(len(frames)) / 3,
+        atol=1e-9,
+        rtol=0,
+    )
+    heights = (world[:, :3] - robot_to_world[:3, :3] @ offset)[:, 2]
+    heights -= calibration["table_z_world_m"]
+    recorded = np.asarray(trajectory["height_above_table_m"])
+    np.testing.assert_allclose(heights, recorded, atol=1e-9, rtol=0)
+    crossing = frames[0]
+    if recorded[crossing] < 0.1 - 1e-9 or np.any(recorded[:crossing] > 0.1 + 1e-9):
+        raise ValueError("First goal differs from the first 10 cm crossing")
+
+
+def video_frames(path: Path) -> int:
+    return int(
+        subprocess.check_output(
+            [
+                "ffprobe",
+                "-v",
+                "error",
+                "-select_streams",
+                "v:0",
+                "-show_entries",
+                "stream=nb_frames",
+                "-of",
+                "csv=p=0",
+                path,
+            ],
+            text=True,
+        ).strip()
+    )
+
+
+def verify_task(root: Path, work: Path, task: str, track: Path, path: Path) -> dict:
+    source_path = work / "sources.json"
+    source = read_json(source_path)
+    source_sha = sha256(source_path)
+    official_data = OFFICIAL_DATA / task
+    for name, digest in source["sha256"].items():
+        if sha256(official_data / name) != digest:
+            raise ValueError(f"Official source changed: {task}/{name}")
+
+    poses_path = track / "poses.json"
+    camera = read_json(poses_path)
+    trajectory = read_json(path)
+    asset = reconstruction_source(work)
+    inputs = tracking_inputs(work)
+    if (
+        source["task"] != task
+        or source["version"] != work.name
+        or camera["inputs"] != inputs
+        or trajectory["sources_sha256"] != source_sha
+        or sha256(poses_path) != trajectory["tracking_poses_sha256"]
+        or camera["lost_frames"]
+        or len(camera["poses_cam"]) != source["frame_count"]
+        or camera["inputs"]["mesh_sha256"] != trajectory["mesh_sha256"]
+        or trajectory["sampling_hz"] != 3
+    ):
+        raise ValueError("Source, track or trajectory mismatch")
+    if trajectory.get("mesh_source_sha256") != inputs.get("mesh_source_sha256"):
+        raise ValueError("Trajectory references another shared asset source")
+    calibration = (
+        HAMMER_CALIBRATION
+        if task == HAMMER and work.name == "v1"
+        else work / "calibration/offline.json"
+    )
+    if (
+        sha256(calibration) != trajectory["calibration_sha256"]
+        or read_json(calibration) != trajectory["calibration"]
+    ):
+        raise ValueError("Calibration changed after trajectory export")
+    check_world_frame(trajectory, camera)
+
+    movie = track / "reprojection.mp4"
+    if video_frames(movie) != source["frame_count"]:
+        raise ValueError(f"Missing replay frames: {movie}")
+    rows = json.loads((track / "reprojection.json").read_text())
+    if len(rows) != source["frame_count"] or any(
+        row["frame"] != i or row["loss"] for i, row in enumerate(rows)
+    ):
+        raise ValueError("Incomplete reprojection checks")
+    replay_keyframes = [
+        track / f"frame_{i:04d}.png"
+        for i in (0, camera["lift_frame"], source["frame_count"] - 1)
+    ]
+    tool = asset / "mesh/mesh_handle_frame/mesh_handle_frame_decomposed.urdf"
+    grasp = asset / "mesh/grasp_box.json"
+    evaluation = resolve_inputs(
+        task, object_urdf=tool, grasp_box=grasp, trajectory_path=path, z_offset=0
+    )
+    official = resolve_inputs(task, z_offset=0)
+    official_poses = official_data / "poses.json"
+    reference = np.asarray(json.loads(official_poses.read_text()))
+    robot = np.asarray(trajectory["poses_robot"])
+    if reference.shape != robot.shape:
+        raise ValueError(f"Official pose count or format differs: {official_poses}")
+    position_mm = np.linalg.norm(robot[:, :3] - reference[:, :3], axis=1) * 1000
+    angle_deg = np.rad2deg(
+        (
+            Rotation.from_quat(reference[:, 3:]).inv()
+            * Rotation.from_quat(robot[:, 3:])
+        ).magnitude()
+    )
+    mesh = Path(evaluation.visual_mesh.path)
+
+    def record(path: Path) -> dict:
+        if path.is_relative_to(root):
+            return {"work_path": str(path.relative_to(root)), "sha256": sha256(path)}
+        return {"path": str(path), "sha256": sha256(path)}
+
+    return {
+        "status": "verified",
+        "version": work.name,
+        "asset_task": "/".join(asset.parts[-4:-1]),
+        "asset_version": asset.name,
+        "frame_count": source["frame_count"],
+        "goal_count": len(evaluation.goals),
+        "first_goal_frame": trajectory["goal_frames"][0],
+        "official_goal_count": len(official.goals),
+        "position_mm_start_median_last": [
+            float(position_mm[0]),
+            float(np.median(position_mm)),
+            float(position_mm[-1]),
+        ],
+        "angle_deg_start_median_last": [
+            float(angle_deg[0]),
+            float(np.median(angle_deg)),
+            float(angle_deg[-1]),
+        ],
+        "reprojection_iou_median": float(np.median([row["iou"] for row in rows])),
+        "reprojection_depth_mm_median": float(
+            np.median([row["median_abs_z_mm"] for row in rows])
+        ),
+        "table_z_world_m": trajectory["calibration"]["table_z_world_m"],
+        "table_normal_tilt_deg": trajectory["calibration"].get("table_normal_tilt_deg"),
+        "box_size_m": read_json(grasp)["size_m"],
+        "official_box_size_m": [scale * 0.04 for scale in official.policy_scale],
+        "collision_parts": len(evaluation.collision_meshes),
+        "official_collision_parts": len(official.collision_meshes),
+        "extrinsic_status": trajectory["calibration"]["extrinsic_status"],
+        "files": {
+            "raw_archive": record(
+                OFFICIAL_ARCHIVES / "dextoolbench/data" / f"{task}.zip"
+            ),
+            "source_manifest": record(source_path),
+            "segmentation": record(work / "demo/masks/segment.json"),
+            "reconstruction": record(asset / "reconstruction/reconstruction.json"),
+            **(
+                {"mesh_source": record(work / "mesh_source.json")}
+                if asset != work
+                else {}
+            ),
+            "tool": record(tool),
+            "mesh": record(mesh),
+            "texture": [
+                record(mesh.with_name(name))
+                for name in ("material.mtl", "material_0.png")
+            ],
+            "collision": [
+                record(Path(part.path)) for part in evaluation.collision_meshes
+            ],
+            "grasp_box": record(grasp),
+            "tracking_run": record(track / "run.json"),
+            "tracking": record(poses_path),
+            "reprojection": record(track / "reprojection.json"),
+            "replay": record(movie),
+            "replay_keyframes": [record(frame) for frame in replay_keyframes],
+            "calibration": record(calibration),
+            "trajectory": record(path),
+            "official_poses": record(official_poses),
+            "official_trajectory": record(OFFICIAL_TRAJECTORIES / f"{task}.json"),
+            "official_tool": record(Path(official.object_urdf.path)),
+            "official_grasp_scales": record(Path(official.grasp_box.path)),
+            "simulation_table": record(Path(evaluation.table_urdf.path)),
+        },
+    }
+
+
+def audit(root: Path, tasks: list[str], version: str, versions: dict) -> dict:
+    results = {}
+    for task in tasks:
+        work = (
+            root
+            / "B/derived"
+            / task
+            / versions.get(task, "v1" if task == HAMMER else version)
+        )
+        track = (
+            work
+            / "tracking"
+            / ("fp-03" if task == HAMMER and work.name == "v1" else "fp-01")
+        )
+        path = work / "trajectories/world-01.json"
+        if not work.exists():
+            results[task] = {"status": "not_started"}
+            continue
+        if not path.is_file():
+            poses = track / "poses.json"
+            result = {
+                "status": "incomplete",
+                "version": work.name,
+                "published_stages": [
+                    name
+                    for name in (
+                        "demo",
+                        "demo/masks",
+                        "reconstruction",
+                        "orbit",
+                        "mesh",
+                        "mesh_source.json",
+                        "tracking",
+                    )
+                    if (work / name).exists()
+                ],
+            }
+            if poses.is_file():
+                losses = read_json(poses)["lost_frames"]
+                result["tracking_lost_frames"] = len(losses)
+                if losses:
+                    result["first_tracking_loss"] = losses[0]
+                    result["status"] = "failed"
+            results[task] = result
+            continue
+        try:
+            results[task] = verify_task(root, work, task, track, path)
+        except (
+            AssertionError,
+            ValueError,
+            OSError,
+            KeyError,
+            subprocess.CalledProcessError,
+        ) as error:
+            results[task] = {
+                "status": "failed",
+                "version": work.name,
+                "reason": str(error),
+            }
+    return {
+        "phase": "B",
+        "complete": set(results) == set(TASKS)
+        and all(row["status"] == "verified" for row in results.values()),
+        "tasks": results,
+    }
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--root", type=Path, default=WORK_ROOT)
+    parser.add_argument("--version", default=DEFAULT_VERSION)
+    parser.add_argument(
+        "--version-map", type=Path, help="JSON task-to-version overrides."
+    )
+    parser.add_argument("--task", action="append", choices=TASKS)
+    parser.add_argument("--publish", metavar="DATASET_VERSION")
+    args = parser.parse_args()
+    try:
+        versions = read_json(args.version_map) if args.version_map else {}
+    except (OSError, ValueError) as error:
+        parser.error(str(error))
+    if not isinstance(versions, dict) or versions.keys() - set(TASKS):
+        parser.error("Version map must be an object keyed by known DexToolBench tasks")
+    for name in (args.version, args.publish, *versions.values()):
+        if name is not None and (
+            not isinstance(name, str)
+            or name in ("", ".", "..")
+            or Path(name).name != name
+        ):
+            parser.error("Expected a single version directory name")
+    root = args.root.absolute()
+    report = audit(root, args.task or TASKS, args.version, versions)
+    if args.publish is None:
+        print(json.dumps(report, indent=2, allow_nan=False))
+        return
+    if not report["complete"]:
+        parser.error(
+            "B dataset is incomplete. Run without --publish to inspect the audit."
+        )
+    path = root / "B/datasets" / f"{args.publish}.json"
+    try:
+        check_output(path, root / "B/derived")
+        write_new_json(path, {"dataset_version": args.publish, **report})
+    except (OSError, ValueError) as error:
+        parser.error(str(error))
+    print(path)
+
+
+if __name__ == "__main__":
+    main()

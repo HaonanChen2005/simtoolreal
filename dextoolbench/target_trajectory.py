@@ -16,6 +16,7 @@ from dextoolbench.data_paths import check_output
 from dextoolbench.mesh_geometry import is_rigid_transform
 from dextoolbench.prepare_sources import sha256
 from dextoolbench.reconstruct_mesh import FULL_MESH
+from dextoolbench.track_poses import reconstruction_source
 
 SAMPLING_HZ = 3
 LIFT_M = 0.10
@@ -62,9 +63,11 @@ def export_trajectory(tracking: Path, calibration_path: Path, name: str) -> Path
         "task": "/".join(work.parts[-4:-1]),
         "version": work.name,
         "sources_sha256": hashlib.sha256(source_bytes).hexdigest(),
-        "mesh_sha256": sha256(work / FULL_MESH),
+        "mesh_sha256": sha256(reconstruction_source(work) / FULL_MESH),
         "tool_frame": "H",
     }
+    if (work / "mesh_source.json").is_file():
+        identity["mesh_source_sha256"] = sha256(work / "mesh_source.json")
     for key, expected in identity.items():
         if camera["inputs"].get(key) != expected:
             raise ValueError(f"{poses_path}: expected {key}={expected}")

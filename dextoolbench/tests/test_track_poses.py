@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import shutil
 
 import numpy as np
 import pytest
@@ -121,6 +122,34 @@ def test_camera_tracking_identifies_the_complete_handle_frame_mesh(reconstructed
     assert data["initial_mask_sha256"] == sha256(
         reconstructed / "demo/masks/frame_0000.png"
     )
+
+
+def test_two_demo_tracks_can_use_one_versioned_asset(reconstructed, tmp_path):
+    from dextoolbench.prepare_sources import sha256
+    from dextoolbench.track_poses import mesh_source_record, tracking_inputs
+
+    task = "hammer/claw_hammer/swing_side"
+    official = tmp_path / "official"
+    shutil.copytree(official / "hammer/claw_hammer/swing_down", official / task)
+    other = prepare_demo(official, tmp_path / "work", task, "v1")
+    masks = other / "demo/masks"
+    shutil.copytree(reconstructed / "demo/masks", masks)
+    record_path = masks / "segment.json"
+    segment = json.loads(record_path.read_text())
+    segment["sources_sha256"] = sha256(other / "sources.json")
+    record_path.write_text(json.dumps(segment))
+    record = mesh_source_record(reconstructed)
+    (other / "mesh_source.json").write_text(json.dumps(record))
+
+    recipient = tracking_inputs(other)
+    assert recipient["task"] == task
+    assert recipient["mesh_source_task"] == "hammer/claw_hammer/swing_down"
+    assert recipient["segmentation_sha256"] == sha256(record_path)
+    assert recipient["mesh_sha256"] == tracking_inputs(reconstructed)["mesh_sha256"]
+
+    (reconstructed / "mesh/grasp_box.json").write_text("{}")
+    with pytest.raises(ValueError, match="Changed asset"):
+        tracking_inputs(other)
 
 
 @pytest.mark.parametrize(

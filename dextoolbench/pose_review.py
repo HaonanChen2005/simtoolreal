@@ -105,13 +105,20 @@ def _overlay(rgb, mask, hit, i, time_s, measurements):
         )
 
 
-def replay(work: Path, result: dict, out: Path, *, lift_frame: int) -> dict:
+def replay(
+    work: Path,
+    result: dict,
+    out: Path,
+    *,
+    lift_frame: int,
+    mesh_path: Path | None = None,
+) -> dict:
     """Record all projections. Keep time slots and never interpolate failed poses."""
     demo = work / "demo"
     K = np.loadtxt(demo / "cam_K.txt")
     with Image.open(demo / "rgb/frame_0000.png") as image:
         w, h = image.size
-    camera = CameraView(work / FULL_MESH, K, (h, w))
+    camera = CameraView(mesh_path or work / FULL_MESH, K, (h, w))
     poses = result["poses_cam"].copy()
     losses = {row["frame"]: row["reason"] for row in result["lost_frames"]}
     measurements = []

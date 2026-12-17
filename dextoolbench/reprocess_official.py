@@ -1,0 +1,227 @@
+"""Run the B-phase stages for one official RGB-D demonstration."""
+
+from __future__ import annotations
+
+import argparse
+import json
+import os
+import subprocess
+from pathlib import Path
+from tempfile import TemporaryDirectory
+
+import numpy as np
+from PIL import Image
+
+from dextoolbench.data_paths import OFFICIAL_DATA, REPO, WORK_ROOT, check_output
+from dextoolbench.prepare_sources import TASKS, sha256
+from dextoolbench.target_trajectory import export_trajectory
+from dextoolbench.track_poses import (
+    mesh_source_record,
+    reconstruction_source,
+    tracking_inputs,
+)
+
+HAMMER = "hammer/claw_hammer/swing_down"
+HAMMER_CALIBRATION = REPO / "dextoolbench/calibration/claw_hammer_swing_down.json"
+PROMPTS = REPO / "dextoolbench/prompts/issue09"
+DEFAULT_VERSION = "b09-v1"
+
+
+def read_json(path: Path) -> dict:
+    return json.loads(path.read_text())
+
+
+def write_new_json(path: Path, record: dict) -> None:
+    if path.parent.resolve() != path.parent.absolute():
+        raise ValueError(f"Linked output directory: {path.parent}")
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with TemporaryDirectory(dir=path.parent) as tmp:
+        draft = Path(tmp) / path.name
+        draft.write_text(json.dumps(record, indent=2, allow_nan=False) + "\n")
+        os.link(draft, path)
+
+
+def calibration_for(work: Path, roi: list[int]) -> dict:
+    """Measure the visible support from raw depth in the retained offline frame."""
+    reference = read_json(HAMMER_CALIBRATION)
+    manifest = work / "sources.json"
+    source = read_json(manifest)
+    depth_path = work / "demo/depth/frame_0000.png"
+    depth_sha = sha256(depth_path)
+    if source["sha256"]["depth/frame_0000.png"] != depth_sha:
+        raise ValueError(f"Changed depth: {depth_path}")
+    depth = np.asarray(Image.open(depth_path), dtype=float) / 1000
+    height, width = depth.shape
+    left, top, right, bottom = roi
+    if not (0 <= left < right <= width and 0 <= top < bottom <= height):
+        raise ValueError(f"Support ROI outside first frame: {roi}")
+    v, u = np.mgrid[top:bottom, left:right]
+    z = depth[v, u]
+    valid = z > 0
+    if np.count_nonzero(valid) < 30:
+        raise ValueError(f"Insufficient valid support depth: {roi}")
+    rays = np.column_stack((u[valid], v[valid], np.ones(np.count_nonzero(valid))))
+    points = rays @ np.linalg.inv(source["K"]).T * z[valid, None]
+    world_from_camera = np.asarray(reference["T_W_R"]) @ reference["T_R_C"]
+    heights = points @ world_from_camera[2, :3] + world_from_camera[2, 3]
+    normal = np.linalg.svd(points - points.mean(0), full_matrices=False)[2][-1]
+    tilt = np.rad2deg(np.arccos(np.clip(abs(normal @ world_from_camera[2, :3]), 0, 1)))
+    return {
+        **reference,
+        "task": source["task"],
+        "sources_sha256": sha256(manifest),
+        "table_source": "Median world z of first-frame depth in the selected support ROI. Right and bottom boundaries are exclusive.",
+        "table_depth_sha256": depth_sha,
+        "table_roi_xyxy_px": roi,
+        "table_z_world_m": float(np.median(heights)),
+        "table_height_p05_p95_m": np.percentile(heights, [5, 95]).tolist(),
+        "table_normal_tilt_deg": float(tilt),
+        "table_valid_depth_pixels": len(heights),
+    }
+
+
+def reprocess(
+    root: Path,
+    task: str,
+    version: str,
+    prompt_path: Path,
+    stage: str,
+    donor: Path | None,
+) -> None:
+    work = root / "B/derived" / task / version
+    check_output(work, root / "B/datasets")
+    if work.resolve() != work.absolute():
+        raise ValueError(f"Linked work directory: {work}")
+    prompts = read_json(prompt_path)
+    if prompts["task"] != task:
+        raise ValueError(f"{prompt_path}: expected {task}")
+    first_rgb = prompts.get("first_rgb_file", "frame_0000.jpg")
+    if first_rgb not in ("frame_0000.jpg", "frame_0000.png"):
+        raise ValueError(f"Expected a first-frame RGB file: {first_rgb}")
+    if "first_rgb_sha256" in prompts and (
+        sha256(OFFICIAL_DATA / task / "rgb" / first_rgb) != prompts["first_rgb_sha256"]
+    ):
+        raise ValueError(f"{prompt_path}: prompts apply to different first-frame bytes")
+    common = ["--task", task, "--version", version, "--root", str(root)]
+
+    if stage == "parts" and donor is not None:
+        asset = work / "mesh_source.json"
+        if not (work / "demo/masks/segment.json").is_file() or (work / "mesh").exists():
+            raise ValueError(
+                "Prepare independent demo masks and use an empty mesh destination"
+            )
+        if reconstruction_source(donor) != donor:
+            raise ValueError(f"Expected a reconstructed donor: {donor}")
+        donor_inputs = tracking_inputs(donor)
+        if (
+            donor == work
+            or donor_inputs["task"].rsplit("/", 1)[0] != task.rsplit("/", 1)[0]
+        ):
+            raise ValueError(
+                f"Expected a different demo of the same tool instance: {donor}"
+            )
+        if asset.exists():
+            if reconstruction_source(work) != donor:
+                raise ValueError(f"Different asset source: {asset}")
+        else:
+            write_new_json(asset, mesh_source_record(donor))
+        return
+
+    if stage in ("vision", "parts"):
+        if stage == "parts" and "orbit_first_rgb_sha256" in prompts:
+            orbit_first_rgb = work / "orbit/rgb/frame_0000.png"
+            if sha256(orbit_first_rgb) != prompts["orbit_first_rgb_sha256"]:
+                raise ValueError(
+                    f"{prompt_path}: part prompts apply to a different orbit"
+                )
+        steps = ("object", "reconstruct", "render") if stage == "vision" else ("parts",)
+        if donor is not None:
+            steps = ("object",)
+        stage_dirs = {
+            "object": "demo/masks",
+            "reconstruct": "reconstruction",
+            "render": "orbit",
+            "parts": "mesh",
+        }
+        for step in steps:
+            output = work / stage_dirs[step]
+            if not output.exists():
+                subprocess.run(
+                    [REPO / "scripts/mesh.sh", step, *common, "--prompts", prompt_path],
+                    check=True,
+                )
+            for part in {"object": ("object",), "parts": ("handle", "head")}.get(
+                step, ()
+            ):
+                masks = output if part == "object" else output / f"{part}_masks"
+                if (
+                    read_json(masks / "segment.json")["points_xy_label"]
+                    != prompts[part]
+                ):
+                    raise ValueError(
+                        f"Different prompts used for {masks}. Select a new version."
+                    )
+        return
+
+    if stage == "track":
+        subprocess.run(
+            [
+                REPO / "scripts/track_poses.sh",
+                *common,
+                "--run",
+                "fp-01",
+                "--lift-frame",
+                str(prompts["lift_frame"]),
+            ],
+            check=True,
+        )
+        return
+
+    calibration = work / "calibration/offline.json"
+    record = calibration_for(work, prompts["table_roi_xyxy_px"])
+    if calibration.exists():
+        if read_json(calibration) != record:
+            raise ValueError(f"Different support evidence: {calibration}")
+    else:
+        write_new_json(calibration, record)
+    print(export_trajectory(work / "tracking/fp-01", calibration, "world-01"))
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("stage", choices=("vision", "parts", "track", "export"))
+    parser.add_argument("--task", required=True, choices=TASKS)
+    parser.add_argument("--version", default=DEFAULT_VERSION)
+    parser.add_argument("--root", type=Path, default=WORK_ROOT)
+    parser.add_argument("--prompts", type=Path)
+    parser.add_argument("--asset-task", choices=TASKS)
+    parser.add_argument("--asset-version")
+    args = parser.parse_args()
+    for version in (args.version, args.asset_version):
+        if version is not None and (
+            version in ("", ".", "..") or Path(version).name != version
+        ):
+            parser.error("Expected a single version directory name")
+    root = args.root.absolute()
+    donor = None
+    if args.asset_task:
+        version = args.asset_version or (
+            "v1" if args.asset_task == HAMMER else args.version
+        )
+        donor = root / "B/derived" / args.asset_task / version
+    prompt_path = args.prompts or PROMPTS / f"{args.task}.json"
+    try:
+        reprocess(
+            root,
+            args.task,
+            args.version,
+            prompt_path.resolve(),
+            args.stage,
+            donor,
+        )
+    except (OSError, ValueError, KeyError, subprocess.CalledProcessError) as error:
+        parser.error(str(error))
+
+
+if __name__ == "__main__":
+    main()
