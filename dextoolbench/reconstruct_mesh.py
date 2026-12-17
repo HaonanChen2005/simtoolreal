@@ -1,4 +1,4 @@
-"""Reconstruct a metric tool mesh and grasp box from an independent B demo."""
+"""Reconstruct a metric tool mesh and grasp box from an independent RGB-D demo."""
 
 from __future__ import annotations
 
@@ -672,13 +672,24 @@ def main():
         metavar="CATEGORY/TOOL/TASK",
     )
     parser.add_argument("--root", type=Path, default=WORK_ROOT)
+    parser.add_argument("--recording", type=Path, help="Use one sealed C recording.")
     parser.add_argument("--version", default="v1")
     parser.add_argument("--tools", type=Path, default=REPO / ".cache/issue04")
     parser.add_argument("--prompts", type=Path)
     parser.add_argument("--bake-view-size", type=int, choices=(512, 1024), default=1024)
     args = parser.parse_args()
     tools = args.tools.resolve()
-    if args.stage in ("object", "parts"):
+    if args.recording:
+        from dextoolbench.reprocess_local import local_prompts, prepare_local
+
+        if args.stage == "review":
+            parser.error("Use the local review to avoid comparison against B geometry")
+        work = prepare_local(args.recording, args.version)
+        if args.stage in ("object", "parts"):
+            if args.prompts is None:
+                parser.error("Select --prompts for this recording")
+            prompts = local_prompts(work, args.prompts, parts=args.stage == "parts")
+    elif args.stage in ("object", "parts"):
         path = (
             args.prompts
             or Path(__file__).parent / "prompts/claw_hammer_swing_down.json"
@@ -686,7 +697,8 @@ def main():
         prompts = json.loads(path.read_text())
         if prompts["task"] != args.task:
             parser.error(f"Select --prompts for {args.task}")
-    work = prepare_demo(OFFICIAL_DATA, args.root, args.task, args.version)
+    if not args.recording:
+        work = prepare_demo(OFFICIAL_DATA, args.root, args.task, args.version)
     demo = work / "demo"
     if args.stage == "object":
         segment(tools, demo, demo / "masks", prompts["object"])

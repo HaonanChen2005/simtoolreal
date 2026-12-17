@@ -7,13 +7,11 @@ import json
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
-import cv2
 import numpy as np
 from scipy.spatial import cKDTree
 from scipy.spatial.transform import Rotation
 
 from dextoolbench.data_paths import WORK_ROOT, check_output
-from dextoolbench.pose_review import CameraView, replay
 from dextoolbench.prepare_sources import TASKS, run_metadata, sha256
 from dextoolbench.reconstruct_mesh import (
     FULL_MESH,
@@ -47,6 +45,8 @@ SETTINGS: dict[str, float | int] = {
 
 
 def _contour(mask):
+    import cv2
+
     binary = mask.astype(np.uint8)
     v, u = np.nonzero(binary - cv2.erode(binary, np.ones((3, 3), np.uint8)))
     smooth = cv2.GaussianBlur(binary.astype(np.float32), (7, 7), 1.5)
@@ -99,6 +99,8 @@ def _edge_constraints(K, directions, mask, depth, edges, signed, z, name):
 
 
 def _fit_frame(view, depth, mask, seed, name, prior):
+    import cv2
+
     if mask.shape != depth.shape or np.count_nonzero(mask & (depth > 0)) < 4:
         raise ValueError(f"Missing masked depth at {name}")
     y, x = np.nonzero(mask)
@@ -174,6 +176,8 @@ def refine_track(demo: Path, mesh: Path, source: dict) -> dict:
     """Fit each frame in both directions from the registered FoundationPose state."""
     if source["lost_frames"] or any(p is None for p in source["poses_cam"]):
         raise ValueError("Refinement cannot fill lost FoundationPose frames")
+    from dextoolbench.pose_review import CameraView
+
     _, _, first_depth, K = read_first_frame(demo)
     view = CameraView(mesh, K, first_depth.shape)
     poses = source["poses_cam"].copy()
@@ -286,6 +290,8 @@ def refine_tracking(work: Path, *, source_version: str) -> Path:
             "dextoolbench/mesh_geometry.py",
         ],
     )
+    from dextoolbench.pose_review import replay
+
     result = refine_track(work / "demo", mesh, source)
     result["inputs"] = inputs
     result["refinement"] = {

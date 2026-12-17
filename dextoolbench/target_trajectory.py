@@ -36,19 +36,12 @@ def _transform_poses(poses: np.ndarray, matrix: np.ndarray) -> np.ndarray:
     return np.column_stack((positions, orientations.as_quat()))
 
 
-def export_trajectory(tracking: Path, calibration_path: Path, name: str) -> Path:
-    """Publish goals and the full transformed stream alongside the tracking run."""
+def trajectory_record(tracking: Path, calibration_path: Path | None) -> dict:
+    """Build a trajectory without publishing it. C uses the sealed capture calibration."""
     tracking = tracking.resolve()
     if tracking.parent.name != "tracking":
         raise ValueError("Expected a tracking/<run> directory")
     work = tracking.parents[1]
-    if not name or Path(name).name != name or name in (".", ".."):
-        raise ValueError("Use a single trajectory run name")
-    output = work / "trajectories" / f"{name}.json"
-    check_output(output, tracking)
-    if output.parent.is_symlink():
-        raise ValueError(f"Linked trajectory directory: {output.parent}")
-
     poses_path = tracking / "poses.json"
     run = json.loads((tracking / "run.json").read_text())
     pose_bytes = poses_path.read_bytes()
@@ -83,8 +76,45 @@ def export_trajectory(tracking: Path, calibration_path: Path, name: str) -> Path
         if camera.get(field) != expected:
             raise ValueError(f"{poses_path}: expected {field}={expected}")
 
-    calibration_bytes = calibration_path.read_bytes()
-    calibration = json.loads(calibration_bytes)
+    if work.parts[-6:-4] == ("C", "derived"):
+        from dextoolbench.reprocess_local import prepare_local
+
+        if (
+            prepare_local(Path(sources["source"]), work.name, require_existing=True)
+            != work
+        ):
+            raise ValueError("Different source for local trajectory export")
+        if calibration_path is not None:
+            raise ValueError("C requires the sealed recording calibration")
+        for key in ("timestamps_s", "timebase"):
+            if camera.get(key) != sources[key]:
+                raise ValueError(f"Tracking {key} differs from the sealed recording")
+        identity.update(
+            {
+                key: sources[key]
+                for key in (
+                    "stage",
+                    "recording_id",
+                    "batch_id",
+                    "recording_manifest_sha256",
+                    "diagnostic_only",
+                )
+            }
+        )
+        calibration = {
+            **sources["calibration"],
+            "task": identity["task"],
+            "sources_sha256": identity["sources_sha256"],
+            "historical_robot_offset_m": [0.0, 0.0, 0.0],
+        }
+        calibration_bytes = (
+            json.dumps(calibration, indent=2, allow_nan=False) + "\n"
+        ).encode()
+    else:
+        if calibration_path is None or sources.get("stage") == "C":
+            raise ValueError("Expected B calibration and a B working directory")
+        calibration_bytes = calibration_path.read_bytes()
+        calibration = json.loads(calibration_bytes)
     for field, expected in {
         "task": identity["task"],
         "sources_sha256": identity["sources_sha256"],
@@ -139,6 +169,8 @@ def export_trajectory(tracking: Path, calibration_path: Path, name: str) -> Path
     if not crossings.size:
         raise ValueError("Tool origin never exceeds 10 cm above the table")
     first_goal = int(crossings[0])
+    if identity.get("stage") == "C" and first_goal == 0:
+        raise ValueError("Missing the initial pose before the recorded lift")
 
     # The paper's time grid starts at lift-off. Choose the nearest frame at each
     # instant, with an earlier frame winning a tie. Keep the full unsampled stream.
@@ -180,6 +212,23 @@ def export_trajectory(tracking: Path, calibration_path: Path, name: str) -> Path
         "calibration_sha256": hashlib.sha256(calibration_bytes).hexdigest(),
         "calibration": calibration,
     }
+    return result
+
+
+def export_trajectory(tracking: Path, calibration_path: Path, name: str) -> Path:
+    """Publish goals and the full transformed stream alongside the tracking run."""
+    tracking = tracking.resolve()
+    if tracking.parent.name != "tracking":
+        raise ValueError("Expected a tracking/<run> directory")
+    work = tracking.parents[1]
+    if not name or Path(name).name != name or name in (".", ".."):
+        raise ValueError("Use a single trajectory run name")
+    output = work / "trajectories" / f"{name}.json"
+    check_output(output, tracking)
+    if output.parent.is_symlink():
+        raise ValueError(f"Linked trajectory directory: {output.parent}")
+
+    result = trajectory_record(tracking, calibration_path)
     output.parent.mkdir(exist_ok=True)
     with TemporaryDirectory(dir=output.parent) as tmp:
         staged = Path(tmp) / "trajectory.json"

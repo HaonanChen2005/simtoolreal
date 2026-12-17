@@ -1,0 +1,42 @@
+{
+  "task": "hammer/mallet_hammer/swing_down",
+  "recording_manifest_sha256": "a781a82facdace6d02b78f2042bdaa503758ea265332de6d85abcd0762780be3",
+  "first_rgb_sha256": "2a03854bfc4219dd503049926ae83b55aa666eba80a05f518c466c4727a3466d",
+  "object": [
+    [
+      242,
+      241,
+      1
+    ],
+    [
+      417,
+      226,
+      1
+    ]
+  ],
+  "orbit_first_rgb_sha256": "044998826564ef76245a066f5e8155b28ca33792610bc4bd90426cc9b5039a8b",
+  "handle": [
+    [
+      397,
+      110,
+      1
+    ],
+    [
+      400,
+      256,
+      0
+    ]
+  ],
+  "head": [
+    [
+      401,
+      411,
+      1
+    ],
+    [
+      396,
+      111,
+      0
+    ]
+  ]
+}
