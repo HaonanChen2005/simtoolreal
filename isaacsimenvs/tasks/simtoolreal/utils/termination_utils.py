@@ -7,8 +7,10 @@ import torch
 
 def update_tolerance_curriculum(env) -> None:
     """Shrink success tolerance when completed episodes average enough goals."""
-    env._frame_counter += 1
     term = env.cfg.termination
+    if term.eval_success_tolerance is not None:
+        return
+    env._frame_counter += 1
     if env._frame_counter - env._last_curriculum_update >= term.tolerance_curriculum_interval:
         successes = env._prev_episode_successes.float()
         eligible_mask = None
@@ -28,10 +30,6 @@ def update_tolerance_curriculum(env) -> None:
             new_tol = max(min(new_tol, term.success_tolerance), term.target_success_tolerance)
             env._current_success_tolerance = new_tol
             env._last_curriculum_update = env._frame_counter
-
-    # Eval pins the success criterion.
-    if term.eval_success_tolerance is not None:
-        env._current_success_tolerance = float(term.eval_success_tolerance)
 
 
 def compute_terminations(env) -> tuple[torch.Tensor, torch.Tensor]:

@@ -22,7 +22,11 @@ from .utils.obs_utils import (
     build_student_observations,
     compute_intermediate_values,
 )
-from .utils.reset_utils import allocate_state_buffers, reset_env_state, reset_goal_trackers
+from .utils.reset_utils import (
+    allocate_state_buffers,
+    reset_env_state,
+    reset_goal_trackers,
+)
 from .utils.reward_utils import compute_rewards
 from .utils.scene_utils import apply_physx_material_properties, setup_scene
 from .utils.termination_utils import compute_terminations, update_tolerance_curriculum
@@ -75,6 +79,12 @@ class SimToolRealEnv(DirectRLEnv):
     def _apply_action(self) -> None:
         # Called decimation times per policy step; idempotent.
         self.robot.actuators.target_command.set_position_index(value=self._cur_targets)
+
+    @property
+    def success_tolerance(self) -> float:
+        """Active tolerance in metres, before keypoint scaling."""
+        fixed = self.cfg.termination.eval_success_tolerance
+        return self._current_success_tolerance if fixed is None else float(fixed)
 
     def _get_dones(self) -> tuple[torch.Tensor, torch.Tensor]:
         update_tolerance_curriculum(self)
