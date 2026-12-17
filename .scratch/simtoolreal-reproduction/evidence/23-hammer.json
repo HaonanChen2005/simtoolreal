@@ -1,0 +1,324 @@
+{
+  "scope": "sim2sim",
+  "diagnostic_only": true,
+  "task": "hammer/claw_hammer/swing_down",
+  "runtime": {
+    "python": "3.12.14",
+    "isaacsim": "6.2.0.0",
+    "torch": "2.11.0+cu130"
+  },
+  "source": {
+    "selection": {
+      "path": "/home/daisy/Desktop/simtoolreal-integration/outputs/spec-tickets/23/e10-hammer-01/selection.json",
+      "sha256": "95f7193edaf31f53d44073477ef087e5820512fd0e5d76bdf7c9c8d2a708d1f0"
+    },
+    "task": {
+      "path": "/home/daisy/Desktop/simtoolreal-integration/outputs/spec-tickets/23/e10-hammer-01/task.json",
+      "sha256": "4fed98dab402a9be4d69210a0c773d8bb7849d9186bfe6cfa08795479e445c81"
+    },
+    "switch": {
+      "path": "/home/daisy/Desktop/simtoolreal-integration/outputs/spec-tickets/23/e10-hammer-01/switch.json",
+      "sha256": "39b2af1063e12b5eb5dacbeab16cfdc60358bbe21adc11d54046daff3f705912"
+    },
+    "lost": {
+      "path": "/home/daisy/Desktop/simtoolreal-integration/outputs/spec-tickets/23/e10-hammer-01/lost.json",
+      "sha256": "6b7945d613f61f5b75e6a2377c83cad141acbd0d6de35ee35ff11c47914a77d7"
+    },
+    "stale": {
+      "path": "/home/daisy/Desktop/simtoolreal-integration/outputs/spec-tickets/23/e10-hammer-01/stale.json",
+      "sha256": "a7083f08e1b1e0b4842270a44fa6937491c52205ac8dc85c463501fa95efae9a"
+    },
+    "feedback_drop": {
+      "path": "/home/daisy/Desktop/simtoolreal-integration/outputs/spec-tickets/23/e10-hammer-01/feedback_drop.json",
+      "sha256": "4163afbf1806525e353f400c8ff66bdf298c7c4c193999a83ef43751b02e9ff0"
+    },
+    "target_drop": {
+      "path": "/home/daisy/Desktop/simtoolreal-integration/outputs/spec-tickets/23/e10-hammer-01/target_drop.json",
+      "sha256": "34410635c815d923af83597108f6204c635c0fb43dffb620b6ce47ac84fe13fc"
+    },
+    "limit": {
+      "path": "/home/daisy/Desktop/simtoolreal-integration/outputs/spec-tickets/23/e10-hammer-01/limit.json",
+      "sha256": "131c5cf3d72160999d657c7c8eed593a938d7070686a9f11848c7d24dbe77dc1"
+    }
+  },
+  "policy": {
+    "epoch": 10,
+    "frame": 3932160,
+    "group_id": 0,
+    "lineage": {
+      "experiment_id": "m6s-20261218-02",
+      "attempt_id": "m6s-20261218-02"
+    },
+    "actions": 27,
+    "actor": 134,
+    "critic": 156,
+    "training": {
+      "run": {
+        "path": "/home/daisy/Desktop/simtoolreal-integration/outputs/spec-tickets/17/m6s-20261218-02/run.json",
+        "sha256": "90db95b3270ed9f1d6ae7cc59957477640c74b60e53432defc801769513c3945"
+      },
+      "resolved": {
+        "path": "/home/daisy/Desktop/simtoolreal-integration/outputs/spec-tickets/17/m6s-20261218-02/resolved.yaml",
+        "sha256": "974ca473e61ab0a40514dd04a595ed3966bb8fc9845d56da925e3bbd15a9bb55"
+      },
+      "archive": {
+        "experiment_id": "m6s-20261218-02",
+        "attempt_id": "m6s-20261218-02",
+        "kind": "best",
+        "epoch": 10,
+        "frame": 3932160,
+        "path": "0_m6s_wuji_sapg/nn/0_m6s_wuji_sapg.pth",
+        "sha256": "6ec31d6297f39b944e0e7fda4367a38e42c9a2c3585040095eb434fddabf1dc1"
+      },
+      "epoch": {
+        "experiment_id": "m6s-20261218-02",
+        "attempt_id": "m6s-20261218-02",
+        "epoch": 10,
+        "log_frame": 3538944,
+        "frame": 3932160,
+        "mean_reward": -2.292583703994751,
+        "success_tolerance": 0.075
+      }
+    }
+  },
+  "isolation": {
+    "domain": 75,
+    "distro": "humble",
+    "rclpy": "/home/daisy/.venvs/isaac3/lib/python3.12/site-packages/isaacsim/exts/isaacsim.ros2.core/humble/rclpy/rclpy/__init__.py",
+    "localhost_only": true,
+    "routes": [],
+    "rmw": "rmw_fastrtps_cpp",
+    "interfaces": [
+      "lo"
+    ],
+    "parent": {
+      "net": 4026531840,
+      "ipc": 4026531839,
+      "mnt": 4026531841,
+      "shm": 27
+    },
+    "current": {
+      "net": 4026533245,
+      "ipc": 4026533243,
+      "mnt": 4026533242,
+      "shm": 120
+    },
+    "pid": 543508
+  },
+  "graph": {
+    "nodes": [
+      "goal",
+      "policy",
+      "simulation"
+    ],
+    "topics": {
+      "/simtoolreal_offline_d1ebadf0f4469e6f/feedback": {
+        "type": "sensor_msgs/msg/JointState",
+        "publishers": [
+          "/simtoolreal_offline_d1ebadf0f4469e6f/simulation"
+        ],
+        "subscriptions": [
+          "/simtoolreal_offline_d1ebadf0f4469e6f/policy",
+          "/simtoolreal_offline_d1ebadf0f4469e6f/simulation"
+        ]
+      },
+      "/simtoolreal_offline_d1ebadf0f4469e6f/goal": {
+        "type": "geometry_msgs/msg/PoseArray",
+        "publishers": [
+          "/simtoolreal_offline_d1ebadf0f4469e6f/goal"
+        ],
+        "subscriptions": [
+          "/simtoolreal_offline_d1ebadf0f4469e6f/policy",
+          "/simtoolreal_offline_d1ebadf0f4469e6f/simulation"
+        ]
+      },
+      "/simtoolreal_offline_d1ebadf0f4469e6f/target": {
+        "type": "sensor_msgs/msg/JointState",
+        "publishers": [
+          "/simtoolreal_offline_d1ebadf0f4469e6f/policy"
+        ],
+        "subscriptions": [
+          "/simtoolreal_offline_d1ebadf0f4469e6f/simulation"
+        ]
+      },
+      "/simtoolreal_offline_d1ebadf0f4469e6f/tool": {
+        "type": "geometry_msgs/msg/PoseArray",
+        "publishers": [
+          "/simtoolreal_offline_d1ebadf0f4469e6f/simulation"
+        ],
+        "subscriptions": [
+          "/simtoolreal_offline_d1ebadf0f4469e6f/goal",
+          "/simtoolreal_offline_d1ebadf0f4469e6f/policy",
+          "/simtoolreal_offline_d1ebadf0f4469e6f/simulation"
+        ]
+      }
+    }
+  },
+  "sim_names": [
+    "Joint1_L",
+    "Joint2_L",
+    "Joint3_L",
+    "Joint4_L",
+    "Joint5_L",
+    "Joint6_L",
+    "Joint7_L",
+    "l_thumb_cmc_flex",
+    "l_index_finger_mcp_flex",
+    "l_middle_finger_mcp_flex",
+    "l_ring_finger_mcp_flex",
+    "l_pinky_mcp_flex",
+    "l_thumb_cmc_abd",
+    "l_index_finger_mcp_abd",
+    "l_middle_finger_mcp_abd",
+    "l_ring_finger_mcp_abd",
+    "l_pinky_mcp_abd",
+    "l_thumb_mcp",
+    "l_index_finger_pip",
+    "l_middle_finger_pip",
+    "l_ring_finger_pip",
+    "l_pinky_pip",
+    "l_thumb_ip",
+    "l_index_finger_dip",
+    "l_middle_finger_dip",
+    "l_ring_finger_dip",
+    "l_pinky_dip"
+  ],
+  "physx_names": [
+    "Joint1_L",
+    "Joint2_L",
+    "Joint3_L",
+    "Joint4_L",
+    "Joint5_L",
+    "Joint6_L",
+    "Joint7_L",
+    "l_thumb_cmc_flex",
+    "l_index_finger_mcp_flex",
+    "l_middle_finger_mcp_flex",
+    "l_ring_finger_mcp_flex",
+    "l_pinky_mcp_flex",
+    "l_thumb_cmc_abd",
+    "l_index_finger_mcp_abd",
+    "l_middle_finger_mcp_abd",
+    "l_ring_finger_mcp_abd",
+    "l_pinky_mcp_abd",
+    "l_thumb_mcp",
+    "l_index_finger_pip",
+    "l_middle_finger_pip",
+    "l_ring_finger_pip",
+    "l_pinky_pip",
+    "l_thumb_ip",
+    "l_index_finger_dip",
+    "l_middle_finger_dip",
+    "l_ring_finger_dip",
+    "l_pinky_dip"
+  ],
+  "summary": {
+    "status": "failed",
+    "goals_reached": 0,
+    "total_goals": 37,
+    "progress_pct": 0.0,
+    "threshold_m": 0.015,
+    "physics_hz": 120,
+    "control_hz": 60,
+    "commands": 599,
+    "physics_steps": 1198,
+    "sim_seconds": 9.983333333333333,
+    "wall_seconds": 10.171309931,
+    "effective_hz": 58.89113634954479,
+    "source_hz": 58.955877239094896,
+    "accepted_hz": 58.964889335248365,
+    "applied_hz": 58.96177276989337,
+    "receive_latency_ms": {
+      "p50": 8.388335,
+      "p95": 9.395505100000001,
+      "maximum": 17.416983
+    },
+    "latency_ms": {
+      "p50": 12.249685,
+      "p95": 13.737513900000001,
+      "maximum": 21.962573
+    },
+    "over_one_period": 3
+  },
+  "termination": "timeout",
+  "min_distance_m": 0.08595686713527795,
+  "max_sampling_interval_ms": 26.937507,
+  "arrival_steps": [],
+  "controlled_switch_steps": [
+    0,
+    1
+  ],
+  "joint_ranges_rad": [
+    0.02626645565032959,
+    0.007520914077758789,
+    0.1680484339594841,
+    0.07148957252502441,
+    0.1324446201324463,
+    0.1080920659005642,
+    0.01468658447265625,
+    1.0806282386183739,
+    0.1900331676006317,
+    0.4757213294506073,
+    0.4552939534187317,
+    0.5477711856365204,
+    0.5032150745391846,
+    0.10683558136224747,
+    0.05460753943771124,
+    0.09752410650253296,
+    0.27900290861725807,
+    0.21279402077198029,
+    0.46521854400634766,
+    0.23690813779830933,
+    0.21712368726730347,
+    0.20522642135620117,
+    0.5439503490924835,
+    0.22454331815242767,
+    0.2775004580616951,
+    0.3224729970097542,
+    0.47242091596126556
+  ],
+  "max_drive_target_error_rad": 0.0,
+  "max_errors": {
+    "palm_m": 8.480758956281985e-07,
+    "wrist_rad": 1.5261864607794663e-06,
+    "action": 1.043081283569336e-07,
+    "absolute_target_rad": 1.6086502019341253e-07
+  },
+  "faults": {
+    "lost": {
+      "reason": "tracking_lost",
+      "commands": 2,
+      "dropped": 0,
+      "inhibited": false,
+      "ms_from_last_good_sample": 18.096925
+    },
+    "stale": {
+      "reason": "stale",
+      "commands": 2,
+      "dropped": 0,
+      "inhibited": false,
+      "ms_from_last_good_sample": 18.839214
+    },
+    "feedback_drop": {
+      "reason": "timeout",
+      "commands": 1,
+      "dropped": 7,
+      "inhibited": true,
+      "ms_from_last_good_sample": 101.689627
+    },
+    "target_drop": {
+      "reason": "timeout",
+      "commands": 1,
+      "dropped": 7,
+      "inhibited": true,
+      "ms_from_last_good_sample": 100.782476
+    },
+    "limit": {
+      "reason": "joint_limit",
+      "commands": 1,
+      "dropped": 0,
+      "inhibited": true,
+      "ms_from_last_good_sample": 25.141146
+    }
+  }
+}
