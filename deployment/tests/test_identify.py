@@ -97,6 +97,15 @@ class Identification(unittest.TestCase):
         self.assertFalse(self.out.exists())
         return result.stderr
 
+    def test_identification_does_not_insert_reports_in_a_recording_package(self):
+        recording = self.root / "C/raw/hammer/set"
+        recording.mkdir(parents=True)
+        alias = self.root / "alias"
+        alias.symlink_to(recording)
+        self.out = alias / "report.json"
+        self.assertIn("protected", self.compare(ok=False))
+        self.assertEqual(list(recording.iterdir()), [])
+
     def test_off_grid_feedback_uses_last_dispatched_target_and_named_native_units(self):
         reference = self.compare()["reference"]
         arm = reference["arm"]["joints"]["Joint1_L"]
@@ -296,6 +305,18 @@ class Identification(unittest.TestCase):
         self.assertAlmostEqual(arm["joints"]["Joint1_L"]["target_span_rad"], math.pi / 10)
         self.assertEqual(arm["joints"]["Joint7_L"]["target_span_rad"], 0)
         self.assertEqual(arm["lag_interval_ns"], [23_000_000, 63_000_000])
+
+    def test_identification_rejects_invalid_open_items_before_requesting_authorization(self):
+        self.plan["diagnostic_only"] = False
+        for trace in self.traces.values():
+            trace["diagnostic_only"] = False
+        template = Path(".scratch/simtoolreal-reproduction/evidence/27-batch-index.json")
+        batch = {key: "TEST-ONLY" for key in json.loads(template.read_text())}
+        for items in ([" "], [1], None):
+            with self.subTest(items=items):
+                batch.update(batch_id="diagnostic", task_ids=["pulse"], open_items=items)
+                self.put("batch", batch)
+                self.assertIn("open_items", self.compare(ok=False))
 
     def test_index_only_cannot_substitute_for_a_bound_data_use_record_and_camera_trace(self):
         # Negative fixture only. No site result is written.

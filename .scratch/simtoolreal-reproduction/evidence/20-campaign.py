@@ -1,4 +1,4 @@
-"""Repeat #20 with the exact e000010 evaluator and an authenticated #17 archive."""
+"""Run new terminal-pose campaigns or audit the original, pre-terminal-pose protocol."""
 
 import argparse
 from datetime import datetime
@@ -13,6 +13,8 @@ from dextoolbench.figure7 import training_binding
 
 HERE = Path(__file__).resolve().parent
 ROOT = Path.home() / "Desktop/simtoolreal-integration/outputs/spec-tickets/20/campaigns"
+REVISED = "cbf260fa142afd413ba2cb061117c176632318dc"
+RESULTS = ROOT.parent / "campaigns-v2"
 LAUNCH_SHA256 = "d9cd3d33bd68f35d82fffb7eddaee8db89e568f1011aa7164efa33d663257ac7"
 
 
@@ -23,26 +25,34 @@ def checked(path, digest):
     return data
 
 
-def evaluator():
+def evaluator(worktree, legacy):
     # Read the recorded command as data. Do not source it or execute a shell.
     baseline = json.loads((HERE / "21-e10.json").read_text())
     launch = checked(ROOT / "e000010.launch", LAUNCH_SHA256)
-    _, commit, cd, line = launch.decode().splitlines()
-    cwd = Path(shlex.split(cd)[1])
+    _, original, _, line = launch.decode().splitlines()
+    if original != baseline["evaluation_commit"]:
+        raise ValueError("The original launch and audit disagree")
+    commit = original if legacy else REVISED
+    cwd = worktree.resolve(strict=True)
     head = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=cwd).decode().strip()
-    if head != commit or commit != baseline["evaluation_commit"] or subprocess.check_output(
+    if head != commit or subprocess.check_output(
         ["git", "status", "--porcelain"], cwd=cwd
     ):
         raise ValueError(f"Expected clean evaluation commit {commit} in {cwd}")
-    source = checked(ROOT / "e000010/campaign.json", baseline["sha256"]["campaign"])
-    code = json.loads(source)["campaign"]["code_sha256"]
+    if legacy:
+        source = checked(ROOT / "e000010/campaign.json", baseline["sha256"]["campaign"])
+        code = json.loads(source)["campaign"]["code_sha256"]
+    else:
+        from dextoolbench.eval_m6s import pinned_evaluator
+
+        code = pinned_evaluator(commit)["code_sha256"]
     for name, digest in code.items():
         checked(cwd / name, digest)
     tokens = shlex.split(line)
     i = tokens.index("flock")
     env = {**os.environ, **dict(token.split("=", 1) for token in tokens[:i])}
     env.pop("PYTHONPATH", None)  # Only the pinned worktree supplies the evaluator.
-    return cwd, env, tokens, i, baseline, code
+    return cwd, env, tokens, i, baseline, code, commit
 
 
 def archive(verified):
@@ -60,15 +70,23 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("operation", choices=("preflight", "run", "audit"))
     parser.add_argument("verified", type=Path)
+    parser.add_argument("--evaluator", type=Path, default=Path.cwd(), help="Clean worktree at the pinned commit")
+    parser.add_argument("--root", type=Path, help="Separate campaign root, default #20/campaigns-v2")
+    parser.add_argument("--legacy", action="store_true", help="Read-only preflight or audit of the original protocol")
     args = parser.parse_args()
-    cwd, env, tokens, i, baseline, code = evaluator()
+    if args.legacy and args.operation == "run":
+        parser.error("Legacy experiments are read-only. Use the terminal-pose evaluator for new runs")
+    cwd, env, tokens, i, baseline, code, commit = evaluator(args.evaluator, args.legacy)
     run, proof = archive(args.verified)
     run_id = f"e{proof['epoch']:06d}"
-    output = ROOT / run_id
+    if not args.legacy:
+        run_id += "-v2"
+    root = (args.root or (ROOT if args.legacy else RESULTS)).resolve()
+    output = root / run_id
     if output.exists() and args.operation != "audit":
         if args.operation == "run":
             raise FileExistsError(f"Preserving the existing campaign: {output}")
-        output = ROOT / (run_id + "-preflight")
+        output = root / (run_id + "-preflight")
     for option, value in (
         ("--config-path", run / ".hydra/config.yaml"), ("--checkpoint-path", proof["stored"]),
         ("--run-id", run_id), ("--output-dir", output),
@@ -82,6 +100,9 @@ def main():
     training = plan["policy"]["training"]
     if (
         plan["run_id"] != run_id or plan["output_dir"] != str(output) or plan["scope"] != "checkpoint"
+        or not args.legacy and plan.get("evaluator") != {
+            "git_commit": commit, "local_changes": False, "code_sha256": code,
+        }
         or plan["trial_seeds"] != [42] or plan["policy"]["group_id"] != 0
         or any(plan["inputs"][k]["sha256"] != baseline["sha256"][k] for k in ("dataset", "m6s_usd", "model"))
         or any(proof[k] != v for k, v in {**training["epoch"], **training["archive"]}.items())
@@ -96,12 +117,13 @@ def main():
     if args.operation == "audit":
         report = output / "campaign.json"
         if json.loads(report.read_text())["campaign"]["code_sha256"] != code:
-            raise ValueError("Campaign code differs from e000010")
+            raise ValueError("Campaign code differs from the selected evaluator")
         subprocess.run([tokens[i + 2], HERE / "21-e10.py", report, "--verified", args.verified.resolve()],
                        cwd=cwd, env=cpu, check=True)
         return
+    root.mkdir(parents=True, exist_ok=True)
     with output.with_suffix(".launch").open("x") as launch:
-        print(datetime.now().astimezone().isoformat(), baseline["evaluation_commit"], f"cd {cwd}",
+        print(datetime.now().astimezone().isoformat(), commit, f"cd {cwd}",
               shlex.join(tokens), sep="\n", file=launch)
     with output.with_suffix(".batch.log").open("x") as log:
         subprocess.run(tokens[i:], cwd=cwd, env=env, stdout=log, stderr=subprocess.STDOUT, check=True)

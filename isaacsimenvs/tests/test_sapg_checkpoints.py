@@ -48,6 +48,10 @@ class ResetOnlyScene(DirectRLEnv):
         self._prev_episode_successes = torch.zeros(self.num_envs, dtype=torch.long)
         self.reset_count = 0
 
+    @property
+    def success_tolerance(self):
+        return self._current_success_tolerance
+
     def reset(self):
         self.reset_count += 1
         self._prev_episode_successes.zero_()  # reset_utils records the just-ended episode
@@ -179,7 +183,7 @@ class TestSapgCheckpoints(unittest.TestCase):
         env = trainer.vec_env
         snapshot = env.get_env_state()
         for key, value in (
-            ("version", 2), ("robot_profile", "kuka-sharpa"), ("num_envs", 1),
+            ("version", True), ("version", 2), ("robot_profile", "kuka-sharpa"), ("num_envs", 1),
             ("criteria", {}), ("last_update", 22), ("policy_steps", -1),
             ("policy_steps", 1.25), ("success_tolerance", float("nan")),
             ("success_tolerance", .009), ("previous_successes", torch.zeros(24576)),

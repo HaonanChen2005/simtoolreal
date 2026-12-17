@@ -15,6 +15,7 @@ from dextoolbench.prepare_sources import TASKS
 from dextoolbench.reconstruct_mesh import FULL_MESH
 from dextoolbench.reprocess_official import TRAJECTORY_RUN
 from dextoolbench.trial_report import summarize
+from simtoolreal_shared.site_batch import require_batch_fields
 from simtoolreal_shared.task_progress import (
     KEYPOINT_SCALE,
     REAL,
@@ -69,6 +70,10 @@ def review_trial(record: dict, *, inputs: dict, goals: list) -> dict:
         status=record["status"],
         termination_reason=record["termination_reason"],
     )
+    if samples:
+        span_ns = samples[-1]["stamp_ns"] - samples[0]["stamp_ns"]
+        if span_ns > round(row["elapsed_sec"] * 1_000_000_000):
+            raise ValueError("elapsed_sec is shorter than the recorded sample span")
     for key in row.keys() & record.keys():
         if row[key] != record[key] or isinstance(record[key], bool):
             raise ValueError(f"Field trial disagrees on {key}")
@@ -153,37 +158,15 @@ def review_batch(files: dict, *, run_id: str, policy: dict) -> dict:
     batch = _document(files["batch"])
     comparison = _document(files["identification"])
     scope = _document(files["analysis_scope"])
-    require_text(
-        batch,
-        "batch_id",
-        "tool_id",
-        "site_signoff",
-        "device_inventory",
-        "deployment_version",
-        "sim2sim_report",
-        "tracking_report",
-        "c_release",
-        "safety_record",
-        "fault_record",
-        "timing_record",
-        "command_feedback_log",
-        "vision_log",
-        "contact_log",
-    )
+    require_batch_fields(batch)
     _expect("batch", batch, checkpoint="sha256:" + policy["inputs"]["checkpoint"]["sha256"])
     tasks = batch["task_ids"]
     if (
-        not isinstance(tasks, list)
-        or not tasks
-        or not set(tasks).issubset(TASKS)
+        not set(tasks).issubset(TASKS)
         or len(set(tasks)) != len(tasks)
         or len({t.rsplit("/", 1)[0] for t in tasks}) != 1
     ):
         raise ValueError("Expected distinct task_ids for one tool and an in-scope log")
-    if not isinstance(batch["open_items"], list) or not all(
-        isinstance(item, str) and item.strip() for item in batch["open_items"]
-    ):
-        raise ValueError("Invalid site open_items")
     require_text(comparison, "run_id")
     _expect(
         "identification",

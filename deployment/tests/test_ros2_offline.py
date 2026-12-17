@@ -106,7 +106,7 @@ class TestDeployment(unittest.TestCase):
         self.assertEqual(
             topics[ns + "/target"],
             {
-                "type": "sensor_msgs/msg/JointState",
+                "type": "trajectory_msgs/msg/JointTrajectory",
                 "publishers": [ns + "/policy"],
                 "subscriptions": [ns + "/robot"],
             },
@@ -114,6 +114,28 @@ class TestDeployment(unittest.TestCase):
         self.assertEqual(topics[ns + "/goal"]["publishers"], [ns + "/goal"])
         self.assertEqual(topics[ns + "/tool"]["publishers"], [ns + "/perception"])
         self.assertEqual(topics[ns + "/feedback"]["publishers"], [ns + "/robot"])
+
+    def test_reacquisition_checks_both_the_last_accepted_command_and_fresh_measurement(self):
+        def target(offset):
+            return {"position": [self.q[0] + offset * self.profile.velocity[0], *self.q[1:]]}
+
+        # Deliver slowly but keep the original 0, 2 and 5 ms source timestamps.
+        for first, second, expected in (
+            (-0.012, 0.012, "target_step"),
+            (-0.006, 0.006, "target_rate"),
+            (0.015, 0.019, "target_step"),
+        ):
+            with self.subTest(reason=expected, first=first):
+                report = self.replay(
+                    {"at_ms": 0, "tool": {"poses": [B]}, "feedback": self.feedback,
+                     "target_fault": target(first)},
+                    {"at_ms": 30, "tool": {"poses": [], "offset_ms": -28}},
+                    {"at_ms": 60, "tool": {"poses": [B], "offset_ms": -55},
+                     "feedback": dict(self.feedback, offset_ms=-55), "target_fault": target(second)},
+                )
+                self.assertEqual(len(report["actions"]), 2)
+                self.assertEqual(len(report["accepted"]), 1)
+                self.assertEqual([f["reason"] for f in report["faults"] if f["stream"] == "target"], [expected])
 
     def test_lost_tracking_clears_the_active_goal_and_restarts_from_measurement(self):
         report = self.replay(
@@ -181,6 +203,70 @@ class TestDeployment(unittest.TestCase):
         )
         self.assertFalse([f for f in report["faults"] if f["stream"] == "target"])
 
+    def test_command_point_uses_relative_nanoseconds_and_matches_both_source_clocks(self):
+        from sensor_msgs.msg import JointState
+        from deployment.ros2.isolation import offline_session
+        from deployment.ros2.nodes import RobotNode, header, joint_target, new_report, pose_array
+
+        with offline_session() as session:
+            for skew in (0, 40_000_000, -1, 40_000_001, 1_000_000_000):
+                with self.subTest(skew=skew):
+                    report = new_report(session)
+                    robot = RobotNode(session, report, self.profile)
+                    try:
+                        feedback = robot.get_clock().now().nanoseconds
+                        tool = feedback - min(40_000_000, max(0, skew))
+                        robot.receive("tool", pose_array(tool, [B]))
+                        robot.receive("goal", pose_array(tool, [A]))
+                        robot.receive("feedback", JointState(header=header(feedback), **self.feedback))
+                        msg = joint_target(feedback - skew, feedback, self.profile.joint_names, self.q)
+                        delta = msg.points[0].time_from_start
+                        self.assertEqual((delta.sec, delta.nanosec), divmod(skew, 1_000_000_000))
+                        robot.receive_target(msg)
+                        if 0 <= skew <= 40_000_000:
+                            command, = report["accepted"]
+                            self.assertEqual((command["tool_ns"], command["stamp_ns"]), (tool, feedback))
+                        else:
+                            self.assertFalse(report["accepted"])
+                            self.assertEqual(report["faults"][-1]["reason"], "invalid_stamp")
+                    finally:
+                        robot.destroy_node()
+
+    def test_robot_rejects_a_delayed_target_for_the_previous_tool_and_goal_pair(self):
+        import time
+        from rclpy.executors import SingleThreadedExecutor
+        from sensor_msgs.msg import JointState
+
+        from deployment.ros2.isolation import offline_session
+        from deployment.ros2.nodes import PolicyNode, RobotNode, WujiPolicy, header, new_report, pose_array
+        from deployment.ros2.replay import spin_until
+
+        policy = WujiPolicy(**self.run_args, box_size_m=[0.1, 0.02, 0.03])
+        with offline_session() as session:
+            report = new_report(session)
+            executor = SingleThreadedExecutor(context=session.context)
+            actor = PolicyNode(session, report, policy)
+            robot = RobotNode(session, report, policy.profile)
+            try:
+                executor.add_node(robot)
+                spin_until(executor, time.monotonic_ns() + 50_000_000)
+                stamp = robot.get_clock().now().nanoseconds
+                for node in (robot, actor):
+                    node.receive("tool", pose_array(stamp - 35_000_000, [B]))
+                    node.receive("goal", pose_array(stamp - 35_000_000, [A]))
+                    node.receive("feedback", JointState(header=header(stamp), **self.feedback))
+                # A new goal overtakes the first command in DDS. Feedback is unchanged.
+                robot.receive("tool", pose_array(stamp - 2_000_000, [A]))
+                robot.receive("goal", pose_array(stamp - 2_000_000, [B]))
+                spin_until(executor, time.monotonic_ns() + 15_000_000)
+                self.assertEqual(len(report["actions"]), 1)
+                self.assertEqual(len(report["accepted"]), 0)
+                self.assertEqual([f["reason"] for f in report["faults"]], ["tool_goal_stamp"])
+            finally:
+                executor.shutdown()
+                actor.destroy_node()
+                robot.destroy_node()
+
     def test_robot_can_receive_the_current_goal_after_its_matching_feedback(self):
         # A single DDS publication need not be dispatched in the same order
         # relative to another topic at the policy node and at the robot.
@@ -197,6 +283,7 @@ class TestDeployment(unittest.TestCase):
             RobotNode,
             WujiPolicy,
             header,
+            joint_target,
             new_report,
         )
         from deployment.ros2.replay import spin_until
@@ -219,13 +306,7 @@ class TestDeployment(unittest.TestCase):
                 spin_until(executor, time.monotonic_ns() + 10_000_000)
                 goal.send_goal(stamp, [A])
                 spin_until(executor, time.monotonic_ns() + 10_000_000)
-                actor.send_target(
-                    JointState(
-                        header=header(stamp),
-                        name=list(self.profile.joint_names),
-                        position=self.q,
-                    )
-                )
+                actor.send_target(joint_target(stamp, stamp, self.profile.joint_names, self.q))
                 spin_until(executor, time.monotonic_ns() + 10_000_000)
                 self.assertEqual(
                     [x["stamp_ns"] for x in report["accepted"]],
@@ -491,6 +572,24 @@ class TestDeployment(unittest.TestCase):
                 executor.shutdown()
                 for node in nodes:
                     node.destroy_node()
+
+    def test_replay_cannot_add_a_report_to_a_published_recording(self):
+        import json
+        from deployment.ros2.replay import replay_file
+
+        with tempfile.TemporaryDirectory() as tmp:
+            source = Path(tmp) / "sample.json"
+            source.write_text(json.dumps({
+                "box_size_m": [0.1, 0.0225, 0.015], "goals": [A, B], "tail_ms": 25,
+                "samples": [{"at_ms": 0, "tool": {"poses": [B]}, "feedback": self.feedback}],
+            }))
+            recording = Path(tmp) / "C/raw/hammer/set"
+            recording.mkdir(parents=True)
+            alias = Path(tmp) / "alias"
+            alias.symlink_to(recording)
+            with self.assertRaisesRegex(ValueError, "protected"):
+                replay_file(source, alias / "report.json", **self.run_args)
+            self.assertEqual(list(recording.iterdir()), [])
 
     def test_a_saved_replay_identifies_its_sources_and_refuses_to_overwrite(self):
         import hashlib

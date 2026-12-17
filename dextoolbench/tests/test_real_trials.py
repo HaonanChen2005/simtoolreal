@@ -663,3 +663,17 @@ def test_nested_diagnostics_never_enter_a_field_log(tmp_path, policy, where):
     edit_source(files, "log", **log)
     with pytest.raises(ValueError):
         review_batch(files, run_id="real-test", policy=policy)
+
+
+def test_reported_elapsed_time_covers_the_pose_sample_span_to_nanosecond_precision():
+    from dextoolbench.real_trials import review_trial
+
+    samples = [{"stamp_ns": 1200, "pose": pose(0)}, {"stamp_ns": 10_000_001_200, "pose": pose(0)}]
+    record = field_trial(goals_reached=2, samples=samples, elapsed_sec=0.1)
+    with pytest.raises(ValueError, match="elapsed_sec"):
+        review_trial(record, inputs=trial_inputs(), goals=[pose(0)] * 10)
+    record["elapsed_sec"] = 9.999999999
+    with pytest.raises(ValueError, match="elapsed_sec"):
+        review_trial(record, inputs=trial_inputs(), goals=[pose(0)] * 10)
+    record["elapsed_sec"] = 10.0
+    assert review_trial(record, inputs=trial_inputs(), goals=[pose(0)] * 10)["verified_samples"] == 2

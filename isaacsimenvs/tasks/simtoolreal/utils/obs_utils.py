@@ -176,6 +176,8 @@ def compute_intermediate_values(env) -> None:
         kp_offsets = env._keypoint_offsets
 
     if term_cfg.eval_success_tolerance is not None:
+        # Copy local xyz+xyzw before goal advancement or automatic environment reset.
+        env._scored_poses = torch.cat((obj_pos, obj_rot, goal_pos, goal_rot), dim=-1)
         # Adding offsets before subtraction can round an exact 15 mm translation
         # above the inclusive evaluation threshold. Keep training math unchanged.
         offset_delta = _rotated_offsets(obj_rot, kp_offsets) - _rotated_offsets(

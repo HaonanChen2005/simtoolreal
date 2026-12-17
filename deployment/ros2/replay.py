@@ -16,6 +16,7 @@ from rclpy.executors import SingleThreadedExecutor, TimeoutObject
 from scipy.spatial.transform import Rotation
 from sensor_msgs.msg import JointState
 
+from dextoolbench.data_paths import check_report_output
 from dextoolbench.mesh_geometry import is_rigid_transform
 
 from .isolation import offline_session, verify_graph
@@ -29,6 +30,7 @@ from .nodes import (
     header,
     new_report,
     pose_array,
+    source_stamp_ns,
     stamp_ns,
 )
 
@@ -77,12 +79,15 @@ class ReplayPolicy(PolicyNode):
                 self.report["drops"].append({"stream": "target", "stamp_ns": stamp})
                 return
             patch = dict(fault)
-            stamp += round(patch.pop("offset_ms", 0) * 1e6)
-            msg.header = header(stamp, patch.pop("frame", "task"))
+            base = source_stamp_ns(msg) + round(patch.pop("offset_ms", 0) * 1e6)
+            msg.header = header(base, patch.pop("frame", "task"))
+            if "name" in patch:
+                msg.joint_names = patch.pop("name")
+            fields = {"position": "positions", "velocity": "velocities", "effort": "effort"}
             for field, values in patch.items():
-                if field not in ("name", "position", "velocity", "effort"):
+                if field not in fields:
                     raise ValueError(f"Unsupported target fault {field}")
-                setattr(msg, field, values)
+                setattr(msg.points[0], fields[field], values)
         super().send_target(msg)
 
 
@@ -160,7 +165,7 @@ def run_replay(recording, *, config, checkpoint, urdf, group_id):
                     "tool": ("geometry_msgs/msg/PoseArray", "perception", ("goal", "policy", "robot")),
                     "goal": ("geometry_msgs/msg/PoseArray", "goal", ("policy", "robot")),
                     "feedback": ("sensor_msgs/msg/JointState", "robot", ("policy", "robot")),
-                    "target": ("sensor_msgs/msg/JointState", "policy", ("robot",)),
+                    "target": ("trajectory_msgs/msg/JointTrajectory", "policy", ("robot",)),
                 },
             )
             start = time.monotonic_ns()
@@ -202,8 +207,9 @@ def run_replay(recording, *, config, checkpoint, urdf, group_id):
 def replay_file(source, output, *, config, checkpoint, urdf, group_id):
     """Keep the exact source file and the selected policy identity alongside the event trace."""
     source, output = Path(source), Path(output)
-    if output.exists():
+    if output.exists() or output.is_symlink():
         raise FileExistsError(output)
+    check_report_output(output)
     usd = Path(OmegaConf.load(config).env.assets.m6s_usd).resolve(strict=True)
 
     def describe(path):

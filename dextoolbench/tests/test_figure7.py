@@ -80,7 +80,7 @@ def resumed_log(archive_log):
     child.mkdir(parents=True)
     retry = dict(experiment_id="fixture-only", attempt_id="retry-only")
     source = logs.parent / archives[0]["path"]
-    source.parent.mkdir()
+    source.parent.mkdir(exist_ok=True)
     source.write_text("fixture epoch 2")
     archives[0]["sha256"] = descriptor(source)["sha256"]
     write_jsonl(logs, "checkpoints.jsonl", archives)
@@ -182,8 +182,13 @@ def controlled_attempt(archive_log, request):
         "config": run / ".hydra/config.yaml",
     }
     files["config"].parent.mkdir()
-    for name in ("m6s_usd", "model"):
-        files[name].write_text("fixture-only " + name)
+    import os
+    if os.environ.get("M6S_USD"):
+        files["m6s_usd"] = Path(os.environ["M6S_USD"]).resolve()
+        files["model"] = files["m6s_usd"].with_name("model.json")
+    else:
+        for name in ("m6s_usd", "model"):
+            files[name].write_text("fixture-only " + name)
     config = {
         "env": {
             "assets": {"robot_profile": "m6s-wuji", "object_urdf": ""},
@@ -303,22 +308,25 @@ def test_edited_or_mixed_training_sources_do_not_count(controlled_attempt, fault
 def campaign_files(controlled_attempt, tmp_path):
     """Independent counts made only in pytest's temporary tree. All outputs are discarded."""
     import os
+    import subprocess
+    from dextoolbench.eval_m6s import pinned_evaluator
     from dextoolbench.figure7 import training_binding
     from dextoolbench.prepare_sources import TASKS
     from simtoolreal_shared.task_progress import trial_record
 
-    if not os.environ.get("M6S_DATASET"):
-        pytest.skip("Set M6S_DATASET to the b20-v1 release for the 24-task arithmetic fixture")
+    if not (os.environ.get("M6S_DATASET") and os.environ.get("M6S_USD")):
+        pytest.skip("Set M6S_DATASET and M6S_USD for the 24-task replay fixture")
     dataset = Path(os.environ["M6S_DATASET"])
     released = json.loads(dataset.read_text())["tasks"]
     paths = []
+    evaluator = pinned_evaluator(subprocess.check_output(["git", "rev-parse", "HEAD"], text=True).strip())
     for index, (inputs, policy) in enumerate(controlled_attempt[1], start=1):
         inputs["dataset"] = descriptor(dataset)
         policy.update(training=training_binding(inputs, policy), actions=27, actor=134, critic=156)
         campaign = tmp_path / f"synthetic-{index}"
         plan = dict(
             scope="checkpoint", run_id=campaign.name, output_dir=str(campaign), inputs=inputs, policy=policy,
-            trial_seeds=[42, 43], diagnostic_only=False, tasks={},
+            trial_seeds=[42, 43], diagnostic_only=False, tasks={}, evaluator=evaluator,
         )
         for i, key in enumerate(TASKS):
             directory = campaign / key
@@ -342,15 +350,14 @@ def campaign_files(controlled_attempt, tmp_path):
                     termination_reason="max_successes" if success else "timeout",
                 )
                 rows.append({**row, "policy_steps": 120})
-            trace = directory / "test-only.trace"
-            trace.write_text("fixture-only")
             report = dict(
                 run=dict(scope="checkpoint", run_id=campaign.name, num_episodes=2, eval_seed=42,
                          group_id=0, control_hz=60, policy=policy, diagnostic_only=False,
-                         motion=descriptor(trace), code_sha256={"controlled.py": "f" * 64}),
+                         **evaluator),
                 resets=[dict(trial=1, seed=42), dict(trial=2, seed=43)], inputs=source, trials=rows,
             )
             path = directory / "eval.json"
+            simulation_trace(report, path)
             path.write_text(json.dumps(report))
             plan["tasks"][key] = dict(path=str(path), goal_count=n, trajectory_sha256=files["trajectory"]["sha256"])
         campaign_path = campaign / "plan.json"
@@ -472,8 +479,7 @@ def test_small_progress_is_marked_as_warmup_only_when_recorded_at_step_zero(repo
         k = int(task == "hammer/claw_hammer/swing_down")
         data["trials"][0].update(goals_reached=k, progress_pct=100 * k / 37,
                                  status="failed", termination_reason="timeout")
-        if k:
-            data["goal_trace"] = [dict(trial=1, goal_index=1, arrival_policy_step=arrival)]
+        simulation_trace(data, path, first_arrival=arrival)
         path.write_text(json.dumps(data))
     reports[0].write_text(json.dumps(campaign_report(plan)))
     output = tmp_path / "early-test-only"
@@ -511,13 +517,19 @@ def test_plot_refuses_incomplete_or_incomparable_points(reports, tmp_path, fault
             if fault == "seeds":
                 plan["trial_seeds"] = [90, 91]
                 report["run"]["eval_seed"] = 90
-                report["resets"] = [dict(trial=1, seed=90), dict(trial=2, seed=91)]
+                for rows in (report["resets"], report["trials"]):
+                    for row, seed in zip(rows, plan["trial_seeds"], strict=True):
+                        row["seed"] = seed
             elif fault == "code":
                 report["run"]["code_sha256"] = {"controlled.py": "0" * 64}
             else:
                 report["inputs"]["z_offset_m"] = 0.04
             source.write_text(json.dumps(report))
         path.write_text(json.dumps(plan))
+        if fault in {"offset", "code"}:
+            with pytest.raises(ValueError):
+                campaign_report(plan)
+            return
         first.write_text(json.dumps(campaign_report(plan)))
     with pytest.raises(ValueError):
         plot(reports, output)
@@ -686,7 +698,7 @@ def frozen_files(directory, record):
     return manifest
 
 
-def formal_trace(raw, path):
+def simulation_trace(raw, path, *, first_arrival=None):
     """Use released goals in a temporary controlled replay, without running a policy."""
     import gzip
 
@@ -694,48 +706,55 @@ def formal_trace(raw, path):
     root = Path(inputs["dataset"]["path"]).parents[2]
     for ref in (inputs["trajectory"], inputs["visual_mesh"], inputs["object_urdf"],
                 inputs["grasp_box"], *inputs["collision_meshes"]):
-        ref["path"] = str(root / ref.pop("work_path"))
+        if "work_path" in ref:
+            ref["path"] = str(root / ref.pop("work_path"))
     data = json.loads(Path(inputs["trajectory"]["path"]).read_text())
     goals = data["goals"]
     start = data["start_pose"]
     start[2] += 0.03
     scale = json.loads(Path(inputs["grasp_box"]["path"]).read_text())["policy_scale"]
     inputs.update(start_pose=start, first_goal=goals[0], last_goal=goals[-1], policy_scale=scale)
-    for reset in raw["resets"]:
+    from simtoolreal_shared.robot_profile import load_robot_profile
+    profile = load_robot_profile("m6s-wuji", m6s_usd=inputs["m6s_usd"]["path"])
+    for reset, trial in zip(raw["resets"], raw["trials"], strict=True):
+        trial["seed"] = reset["seed"]
         reset.update(start_pose=start, first_goal=goals[0], policy_scale=scale,
+                     robot_joint_names=list(profile.joint_names), robot_joint_pos=[0.] * 27,
                      collision_shapes=len(inputs["collision_meshes"]), object_urdf=inputs["object_urdf"]["path"])
     raw["goal_trace"] = []
     raw["run"].update(trace_goals=True, output_dir=str(path.parent))
-    for trial in raw["trials"]:
-        hit = trial["status"] == "completed"
-        steps = 60 if hit else 2
-        trial.update(policy_steps=steps, elapsed_sec=steps / 60,
-                     termination_reason="max_successes" if hit else "fall")
-        previous = None
-        for index, goal in enumerate(goals if hit else goals[:1], 1):
-            arrival = steps - len(goals) + index if hit else None
-            raw["goal_trace"].append(dict(
-                trial=trial["trial"], goal_index=index, pose=goal,
-                activated_after_policy_step=previous, minimum_distance_m=0.015 if hit else 0.02,
-                arrival_policy_step=arrival, arrival_distance_m=0.015 if hit else None,
-            ))
-            previous = arrival
-
     motion = path.with_name("motion.jsonl.gz")
     with gzip.open(motion, "wt", compresslevel=1) as stream:
         for trial in raw["trials"]:
+            reached = trial["goals_reached"]
+            complete = trial["status"] == "completed"
+            steps = max(len(goals), 60) if complete else 2
+            trial.update(policy_steps=steps, elapsed_sec=steps / 60,
+                         termination_reason="max_successes" if complete else "fall")
+            arrivals = list(range(steps - reached + 1, steps + 1)) if complete else [first_arrival] * reached
+            previous = None
+            for index, goal in enumerate(goals[:reached + 1], 1):
+                arrival = arrivals[index - 1] if index <= reached else None
+                raw["goal_trace"].append(dict(
+                    trial=trial["trial"], goal_index=index, pose=goal,
+                    activated_after_policy_step=previous, minimum_distance_m=0.015 if arrival is not None else 0.02,
+                    arrival_policy_step=arrival, arrival_distance_m=0.015 if arrival is not None else None,
+                ))
+                previous = arrival
             active = 1
-            for step in range(trial["policy_steps"]):
-                hit = trial["status"] == "completed" and step >= 61 - len(goals)
+            for step in range(steps + 1):
+                hit = step in arrivals
                 distance = 0.015 if hit else 0.02
                 pose = goals[active - 1].copy()
                 pose[0] += distance
-                frame = dict(
-                    trial=trial["trial"], step=step, object_pose=pose, distance_m=distance,
-                    goal_index=active, action_goal_index=active + int(hit),
-                    q_rad=[0] * 27, actor=[0] * 134, action=[0] * 27,
-                )
-                stream.write(json.dumps(frame) + "\n")
+                frame = dict(trial=trial["trial"], step=step, object_pose=pose, distance_m=distance,
+                             goal_index=active)
+                if step == steps:
+                    trial["terminal_frame"] = dict(frame, goal_pose=goals[active - 1], q_rad=[0] * 27)
+                else:
+                    frame.update(action_goal_index=active + int(hit), q_rad=[0] * 27,
+                                 actor=[0] * 134, action=[0] * 27)
+                    stream.write(json.dumps(frame) + "\n")
                 active += int(hit)
     raw["run"]["motion"] = descriptor(motion)
 
@@ -764,7 +783,7 @@ def formal_plan(selection, tmp_path):
                          for i in range(1, 11)]
         path = output / key / "eval.json"
         path.parent.mkdir(parents=True)
-        formal_trace(raw, path)
+        simulation_trace(raw, path)
         path.write_text(json.dumps(raw))
         task["path"] = str(path)
     return plan
@@ -902,3 +921,126 @@ def test_old_frozen_manifest_cannot_promote_recovery_weights_to_a_candidate(form
     path.write_text(json.dumps(record))
     with pytest.raises(ValueError, match="recovery"):
         read_frozen_policy(path)
+
+
+@pytest.mark.parametrize("fault", ["goal_trace", "edited_count", "motion", "fake_minimum"])
+def test_checkpoint_progress_requires_ordered_replay_not_just_counters(campaign_files, fault):
+    from dextoolbench.eval_m6s import campaign_report
+
+    plan = json.loads(campaign_files[0].read_text())
+    path = Path(plan["tasks"]["hammer/claw_hammer/swing_down"]["path"])
+    data = json.loads(path.read_text())
+    if fault == "goal_trace":
+        data.pop("goal_trace", None)
+    elif fault == "edited_count":
+        data["trials"][1].update(goals_reached=37, progress_pct=100., status="completed",
+                                 termination_reason="max_successes")
+    elif fault == "motion":
+        trace = Path(data["run"]["motion"]["path"])
+        trace.write_text("fixture-only")
+        data["run"]["motion"] = descriptor(trace)
+    else:
+        data["goal_trace"][-1]["minimum_distance_m"] = 0.019
+    path.write_text(json.dumps(data))
+    with pytest.raises(ValueError):
+        campaign_report(plan)
+
+
+@pytest.mark.parametrize("segment", ["candidate", "parent"])
+def test_fixed_goal_in_any_training_attempt_excludes_the_checkpoint(controlled_attempt, resumed_log, segment):
+    import shutil
+    from dextoolbench.figure7 import training_binding
+
+    run, policies = controlled_attempt
+    child = resumed_log.parent
+    (child / ".hydra").mkdir()
+    for name in (".hydra/config.yaml", "resolved.yaml"):
+        shutil.copyfile(run / name, child / name)
+    launch = {**json.loads((run / "run.json").read_text()), **json.loads((child / "run.json").read_text())}
+    (child / "run.json").write_text(json.dumps(launch))
+    inputs, policy = policies[1]
+    inputs["config"] = descriptor(child / ".hydra/config.yaml")
+    policy["lineage"]["attempt_id"] = child.name
+    archive = json.loads((resumed_log / "checkpoints.jsonl").read_text())
+    archive["sha256"] = inputs["checkpoint"]["sha256"]
+    write_jsonl(resumed_log, "checkpoints.jsonl", [archive])
+    assert training_binding(inputs, policy)["epoch"]["epoch"] == 3
+
+    target = child if segment == "candidate" else run
+    resolved = target / "resolved.yaml"
+    config = json.loads(resolved.read_text())
+    config["env"]["reset"]["fixed_goal_pose"] = [0, 0, 1, 1, 0, 0, 0]
+    for name in (".hydra/config.yaml", "resolved.yaml"):
+        (target / name).write_text(json.dumps(config))
+    manifest = target / "run.json"
+    manifest.write_text(json.dumps({**json.loads(manifest.read_text()), "config_sha256": descriptor(resolved)["sha256"]}))
+    inputs["config"] = descriptor(child / ".hydra/config.yaml")
+    with pytest.raises(ValueError, match="random|procedural"):
+        training_binding(inputs, policy)
+
+
+@pytest.mark.parametrize("tamper", ["network", "robot", "commit", "dirty", "missing"])
+def test_campaign_rechecks_all_code_against_the_pinned_commit(campaign_files, tamper):
+    from dextoolbench.eval_m6s import campaign_report
+
+    plan = json.loads(campaign_files[0].read_text())
+    for item in plan["tasks"].values():
+        path = Path(item["path"])
+        raw = json.loads(path.read_text())
+        run = raw["run"]
+        if tamper == "commit":
+            run["git_commit"] = "a" * 40
+        elif tamper == "dirty":
+            run["local_changes"] = True
+        elif tamper == "missing":
+            run["code_sha256"] = {"arbitrary.py": "f" * 64}
+        else:
+            key = ("rl_games/rl_games/algos_torch/network_builder.py" if tamper == "network"
+                   else "isaacsimenvs/tasks/simtoolreal/m6s/__init__.py")
+            run["code_sha256"][key] = "0" * 64
+        plan["evaluator"] = {key: run[key] for key in plan["evaluator"]}
+        path.write_text(json.dumps(raw))
+    with pytest.raises(ValueError):
+        campaign_report(plan)
+
+
+@pytest.mark.parametrize("fault", [
+    "flagged_input", "flagged_reset", "flagged_goal", "flagged_policy", "invalid_seed",
+    "boolean_group", "empty_role", "formal_role", "unrecognized_archive", "unsorted_robot",
+])
+def test_only_the_planned_robot_seed_and_roles_can_contribute(campaign_files, fault):
+    from dextoolbench.eval_m6s import campaign_report
+
+    plan = json.loads(campaign_files[0].read_text())
+    if fault == "flagged_policy":
+        plan["policy"]["test_only"] = True
+    elif fault == "boolean_group":
+        plan["policy"]["group_id"] = False
+    elif fault == "invalid_seed":
+        plan["trial_seeds"] = [-1, 0]
+    elif fault == "empty_role":
+        del plan["inputs"]["m6s_usd"]
+    elif fault == "formal_role":
+        plan["policy"]["frozen_policy"] = dict(plan["inputs"]["config"])
+    elif fault == "unrecognized_archive":
+        logs = Path(plan["policy"]["training"]["run"]["path"]).parent / "0_m6s_wuji_sapg"
+        archives = [json.loads(s) for s in (logs / "checkpoints.jsonl").read_text().splitlines()]
+        archives[0]["kind"] = plan["policy"]["training"]["archive"]["kind"] = "synthetic"
+        write_jsonl(logs, "checkpoints.jsonl", archives)
+    for item in plan["tasks"].values():
+        path = Path(item["path"])
+        raw = json.loads(path.read_text())
+        raw["run"].update(policy=plan["policy"], eval_seed=plan["trial_seeds"][0])
+        for reset, row, seed in zip(raw["resets"], raw["trials"], plan["trial_seeds"], strict=True):
+            reset["seed"] = row["seed"] = seed
+        if fault == "flagged_input":
+            raw["inputs"]["trajectory"]["test_only"] = True
+        elif fault == "flagged_reset":
+            raw["resets"][0]["diagnostic_only"] = True
+        elif fault == "flagged_goal":
+            raw["goal_trace"][0]["test_only"] = True
+        elif fault == "unsorted_robot":
+            raw["resets"][0]["robot_joint_names"] = ["wrong"] * 27
+        path.write_text(json.dumps(raw))
+    with pytest.raises(ValueError):
+        campaign_report(plan)

@@ -5,18 +5,40 @@ from __future__ import annotations
 import argparse
 from dataclasses import asdict
 import gzip
+import hashlib
+import io
 from itertools import groupby
 import json
 import math
 from pathlib import Path
+import re
 import subprocess
+import tarfile
 import sys
 
 from dextoolbench.eval_inputs import B20_SHA256, InputFile, check_evaluation_output, resolve_inputs
-from dextoolbench.eval_isaacsim import load_m6s_policy
-from dextoolbench.prepare_sources import TASKS
+from dextoolbench.data_paths import REPO
+from dextoolbench.eval_isaacsim import evaluation_files, load_m6s_policy
+from dextoolbench.prepare_sources import TASKS, run_metadata
 from dextoolbench.trial_report import summarize
+from simtoolreal_shared.robot_profile import load_robot_profile
 from simtoolreal_shared.task_progress import SIMULATION, keypoint_distance, valid_pose
+
+
+def pinned_evaluator(commit: str) -> dict:
+    """Read the evaluator from Git so a later checkout can audit the same run."""
+    if not isinstance(commit, str) or not re.fullmatch(r"[0-9a-f]{40}", commit):
+        raise ValueError("Missing evaluation commit")
+    files = evaluation_files(m6s=True, trace_goals=True)
+    try:
+        archive = subprocess.check_output(
+            ["git", "archive", "--format=tar", commit, "--", *files], cwd=REPO, stderr=subprocess.PIPE
+        )
+    except (OSError, subprocess.CalledProcessError) as error:
+        raise ValueError(f"Evaluation commit or dependencies are unavailable: {commit}") from error
+    with tarfile.open(fileobj=io.BytesIO(archive)) as tree:
+        hashes = {name: hashlib.sha256(tree.extractfile(name).read()).hexdigest() for name in files}
+    return dict(git_commit=commit, local_changes=False, code_sha256=hashes)
 
 
 def prepare_campaign(
@@ -45,7 +67,12 @@ def prepare_campaign(
                 selected, scope=scope, run_id=run_id, num_episodes=num_episodes,
                 frozen_policy=frozen_policy,
             )
+            metadata = run_metadata(None, evaluation_files(m6s=True, trace_goals=True))
+            metadata.pop("output_dir")
+            if scope != "regression" and metadata != pinned_evaluator(metadata["git_commit"]):
+                raise ValueError("Use a clean, committed evaluation worktree")
             plan = dict(
+                evaluator=metadata,
                 scope=scope, run_id=run_id, diagnostic_only=scope == "regression",
                 output_dir=str(output_dir.resolve()), inputs=binding, policy=policy,
                 trial_seeds=list(range(eval_seed, eval_seed + num_episodes)), tasks={},
@@ -114,31 +141,67 @@ def _check_goals(row: dict, trace: list, goals: list) -> None:
 
 
 def _check_motion(stream, row: dict, trace: list, goals: list) -> None:
-    # At step 0 the zero-action warm-up has just finished. The terminal
-    # sample is in the goal trace only: Isaac has already reset the scene.
-    active = 0
-    for step in range(row["policy_steps"]):
-        frame = json.loads(next(stream, "{}"))
-        if frame.get("trial") != row["trial"] or frame.get("step") != step:
+    # Step 0 follows the warm-up. The last sample has no subsequent action.
+    active, minimum = 0, math.inf
+    for step in range(row["policy_steps"] + 1):
+        terminal = step == row["policy_steps"]
+        if terminal:
+            frame = row.get("terminal_frame")
+            if not isinstance(frame, dict) or set(frame) != {
+                "trial", "step", "goal_index", "object_pose", "goal_pose", "distance_m", "q_rad"
+            } or not _same_pose(frame["goal_pose"], goals[active]):
+                raise ValueError(f"Invalid terminal frame in trial {row['trial']}")
+        else:
+            frame = json.loads(next(stream, "{}"))
+            if frame.get("test_only") or frame.get("diagnostic_only"):
+                raise ValueError("Diagnostic motion cannot be scored")
+        if (any(type(frame.get(key)) is not int for key in ("trial", "step", "goal_index"))
+                or frame["trial"] != row["trial"] or frame["step"] != step):
             raise ValueError(f"Missing motion in trial {row['trial']}, step {step}")
         entry = trace[active]
         distance, pose = frame["distance_m"], frame["object_pose"]
+        if (type(distance) not in (int, float) or not math.isfinite(distance) or distance < 0
+                or not valid_pose(pose) or not math.isclose(math.hypot(*pose[3:]), 1, abs_tol=1e-5)):
+            raise ValueError(f"Invalid pose or distance in trial {row['trial']}, step {step}")
+        calculated = keypoint_distance(pose, goals[active])
         hit = SIMULATION.accepts(distance)
+        minimum = min(minimum, distance)
         if (
-            frame["goal_index"] != active + 1 or frame["action_goal_index"] != active + 1 + int(hit)
+            frame["goal_index"] != active + 1
+            or len(frame["q_rad"]) != 27
+            or not all(type(x) in (int, float) and math.isfinite(x) for x in frame["q_rad"])
             or hit != (entry["arrival_policy_step"] == step)
-            or not math.isfinite(distance) or distance < entry["minimum_distance_m"]
             or hit and distance != entry["arrival_distance_m"]
-            or not valid_pose(pose) or not math.isclose(math.hypot(*pose[3:]), 1, abs_tol=1e-5)
-            or abs(keypoint_distance(pose, goals[active]) - distance) > 1e-5
-            or any(len(frame[k]) != n or not all(map(math.isfinite, frame[k]))
-                   for k, n in (("q_rad", 27), ("actor", 134), ("action", 27)))
+            or (terminal or hit) and minimum != entry["minimum_distance_m"]
+            or abs(calculated - distance) > 1e-5
+            or hit != SIMULATION.accepts(calculated) and abs(calculated - SIMULATION.threshold_m) > 1e-12
         ):
             raise ValueError(f"Motion disagrees with goal {active + 1} at trial {row['trial']}, step {step}")
-        active += int(hit)
+        if not terminal and (
+            type(frame["action_goal_index"]) is not int or frame["action_goal_index"] != active + 1 + int(hit)
+            or any(len(frame[k]) != n or not all(type(x) in (int, float) and math.isfinite(x) for x in frame[k])
+                   for k, n in (("actor", 134), ("action", 27)))
+        ):
+            raise ValueError(f"Invalid action in trial {row['trial']}, step {step}")
+        if hit:
+            active += 1
+            minimum = math.inf
+    if active != row["goals_reached"]:
+        raise ValueError(f"Inconsistent goal count in trial {row['trial']}")
 
 
-def _check_formal_trace(data: dict, motion: Path) -> None:
+def _exclude_diagnostics(record):
+    if isinstance(record, dict):
+        if record.get("test_only") or record.get("diagnostic_only"):
+            raise ValueError("Diagnostic or test data cannot count as evaluation evidence")
+        for value in record.values():
+            _exclude_diagnostics(value)
+    elif isinstance(record, list):
+        for value in record:
+            _exclude_diagnostics(value)
+
+
+def _check_simulation_trace(data: dict, motion: Path) -> None:
     inputs = data["inputs"]
     for source in (inputs["object_urdf"], inputs["visual_mesh"], inputs["grasp_box"],
                    inputs["table_urdf"], *inputs["collision_meshes"]):
@@ -154,9 +217,13 @@ def _check_formal_trace(data: dict, motion: Path) -> None:
         or inputs["policy_scale"] != scale
     ):
         raise ValueError("Simulation start, goals or grasp scale differ from the released inputs")
+    profile = load_robot_profile("m6s-wuji", m6s_usd=inputs["m6s_usd"]["path"])
     for reset in data["resets"]:
         if (
             reset["object_urdf"] != inputs["object_urdf"]["path"]
+            or reset["robot_joint_names"] != list(profile.joint_names)
+            or len(reset["robot_joint_pos"]) != len(profile.joint_names)
+            or not all(map(math.isfinite, reset["robot_joint_pos"]))
             or reset["collision_shapes"] != len(inputs["collision_meshes"])
             or not _same_pose(reset["start_pose"], start) or not _same_pose(reset["first_goal"], goals[0])
             or not all(math.isclose(a, b, abs_tol=1e-6) for a, b in zip(reset["policy_scale"], scale, strict=True))
@@ -178,6 +245,7 @@ def _verified_result(plan: dict, task: str) -> Path:
     item = plan["tasks"][task]
     path = Path(item["path"])
     data = json.loads(path.read_text())
+    _exclude_diagnostics(data)
     run, inputs = data["run"], data["inputs"]
     seeds = plan["trial_seeds"]
     if (
@@ -185,25 +253,32 @@ def _verified_result(plan: dict, task: str) -> Path:
         or inputs["trajectory"]["sha256"] != item["trajectory_sha256"]
         or any(inputs[k] != record for k, record in plan["inputs"].items())
         or any(run[k] != plan[k] for k in ("scope", "run_id", "diagnostic_only", "policy"))
+        or type(run["policy"]["group_id"]) is not int or type(run["eval_seed"]) is not int
         or run["group_id"] != 0 or run["eval_seed"] != seeds[0]
-        or run["num_episodes"] != len(seeds) or not run["code_sha256"]
-        or [(r["trial"], r["seed"]) for r in data["resets"]] != list(enumerate(seeds, 1))
+        or run["num_episodes"] != len(seeds)
+        or any(run.get(key) != value for key, value in plan["evaluator"].items())
+        or any(
+            len(data[key]) != len(seeds) or any(
+                type(r.get("trial")) is not int or r["trial"] != i
+                or type(r.get("seed")) is not int or r["seed"] != seeds[i - 1]
+                for i, r in enumerate(data[key], 1)
+            ) for key in ("resets", "trials")
+        )
     ):
         raise ValueError(f"{path}: evaluation conditions differ from the original plan")
     motion = InputFile.verify(run["motion"])
-    if plan["scope"] == "formal_sim":
-        if run.get("trace_goals") is not True or not data.get("goal_trace"):
-            raise ValueError(f"{path}: missing goal trace")
-        folder = Path(plan["output_dir"]) / task
-        if (
-            run["output_dir"] != str(folder) or path.resolve() != folder / "eval.json"
-            or motion.resolve() != folder / "motion.jsonl.gz"
-        ):
-            raise ValueError(f"{path}: expected a separate formal task and motion file")
-        try:
-            _check_formal_trace(data, motion)
-        except (EOFError, OSError, KeyError, IndexError, TypeError, ValueError) as error:
-            raise ValueError(f"{motion}: {error}") from error
+    if run.get("trace_goals") is not True or not data.get("goal_trace"):
+        raise ValueError(f"{path}: missing goal trace")
+    folder = Path(plan["output_dir"]) / task
+    if (
+        run["output_dir"] != str(folder) or path.resolve() != folder / "eval.json"
+        or motion.resolve() != folder / "motion.jsonl.gz"
+    ):
+        raise ValueError(f"{path}: expected a separate task and motion file")
+    try:
+        _check_simulation_trace(data, motion)
+    except (EOFError, OSError, KeyError, IndexError, TypeError, ValueError) as error:
+        raise ValueError(f"{motion}: {error}") from error
     return path
 
 
@@ -211,17 +286,28 @@ def campaign_report(plan: dict) -> dict:
     """Use the project trial report to recheck all serialized single-task records."""
     from dextoolbench.figure7 import formal_binding, training_binding
 
+    _exclude_diagnostics(plan)
     inputs = plan["inputs"]
     policy = plan["policy"]
     seeds = plan["trial_seeds"]
     if (
         plan["scope"] not in ("checkpoint", "formal_sim") or plan["diagnostic_only"] is not False
-        or plan.get("test_only")
+        or not isinstance(plan["run_id"], str) or not plan["run_id"].strip()
+        or set(inputs) != {"dataset", "m6s_usd", "model", "config", "checkpoint"}
+        or any(set(source) != {"path", "sha256"} for source in inputs.values())
+        or Path(inputs["m6s_usd"]["path"]).resolve().with_name("model.json") != Path(inputs["model"]["path"])
+        or ("frozen_policy" in policy) != (plan["scope"] == "formal_sim")
+        or type(policy["group_id"]) is not int
+        or (policy["actions"], policy["actor"], policy["critic"]) != (27, 134, 156)
+        or any(type(seed) is not int or not 0 <= seed < 2**32 for seed in seeds)
         or set(plan["tasks"]) != set(TASKS) or inputs["dataset"]["sha256"] != B20_SHA256
         or not seeds or seeds != list(range(seeds[0], seeds[0] + len(seeds)))
         or policy["group_id"] != 0 or policy["diagnostic_only"] is not False
     ):
         raise ValueError("Expected a complete 24-task M6S campaign on b20-v1")
+    evaluator = plan.get("evaluator")
+    if not isinstance(evaluator, dict) or evaluator != pinned_evaluator(evaluator.get("git_commit")):
+        raise ValueError("Evaluation source hashes differ from the pinned commit")
     if plan["scope"] == "checkpoint" and training_binding(inputs, policy) != policy["training"]:
         raise ValueError("Recorded training epoch, archive or launch changed")
     if plan["scope"] == "formal_sim" and formal_binding(

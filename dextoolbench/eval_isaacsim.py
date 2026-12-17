@@ -240,19 +240,12 @@ def _write_isaac_trajectory(goals_xyzw: list[list[float]], out_dir: Path) -> str
     return str(path)
 
 
-def _evaluate(cfg, args, tmp_dir: Path, log: EvaluationLog, weights) -> None:
-    import gymnasium as gym
+def configure_evaluation_scene(cfg, inputs: EvaluationInputs, *, trajectory_file: str | None) -> None:
+    """Fix the same scene in Isaac and Sim2Sim. ROS owns goal advancement without a file."""
+    def fixed_pose(pose):
+        # Reset alone uses wxyz. Recorded tool and target poses use xyzw.
+        return (*pose[:3], pose[6], *pose[3:6])
 
-    inputs = log.inputs
-    n_goals = len(inputs.goals)
-    traj_file = _write_isaac_trajectory(inputs.goals, tmp_dir)
-    if args.trace_goals and getattr(args, "capture_video", False):
-        for recorder in cfg.video_recorders:
-            # Capture the warm-up and continue in bounded clips through termination.
-            recorder.step_offset = 0
-            recorder.video_interval = recorder.video_length
-
-    # --- Env config (mirrors dextoolbench/eval_isaacgym.py overrides) ---
     cfg.assets.object_urdf = inputs.object_urdf.path
     cfg.assets.object_scale = inputs.policy_scale
     cfg.assets.table_urdf = inputs.table_urdf.path
@@ -267,10 +260,9 @@ def _evaluate(cfg, args, tmp_dir: Path, log: EvaluationLog, weights) -> None:
     rs.table_reset_z = 0.38
     rs.table_reset_z_range = 0.0
     rs.start_arm_higher = inputs.platform == "kuka-sharpa"
-    # Preserve the fixed-pose configuration's legacy wxyz convention.
-    sp = inputs.start_pose
-    rs.fixed_start_pose = (sp[0], sp[1], sp[2], sp[6], sp[3], sp[4], sp[5])
-    rs.fixed_trajectory_file = traj_file
+    rs.fixed_start_pose = fixed_pose(inputs.start_pose)
+    rs.fixed_trajectory_file = trajectory_file or ""
+    rs.fixed_goal_pose = None if trajectory_file else fixed_pose(inputs.goals[0])
 
     dr = cfg.domain_randomization
     dr.use_obs_delay = False
@@ -290,8 +282,21 @@ def _evaluate(cfg, args, tmp_dir: Path, log: EvaluationLog, weights) -> None:
     term = cfg.termination
     term.eval_success_tolerance = SIMULATION.tolerance_m
     term.success_steps = 1
-    term.max_consecutive_successes = n_goals
+    term.max_consecutive_successes = len(inputs.goals)
 
+
+def _evaluate(cfg, args, tmp_dir: Path, log: EvaluationLog, weights) -> None:
+    import gymnasium as gym
+
+    inputs = log.inputs
+    traj_file = _write_isaac_trajectory(inputs.goals, tmp_dir)
+    if args.trace_goals and getattr(args, "capture_video", False):
+        for recorder in cfg.video_recorders:
+            # Capture the warm-up and continue in bounded clips through termination.
+            recorder.step_offset = 0
+            recorder.video_interval = recorder.video_length
+
+    configure_evaluation_scene(cfg, inputs, trajectory_file=traj_file)
     task = "Isaacsimenvs-SimToolReal-M6S-Direct-v0" if inputs.m6s_usd else "Isaacsimenvs-SimToolReal-Direct-v0"
     log.run["gym_task"] = task
     with gym.make(task, cfg=cfg) as env:
@@ -373,6 +378,42 @@ def _verify_reset(inner, obs, inputs: EvaluationInputs, *, trace_goals: bool = F
     return result
 
 
+def evaluation_files(*, m6s: bool, trace_goals: bool) -> list[str]:
+    """One source inventory for the evaluator, preflight and replay audit."""
+    task = "isaacsimenvs/tasks/simtoolreal"
+    files = [
+        "dextoolbench/eval_isaacsim.py", "dextoolbench/eval_inputs.py", "dextoolbench/prepare_sources.py",
+        "simtoolreal_shared/task_progress.py", "deployment/rl_player.py",
+        "isaacsimenvs/cfg/task/SimToolReal.yaml", f"{task}/simtoolreal_env_cfg.py",
+        f"{task}/utils/obs_utils.py", f"{task}/utils/reset_utils.py", f"{task}/utils/scene_utils.py",
+    ]
+    if trace_goals:
+        files.extend([
+            f"{task}/pose_viewer.py", f"{task}/simtoolreal_env.py", f"{task}/utils/logging_utils.py",
+            f"{task}/utils/termination_utils.py", "dextoolbench/eval_geometry.py",
+        ])
+    if m6s:
+        files.extend(["isaacsimenvs/cfg/task/SimToolRealM6S.yaml", "scripts/isaac3.sh"])
+        modules = {
+            "dextoolbench": "data_paths eval_m6s figure7 mesh_geometry metadata objects trial_report",
+            "deployment": "wuji_sapg rl_player_utils",
+            "simtoolreal_shared": "action_config joint_control observation_layout policy_inputs robot_profile",
+            task: "__init__",
+            f"{task}/m6s": "__init__ asset drives geometry inertia observation reset transforms training_tools",
+            f"{task}/utils": "__init__ action_utils goal_sampling reward_utils generate_objects object_size_distributions",
+            "rl_games/rl_games/algos_torch": (
+                "__init__ d2rl layers model_builder models moving_mean_std network_builder running_mean_std "
+                "sac_helper torch_ext"
+            ),
+            "rl_games/rl_games/common": (
+                "common_losses divergence extensions/distributions layers/recurrent layers/value object_factory"
+            ),
+        }
+        for folder, names in modules.items():
+            files.extend(f"{folder}/{name}.py" for name in names.split())
+    return files
+
+
 class EvaluationLog:
     """Retain the completed prefix, an interrupted trial and any unstarted slots."""
 
@@ -388,38 +429,7 @@ class EvaluationLog:
         self.trials: list[dict] = []
         self.resets: list[dict] = []
         self.goal_trace: list[dict] | None = [] if trace_goals else None
-        code_files = [
-            "dextoolbench/eval_isaacsim.py",
-            "dextoolbench/eval_inputs.py",
-            "dextoolbench/prepare_sources.py",
-            "simtoolreal_shared/task_progress.py",
-            "deployment/rl_player.py",
-            "isaacsimenvs/cfg/task/SimToolReal.yaml",
-            "isaacsimenvs/tasks/simtoolreal/simtoolreal_env_cfg.py",
-            "isaacsimenvs/tasks/simtoolreal/utils/obs_utils.py",
-            "isaacsimenvs/tasks/simtoolreal/utils/reset_utils.py",
-            "isaacsimenvs/tasks/simtoolreal/utils/scene_utils.py",
-        ]
-        if trace_goals:
-            code_files.extend([
-                "isaacsimenvs/tasks/simtoolreal/pose_viewer.py",
-                "isaacsimenvs/tasks/simtoolreal/simtoolreal_env.py",
-                "isaacsimenvs/tasks/simtoolreal/utils/logging_utils.py",
-                "isaacsimenvs/tasks/simtoolreal/utils/termination_utils.py",
-                "dextoolbench/eval_geometry.py",
-            ])
-        if inputs.m6s_usd:
-            code_files.extend([
-                "deployment/wuji_sapg.py",
-                "isaacsimenvs/cfg/task/SimToolRealM6S.yaml",
-                "isaacsimenvs/tasks/simtoolreal/m6s/observation.py",
-                "isaacsimenvs/tasks/simtoolreal/m6s/asset.py",
-                "isaacsimenvs/tasks/simtoolreal/utils/action_utils.py",
-                "isaacsimenvs/tasks/simtoolreal/utils/reward_utils.py",
-                "simtoolreal_shared/joint_control.py",
-                "simtoolreal_shared/robot_profile.py",
-                "simtoolreal_shared/observation_layout.py",
-            ])
+        code_files = evaluation_files(m6s=bool(inputs.m6s_usd), trace_goals=trace_goals)
         self.run = run_metadata(output_dir, code_files)
         self.run.update(scope=scope, num_episodes=num_episodes, control_hz=CONTROL_HZ)
         if run_id is not None:
@@ -572,7 +582,7 @@ def _run_trials(env, args, log: EvaluationLog, weights, motion) -> None:
                     motion.write(json.dumps({
                         "trial": ep + 1, "step": step,
                         "goal_index": scored_goal, "action_goal_index": reached + 1,
-                        "distance_m": float(inner._keypoints_max_dist[0].item()),
+                        "distance_m": float(final["distance_m"][0].item()),
                         "object_pose": state["object_pose"].tolist(),
                         "q_rad": state["robot_joint_pos"].tolist(),
                         "actor": policy_obs[0].tolist(), "action": action[0].tolist(),
@@ -585,6 +595,15 @@ def _run_trials(env, args, log: EvaluationLog, weights, motion) -> None:
                 if key.startswith("done_") and value[0].item()
             )
             log.finish(reached, step, reason)
+            if motion is not None:
+                # The visible scene has already reset. No action follows this sample.
+                log.trials[-1]["seed"] = seed
+                poses = final["scored_poses"][0].tolist()
+                log.trials[-1]["terminal_frame"] = dict(
+                    trial=ep + 1, step=step, goal_index=scored_goal,
+                    object_pose=poses[:7], goal_pose=poses[7:], q_rad=final["q_rad"][0].tolist(),
+                    distance_m=float(final["distance_m"][0].item()),
+                )
             step = None
             print(f"[eval] episode {ep + 1}/{args.num_episodes}: "
                   f"{reached}/{n_goals} goals ({log.trials[-1]['progress_pct']:.0f}%), "
@@ -615,7 +634,7 @@ def _trace_goal_step(inner, log: EvaluationLog, final: dict, step: int,
     assert log.goal_trace is not None
     entry = log.goal_trace[-1]
     # Both values describe the step before automatic reset.
-    distance = float(inner._keypoints_max_dist[0].item())
+    distance = float(final["distance_m"][0].item())
     reached = int(final["successes"][0].item())
     if not math.isfinite(distance) or reached - previous_reached != int(SIMULATION.accepts(distance)):
         raise ValueError(f"Invalid goal state at policy step {step}: {reached}, distance {distance}")
