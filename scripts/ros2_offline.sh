@@ -16,6 +16,7 @@ test -d "$humble/rclpy" && test -d "$humble/lib" || exit 1
 # Do not inherit discovery servers, middleware profiles, shell overlays or remaps.
 parent="$(stat -Lc '%i' /proc/self/ns/{net,ipc,mnt} | paste -sd, -),$(stat -c '%d' /dev/shm)"
 exec env -i HOME="$HOME" PATH=/usr/sbin:/usr/bin:/bin LANG=C.UTF-8 \
+    OMNI_KIT_ACCEPT_EULA="${OMNI_KIT_ACCEPT_EULA:-}" \
     STR_OFFLINE_PARENT="$parent" ROS_LOCALHOST_ONLY=1 ROS_DISTRO=humble \
     ROS_DOMAIN_ID="$((10 + RANDOM % 89))" RMW_IMPLEMENTATION=rmw_fastrtps_cpp \
     ROS_HOME=/dev/shm/ros SKIP_DEFAULT_XML=1 CUDA_VISIBLE_DEVICES="" \
