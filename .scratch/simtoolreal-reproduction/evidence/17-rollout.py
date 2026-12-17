@@ -80,6 +80,9 @@ def repeat_sampling(agent):
     checks = {}
     retained = []
     for window in range(2):
+        # Leave a known, unused allocation in the CUDA cache, like an optimizer temporary.
+        unused = torch.empty(512 * 1024**2, device="cuda", dtype=torch.uint8)
+        del unused
         agent.train_epoch()
         retained.append(torch.cuda.memory_allocated())
         for name, data in (("actor", agent.dataset), ("critic", agent.central_value_net.dataset)):
@@ -90,7 +93,14 @@ def repeat_sampling(agent):
                         checks[f"{window}/{name}/{i}/{key}/{j}"] = digest(tensor)
         for i, tensor in enumerate(agent.rnn_states):
             checks[f"{window}/rnn{i}"] = digest(tensor)
-    return {"retained": retained, "sha256": checks}
+    path = Path(agent.experiment_dir) / "cuda.jsonl"
+    records = [json.loads(line) for line in path.read_text().splitlines()]
+    for i in (0, 3):
+        before, after = records[i:i + 2]
+        assert before["phase"] == "before_reclaim" and after["phase"] == "before_sampling"
+        assert before["reserved"] - after["reserved"] >= 512 * 1024**2
+        assert before["allocated"] == after["allocated"]
+    return {"retained": retained, "sha256": checks, "cuda": records}
 
 
 def sample(directory, check_gradients, repeat):

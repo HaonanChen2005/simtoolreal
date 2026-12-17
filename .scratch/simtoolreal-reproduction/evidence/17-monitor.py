@@ -3,6 +3,7 @@
 import argparse
 import csv
 import json
+import os
 import subprocess
 from datetime import datetime
 from pathlib import Path
@@ -29,6 +30,7 @@ def main():
     parser.add_argument("asset", type=Path)
     parser.add_argument("output", type=Path)
     parser.add_argument("--check-config", action="store_true")
+    parser.add_argument("--resume", type=Path)
     args = parser.parse_args()
     run = args.output.resolve()
     logs = run.with_name(run.name + "-monitor")
@@ -41,6 +43,8 @@ def main():
     command = ["scripts/train_m6s.sh", str(args.asset.resolve()), str(run)]
     if args.check_config:
         command.append("--check-config")
+    if args.resume:
+        command.extend(["--resume", str(args.resume.resolve(strict=True))])
     scope = [
         "systemd-run", "--user", "--quiet", "--scope", "--unit=simtoolreal-" + run.name,
         "-p", f"MemoryMax={cap}", "-p", "MemorySwapMax=0",
@@ -64,7 +68,10 @@ def main():
     meta = {"command": scope, "available_kib": available, "memory_max_bytes": cap, "started": datetime.now().isoformat()}
     (logs / "launch.json").write_text(json.dumps(meta, indent=2) + "\n")
     with (logs / "console.log").open("x") as log, (logs / "resources.csv").open("x", buffering=1) as samples:
-        job = subprocess.Popen(scope, stdout=log, stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL)
+        job = subprocess.Popen(
+            scope, stdout=log, stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL,
+            env={**os.environ, "M6S_CONSOLE_LOG": str(logs / "console.log")},
+        )
         writer = csv.writer(samples)
         writer.writerow([
             "timestamp", "available_kib", "rss_kib", "cgroup_bytes", "gpu_used_mib", "gpu_free_mib",

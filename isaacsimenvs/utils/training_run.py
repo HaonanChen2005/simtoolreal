@@ -29,6 +29,10 @@ def start_metrics_run(run_dir, args, env, agent):
             **{name: version(name) for name in ("isaacsim", "isaaclab", "torch", "numpy", "wandb")},
         },
     }
+    if args.checkpoint:
+        report["checkpoint_load_mode"] = args.checkpoint_load_mode
+        with Path(args.checkpoint).open("rb") as stream:
+            report["checkpoint_sha256"] = hashlib.file_digest(stream, "sha256").hexdigest()
     if getattr(env.assets, "m6s_usd", None):
         asset = Path(env.assets.m6s_usd)
         report["asset_sha256"] = hashlib.sha256(asset.read_bytes()).hexdigest()
@@ -66,23 +70,29 @@ def start_metrics_run(run_dir, args, env, agent):
 class PhysxTrainingGuard:
     """Kit may report a broken solver without raising from env.step()."""
 
-    failure = None
+    def __init__(self, console):
+        self.console = Path(console)
+        self.fragment = ""
+        self.failure = None
 
     def __enter__(self):
-        import carb
-
-        def receive(source, level, filename, line_number, message):
-            if level >= carb.logging.LEVEL_ERROR and source.startswith("omni.physx") and self.failure is None:
-                self.failure = message
-
-        self.logging = carb.logging.acquire_logging()
-        self.listener = self.logging.add_logger(receive)
+        # A Python callback from a PhysX worker can block on the interpreter
+        # while the main thread waits for the solver. Read Kit's output instead.
+        self.log = self.console.open(encoding="utf-8", errors="replace")
         return self
 
     def __exit__(self, *args):
-        self.logging.remove_logger(self.listener)
+        self.log.close()
 
     def check(self):
+        new = self.log.read()
+        if new and self.failure is None:
+            lines = (self.fragment + new).split("\n")
+            self.fragment = lines[-1]
+            for line in lines:
+                if "[Error] [omni.physx" in line or "[Fatal] [omni.physx" in line:
+                    self.failure = line
+                    break
         if self.failure is not None:
             raise RuntimeError(f"Discarding failed PhysX rollout: {self.failure}")
 

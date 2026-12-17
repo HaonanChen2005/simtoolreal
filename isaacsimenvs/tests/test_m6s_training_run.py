@@ -19,9 +19,9 @@ class M6STrainingRun(unittest.TestCase):
         self.addCleanup(self.temp.cleanup)
         self.output = Path(self.temp.name) / "m6s-preflight"
 
-    def launch(self):
+    def launch(self, *args):
         subprocess.run(
-            ["scripts/train_m6s.sh", str(self.asset), str(self.output), "--check-config"],
+            ["scripts/train_m6s.sh", str(self.asset), str(self.output), "--check-config", *args],
             env=dict(os.environ, CUDA_VISIBLE_DEVICES="", WANDB_MODE="offline"),
             check=True,
         )
@@ -80,6 +80,18 @@ class M6STrainingRun(unittest.TestCase):
         assets = yaml.safe_load((self.output / "resolved.yaml").read_text())["env"]["assets"]
         self.assertEqual(assets["m6s_tool_cache"], os.environ["M6S_TOOL_CACHE"])
         self.assertEqual(assets["m6s_tool_cache_sha256"], os.environ["M6S_TOOL_CACHE_SHA256"])
+
+    @unittest.skipUnless(os.getenv("M6S_RESUME"), "set M6S_RESUME to the verified e10 archive")
+    def test_resume_preflight_keeps_the_cap_and_identifies_the_exact_parent(self):
+        parent = Path(os.environ["M6S_RESUME"]).resolve()
+        self.launch("--resume", str(parent))
+        manifest = json.loads((self.output / "run.json").read_text())
+        self.assertEqual(manifest["checkpoint"], str(parent))
+        self.assertEqual(manifest["checkpoint_load_mode"], "resume")
+        with parent.open("rb") as stream:
+            self.assertEqual(manifest["checkpoint_sha256"], hashlib.file_digest(stream, "sha256").hexdigest())
+        cfg = yaml.safe_load((self.output / "resolved.yaml").read_text())
+        self.assertEqual(cfg["agent"]["params"]["config"]["max_epochs"], 1_000_000)
 
     def test_offline_check_links_the_sdk_record_to_the_exact_config_without_source_or_weights(self):
         self.launch()

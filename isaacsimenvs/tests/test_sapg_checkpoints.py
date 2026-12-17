@@ -256,6 +256,40 @@ class TestSapgCheckpoints(unittest.TestCase):
         with self.assertRaises(ValueError):
             target.set_full_state_weights(bad)
 
+    @unittest.skipUnless(os.getenv("M6S_RESUME"), "set M6S_RESUME to the verified e10 archive")
+    def test_real_first_checkpoint_restores_both_optimizers_and_records_the_snapshot_before_sampling(self):
+        agent, task = self.agent("cpu-resume")
+        source = os.environ["M6S_RESUME"]
+        agent.restore(source)
+        self.assertEqual((agent.epoch_num, agent.frame), (10, 3932160))
+        self.assertEqual(task._frame_counter, 160)
+        for owner, count in ((agent, 79), (agent.central_value_net, 80)):
+            self.assertEqual({int(item["step"]) for item in owner.optimizer.state.values()}, {count})
+        row, = read_rows(Path(agent.experiment_dir), "restore-state")
+        self.assertEqual(row["source"], row["restored"])
+        self.assertTrue({"model", "assymetric_vf_nets", "optimizer", "central_value_train",
+                         "env_state", "scaler", "trackers"}.issubset(row["source"]))
+
+    def test_manual_pause_only_after_a_verified_scheduled_save(self):
+        parent, scene = self.agent("requested")
+        directory = Path(parent.experiment_dir)
+        request = directory.parent / "pause-after-rolling"
+        request.write_text("requested\n")
+        control_epochs(parent, scene, 199, [17, 18, 19])
+        self.assertEqual([r["epoch"] for r in read_rows(directory, "epochs")], [199, 200])
+        self.assertEqual([r["kind"] for r in read_rows(directory, "checkpoints")], ["best", "last", "best"])
+        pause, = read_rows(directory, "pause")
+        self.assertEqual((pause["epoch"], pause["frame"], pause["max_epochs"]), (200, 78643200, 1000000))
+        self.assertEqual(pause["sha256"], file_hash(directory / "last/model.pth"))
+        self.assertFalse(request.exists())
+        resumed, target = self.agent("next")
+        resumed.restore(str(directory / "last/model.pth"))
+        self.assertEqual((resumed.epoch_num, resumed.frame, resumed.max_epochs), (200, 78643200, 1000000))
+        control_epochs(resumed, target, 201, [19])
+        row, = read_rows(Path(resumed.experiment_dir), "epochs")
+        self.assertEqual((row["epoch"], row["log_frame"], row["frame"]), (201, 78643200, 79036416))
+        self.assertFalse((Path(resumed.experiment_dir) / "pause.jsonl").exists())
+
     def test_recent_and_backup_capture_the_best_reward_from_their_own_epoch(self):
         agent, scene = self.agent("output with spaces")
         directory = Path(agent.experiment_dir)

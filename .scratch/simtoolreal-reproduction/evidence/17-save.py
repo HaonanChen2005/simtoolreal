@@ -99,8 +99,12 @@ def preserve(run, epoch, kind, source):
             shutil.copyfile(run / name, base / name)
         for name, lines in (("epochs", epoch_rows), ("checkpoints", saved_rows)):
             (base / experiment / (name + ".jsonl")).write_text("".join(lines))
-        if (logs / "resume.jsonl").exists():
-            shutil.copyfile(logs / "resume.jsonl", base / experiment / "resume.jsonl")
+        for name in ("resume.jsonl", "restore-state.jsonl"):
+            if (logs / name).is_file():
+                shutil.copyfile(logs / name, base / experiment / name)
+        for name in ("cuda.jsonl", "pause.jsonl"):
+            if (logs / name).is_file():
+                (base / experiment / name).write_text("".join(retained_lines(logs / name, epoch)))
         profile = load_robot_profile("m6s-wuji", m6s_usd=usd)
         proof = check_weights(dest, base / ".hydra/config.yaml", record, run.name, profile)
         proof.update({**selected, **record, "source_run": str(run), "stored": str(target / relative),

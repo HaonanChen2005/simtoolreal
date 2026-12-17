@@ -1,21 +1,41 @@
 #!/usr/bin/env bash
-# Start a fresh M6S/Wuji experiment. See issue 17 for the GPU lock and host guard.
+# Start a fresh M6S/Wuji attempt, optionally resuming one verified checkpoint. See issue 17 for the GPU lock and host guard.
 set -euo pipefail
-if [[ $# -lt 2 || $# -gt 3 || (${3:-} != '' && ${3:-} != --check-config) ]]; then
-    echo "Usage: $0 M6S_USD NEW_RUN_DIR [--check-config]" >&2
+usage() {
+    echo "Usage: $0 M6S_USD NEW_RUN_DIR [--check-config] [--resume CHECKPOINT]" >&2
     exit 2
-fi
+}
+(( $# >= 2 )) || usage
 asset=$(realpath -e -- "$1")
 run=$(realpath -m -- "$2")
+shift 2
 flags=()
-if [[ ${3:-} == --check-config ]]; then
-    flags+=(--check_config)
-fi
+check_only=false
+while (( $# )); do
+    case "$1" in
+        --check-config) flags+=(--check_config); check_only=true ;;
+        --resume)
+            (( $# >= 2 )) || usage
+            parent=$(realpath -e -- "$2")
+            flags+=(--checkpoint "$parent" --checkpoint_load_mode resume)
+            shift ;;
+        *) usage ;;
+    esac
+    shift
+done
 if [[ -n ${M6S_TOOL_CACHE:-} ]]; then
     flags+=("env.assets.m6s_tool_cache='$(realpath -e -- "$M6S_TOOL_CACHE")'"
             "env.assets.m6s_tool_cache_sha256='${M6S_TOOL_CACHE_SHA256:?provide the verified source and archive digest}'")
 fi
 mkdir -- "$run"
+if [[ $check_only == false ]]; then
+    if [[ -z ${M6S_CONSOLE_LOG:-} ]]; then
+        M6S_CONSOLE_LOG="$run/console.log"
+        printf 'Training output %s\n' "$M6S_CONSOLE_LOG"
+        exec > "$M6S_CONSOLE_LOG" 2>&1
+    fi
+    flags+=(--physx_log "$M6S_CONSOLE_LOG")
+fi
 cd "$(dirname "${BASH_SOURCE[0]}")/.."
 exec scripts/isaac3.sh isaacsimenvs/train.py \
     --task Isaacsimenvs-SimToolReal-M6S-Direct-v0 --agent rl_games_sapg_cfg_entry_point \

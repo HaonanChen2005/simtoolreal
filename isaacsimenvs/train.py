@@ -48,6 +48,7 @@ def main() -> None:
         "Use rl_games_sapg_cfg_entry_point for SAPG.",
     )
     # --- Runtime toggles ---
+    parser.add_argument("--physx_log", type=Path, help="Guard training against solver errors in this Kit console")
     parser.add_argument("--check_config", action="store_true", help="Save resolved configuration without starting Kit")
     parser.add_argument("--test", action="store_true", help="Run inference (player) instead of training")
     parser.add_argument("--checkpoint", default=None, help="Path to .pth to restore")
@@ -149,10 +150,10 @@ def main() -> None:
             if tracking_run:
                 contexts.enter_context(tracking_run)
             guard = None
-            if args_cli.task == "Isaacsimenvs-SimToolReal-M6S-Direct-v0" and not args_cli.test:
+            if args_cli.physx_log and not args_cli.test:
                 from isaacsimenvs.utils.training_run import PhysxTrainingGuard
 
-                guard = contexts.enter_context(PhysxTrainingGuard())
+                guard = contexts.enter_context(PhysxTrainingGuard(args_cli.physx_log))
             run_agent(env_cfg, agent_cfg, guard)
 
     def run_agent(env_cfg, agent_cfg: dict, guard) -> None:

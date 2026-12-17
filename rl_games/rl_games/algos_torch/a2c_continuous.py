@@ -102,9 +102,11 @@ class A2CAgent(a2c_common.ContinuousA2CBase):
             weights = checkpoint[0]
         else:
             weights = checkpoint
+        if self.checkpoint_log:
+            source_hashes = self.checkpoint_log.state_hashes(weights)
         self.set_full_state_weights(weights, set_epoch=set_epoch)
         if self.checkpoint_log:
-            self.checkpoint_log.resumed(source, weights)
+            self.checkpoint_log.resumed(source, weights, source_hashes, self.get_full_state_weights())
 
     def get_masked_action_values(self, obs, action_masks):
         assert False

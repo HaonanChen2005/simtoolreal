@@ -1449,11 +1449,21 @@ class ContinuousA2CBase(A2CBase):
         self.set_eval()
         play_time_start = time.time()
         release_storage = self.config.get('release_rollout_storage', False)
+        track_cuda = release_storage and self.checkpoint_log and torch.device(self.ppo_device).type == 'cuda'
+        if track_cuda:
+            # PhysX allocates solver memory outside PyTorch. Return inactive
+            # training segments to the driver before the next physics step.
+            self.checkpoint_log.gpu_usage(self.epoch_num, 'before_reclaim', self.ppo_device)
+            torch.cuda.empty_cache()
+            torch.cuda.reset_peak_memory_stats(self.ppo_device)
+            self.checkpoint_log.gpu_usage(self.epoch_num, 'before_sampling', self.ppo_device)
         if release_storage and self.experience_buffer is None:
             # init_tensors keeps the current episodes, dones and live LSTM states.
             self.init_tensors()
         with torch.no_grad():
             orig_batch_dict, ps_extras = self.play_steps()
+            if track_cuda:
+                self.checkpoint_log.gpu_usage(self.epoch_num, 'after_sampling', self.ppo_device)
             
             if self.expl_type.startswith('mixed_expl') and self.use_others_experience != 'none':
                 batch_dict = self.augment_batch_for_mixed_expl(orig_batch_dict, ps_extras)
@@ -1486,6 +1496,11 @@ class ContinuousA2CBase(A2CBase):
             if release_storage:
                 self.central_value_net.dataset.update_values_dict(None)
                 batch_dict.pop('states', None)
+            if track_cuda:
+                self.checkpoint_log.gpu_usage(self.epoch_num, 'after_critic', self.ppo_device)
+                torch.cuda.empty_cache()
+                torch.cuda.reset_peak_memory_stats(self.ppo_device)
+                self.checkpoint_log.gpu_usage(self.epoch_num, 'before_actor', self.ppo_device)
 
         a_losses = []
         c_losses = []
@@ -1546,6 +1561,8 @@ class ContinuousA2CBase(A2CBase):
         play_time = play_time_end - play_time_start
         update_time = update_time_end - update_time_start
         total_time = update_time_end - play_time_start
+        if track_cuda:
+            self.checkpoint_log.gpu_usage(self.epoch_num, 'after_actor', self.ppo_device)
         DECIMALS = 3
         print("\nTiming:")
         print(f"  Play time               : {play_time:.{DECIMALS}f} s")
@@ -1783,6 +1800,13 @@ class ContinuousA2CBase(A2CBase):
                         + '_rew_' + str(mean_rewards).replace('[', '_').replace(']', '_')), all_state_dict, kind='final_frame')
                     print('MAX FRAMES NUM!')
                     should_exit = True
+
+                if (not should_exit and not self.multi_gpu and self.checkpoint_log and self.save_freq > 0
+                        and epoch_num % 200 == 0 and mean_reward is not None
+                        and self.checkpoint_log.requested_pause(
+                            epoch_num, self.frame, self.max_epochs, self._validate_episode_resume)):
+                    self.writer.flush()
+                    return self.last_mean_rewards, epoch_num
 
                 update_time = 0
             else:
