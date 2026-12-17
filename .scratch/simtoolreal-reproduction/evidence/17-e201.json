@@ -1,0 +1,33 @@
+{
+  "first": {
+    "experiment_id": "m6s-20261218-02",
+    "attempt_id": "m6s-20261218-05",
+    "epoch": 201,
+    "log_frame": 78643200,
+    "frame": 79036416,
+    "mean_reward": -11.455716133117676,
+    "success_tolerance": 0.075
+  },
+  "matched_fields": [
+    "assymetric_vf_nets",
+    "central_value_train",
+    "env_state",
+    "epoch",
+    "frame",
+    "last_mean_rewards",
+    "model",
+    "optimizer",
+    "resume_config",
+    "scaler",
+    "trackers"
+  ],
+  "parent": {
+    "path": "/home/daisy/Desktop/simtoolreal-integration/outputs/spec-tickets/17/m6s-20261218-04/verified/epoch-000200-last/m6s-20261218-04/0_m6s_wuji_sapg/last/model.pth",
+    "sha256": "afcdfe00264f00bf71a3df2f223c76ddbffb43c2697dbaf2423f521dc92e5751",
+    "attempt_id": "m6s-20261218-04",
+    "epoch": 200,
+    "frame": 78643200
+  },
+  "source": "13a8289ecc33341b223a2bf70370b93b11c81cc0",
+  "corrected_trainer_sha256": "c6d8f621624a01130162cf6da023300679871ecb9bbc0d6875e9743861d2b533"
+}

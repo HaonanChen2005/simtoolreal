@@ -1,0 +1,41 @@
+  File "/home/daisy/.cache/simtoolreal-spec/wt-17/isaacsimenvs/train.py", line 166, in run
+  File "/home/daisy/.cache/simtoolreal-spec/wt-17/isaacsimenvs/train.py", line 248, in run_agent
+  File "/home/daisy/.cache/simtoolreal-spec/wt-17/rl_games/rl_games/torch_runner.py", line 160, in run
+    return self.run_train(args)
+  File "/home/daisy/.cache/simtoolreal-spec/wt-17/rl_games/rl_games/torch_runner.py", line 143, in run_train
+    return agent.train()
+  File "/home/daisy/.cache/simtoolreal-spec/wt-17/rl_games/rl_games/common/a2c_common.py", line 1672, in train
+  File "/home/daisy/.cache/simtoolreal-spec/wt-17/rl_games/rl_games/common/a2c_common.py", line 1500, in train_epoch
+    self.train_central_value()
+  File "/home/daisy/.cache/simtoolreal-spec/wt-17/rl_games/rl_games/common/a2c_common.py", line 681, in train_central_value
+    return self.central_value_net.train_net()
+  File "/home/daisy/.cache/simtoolreal-spec/wt-17/rl_games/rl_games/algos_torch/central_value.py", line 228, in train_net
+    loss += self.train_critic(self.dataset[idx])
+  File "/home/daisy/.cache/simtoolreal-spec/wt-17/rl_games/rl_games/algos_torch/central_value.py", line 209, in train_critic
+    loss = self.calc_gradients(input_dict)
+  File "/home/daisy/.cache/simtoolreal-spec/wt-17/rl_games/rl_games/algos_torch/central_value.py", line 257, in calc_gradients
+  File "/home/daisy/.venvs/isaac3/lib/python3.12/site-packages/torch/nn/modules/module.py", line 1779, in _wrapped_call_impl
+    return self._call_impl(*args, **kwargs)
+  File "/home/daisy/.venvs/isaac3/lib/python3.12/site-packages/torch/nn/modules/module.py", line 1790, in _call_impl
+    return forward_call(*args, **kwargs)
+  File "/home/daisy/.cache/simtoolreal-spec/wt-17/rl_games/rl_games/algos_torch/models.py", line 466, in forward
+    value, states = self.a2c_network(input_dict)
+  File "/home/daisy/.venvs/isaac3/lib/python3.12/site-packages/torch/nn/modules/module.py", line 1779, in _wrapped_call_impl
+    return self._call_impl(*args, **kwargs)
+  File "/home/daisy/.venvs/isaac3/lib/python3.12/site-packages/torch/nn/modules/module.py", line 1790, in _call_impl
+    return forward_call(*args, **kwargs)
+  File "/home/daisy/.cache/simtoolreal-spec/wt-17/rl_games/rl_games/algos_torch/network_builder.py", line 467, in forward
+  File "/home/daisy/.cache/simtoolreal-spec/wt-17/rl_games/rl_games/algos_torch/network_builder.py", line 325, in _forward_mlp
+    return checkpoint_sequential(layers, len(self.units), inputs, use_reentrant=False)
+  File "/home/daisy/.venvs/isaac3/lib/python3.12/site-packages/torch/utils/checkpoint.py", line 609, in checkpoint_sequential
+    return run_function(end + 1, len(functions) - 1, functions)(input)
+  File "/home/daisy/.venvs/isaac3/lib/python3.12/site-packages/torch/utils/checkpoint.py", line 590, in forward
+  File "/home/daisy/.venvs/isaac3/lib/python3.12/site-packages/torch/nn/modules/module.py", line 1779, in _wrapped_call_impl
+    return self._call_impl(*args, **kwargs)
+  File "/home/daisy/.venvs/isaac3/lib/python3.12/site-packages/torch/nn/modules/module.py", line 1790, in _call_impl
+    return forward_call(*args, **kwargs)
+  File "/home/daisy/.venvs/isaac3/lib/python3.12/site-packages/torch/nn/modules/activation.py", line 619, in forward
+    return F.elu(input, self.alpha, self.inplace)
+  File "/home/daisy/.venvs/isaac3/lib/python3.12/site-packages/torch/nn/functional.py", line 1825, in elu
+    result = torch._C._nn.elu(input, alpha)
+torch.OutOfMemoryError: CUDA out of memory. Tried to allocate 320.00 MiB. GPU 0 has a total capacity of 23.53 GiB of which 377.06 MiB is free. Process 34914 has 18.66 MiB memory in use. Including non-PyTorch memory, this process has 21.12 GiB memory in use. Of the allocated memory 3.50 GiB is allocated by PyTorch, and 207.72 MiB is reserved by PyTorch but unallocated. If reserved but unallocated memory is large try setting PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True to avoid fragmentation.  See documentation for Memory Management  (https://docs.pytorch.org/docs/stable/notes/cuda.html#optimizing-memory-usage-with-pytorch-cuda-alloc-conf)

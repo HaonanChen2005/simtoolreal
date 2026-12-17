@@ -1,0 +1,245 @@
+{
+  "rows": 37,
+  "first": {
+    "experiment_id": "m6s-20261218-02",
+    "attempt_id": "m6s-20261218-05",
+    "epoch": 201,
+    "log_frame": 78643200,
+    "frame": 79036416,
+    "mean_reward": -11.455716133117676,
+    "success_tolerance": 0.075
+  },
+  "last": {
+    "experiment_id": "m6s-20261218-02",
+    "attempt_id": "m6s-20261218-05",
+    "epoch": 237,
+    "log_frame": 92798976,
+    "frame": 93192192,
+    "mean_reward": -4.692873001098633,
+    "success_tolerance": 0.075
+  },
+  "parent": {
+    "path": "/home/daisy/Desktop/simtoolreal-integration/outputs/spec-tickets/17/m6s-20261218-04/verified/epoch-000200-last/m6s-20261218-04/0_m6s_wuji_sapg/last/model.pth",
+    "sha256": "afcdfe00264f00bf71a3df2f223c76ddbffb43c2697dbaf2423f521dc92e5751",
+    "attempt_id": "m6s-20261218-04",
+    "epoch": 200,
+    "frame": 78643200
+  },
+  "matched_state_fields": [
+    "assymetric_vf_nets",
+    "central_value_train",
+    "env_state",
+    "epoch",
+    "frame",
+    "last_mean_rewards",
+    "model",
+    "optimizer",
+    "resume_config",
+    "scaler",
+    "trackers"
+  ],
+  "nonfinite": [],
+  "metrics": {
+    "info/epochs": {
+      "tensorboard": 37,
+      "wandb": 37,
+      "matched": 37,
+      "wandb_last_step": 92798976
+    },
+    "rewards/step": {
+      "tensorboard": 37,
+      "wandb": 37,
+      "matched": 37,
+      "wandb_last_step": 92798976
+    },
+    "losses/a_loss": {
+      "tensorboard": 37,
+      "wandb": 37,
+      "matched": 37,
+      "wandb_last_step": 92798976
+    },
+    "losses/c_loss": {
+      "tensorboard": 37,
+      "wandb": 37,
+      "matched": 37,
+      "wandb_last_step": 92798976
+    },
+    "losses/cval_loss": {
+      "tensorboard": 37,
+      "wandb": 37,
+      "matched": 37,
+      "wandb_last_step": 93192192
+    },
+    "info/kl": {
+      "tensorboard": 37,
+      "wandb": 37,
+      "matched": 37,
+      "wandb_last_step": 92798976
+    }
+  },
+  "returned_mib": {
+    "min": 50.0,
+    "median": 3912.0,
+    "max": 5504.0
+  },
+  "solver_samples": 38,
+  "latest_step_counters": {
+    "gpu_mem_collision_stack_size": {
+      "min": 0,
+      "median": 0.0,
+      "max": 0
+    },
+    "gpu_mem_found_lost_aggregate_pairs": {
+      "min": 1659224,
+      "median": 1659224.0,
+      "max": 1659224
+    },
+    "gpu_mem_found_lost_pairs": {
+      "min": 263556,
+      "median": 263556.0,
+      "max": 263556
+    },
+    "gpu_mem_heap": {
+      "min": 12492259704,
+      "median": 14645485432.0,
+      "max": 15273330616
+    },
+    "gpu_mem_heap_articulation": {
+      "min": 23004520,
+      "median": 82576744.0,
+      "max": 82576744
+    },
+    "gpu_mem_heap_broadphase": {
+      "min": 4825886740,
+      "median": 4825886740.0,
+      "max": 4825886740
+    },
+    "gpu_mem_heap_narrowphase": {
+      "min": 1015480600,
+      "median": 1250151304.0,
+      "max": 1850415908
+    },
+    "gpu_mem_heap_other": {
+      "min": 0,
+      "median": 0.0,
+      "max": 0
+    },
+    "gpu_mem_heap_simulation": {
+      "min": 1136867304,
+      "median": 1136867304.0,
+      "max": 1136867304
+    },
+    "gpu_mem_heap_simulation_articulation": {
+      "min": 1952809176,
+      "median": 1952809176.0,
+      "max": 1952809176
+    },
+    "gpu_mem_heap_solver": {
+      "min": 2783813472,
+      "median": 4683208728.0,
+      "max": 4699789336
+    },
+    "gpu_mem_rigid_contact_count": {
+      "min": 470190,
+      "median": 955739.0,
+      "max": 1155585
+    },
+    "gpu_mem_rigid_patch_count": {
+      "min": 150359,
+      "median": 326390.5,
+      "max": 408788
+    },
+    "gpu_mem_temp_buffer_capacity": {
+      "min": 1488748,
+      "median": 2487052.0,
+      "max": 2870008
+    },
+    "gpu_mem_total_aggregate_pairs": {
+      "min": 191884,
+      "median": 191884.0,
+      "max": 191884
+    },
+    "nb_active_constraints": {
+      "min": 0,
+      "median": 0.0,
+      "max": 0
+    },
+    "nb_aggregates": {
+      "min": 24576,
+      "median": 24576.0,
+      "max": 24576
+    },
+    "nb_articulations": {
+      "min": 24576,
+      "median": 24576.0,
+      "max": 24576
+    },
+    "nb_discrete_contact_pairs_with_contacts": {
+      "min": 0,
+      "median": 0.0,
+      "max": 0
+    },
+    "peak_constraint_memory": {
+      "min": 0,
+      "median": 0.0,
+      "max": 0
+    },
+    "pool_release_threshold": {
+      "min": 0,
+      "median": 0.0,
+      "max": 0
+    },
+    "pool_used": {
+      "min": 584934633,
+      "median": 584934633.0,
+      "max": 584934633
+    },
+    "pool_used_high": {
+      "min": 601449705,
+      "median": 601449705.0,
+      "max": 601449705
+    },
+    "required_contact_constraint_memory": {
+      "min": 0,
+      "median": 0.0,
+      "max": 0
+    }
+  },
+  "phase_free_mib": {
+    "after_actor": {
+      "min": 69.0625,
+      "median": 515.0625,
+      "max": 1865.0625
+    },
+    "after_critic": {
+      "min": 77.0625,
+      "median": 337.0625,
+      "max": 2345.0625
+    },
+    "after_sampling": {
+      "min": 733.0625,
+      "median": 1337.0625,
+      "max": 3495.0625
+    },
+    "before_actor": {
+      "min": 3341.0625,
+      "median": 3441.0625,
+      "max": 5629.0625
+    },
+    "before_critic": {
+      "min": 2537.0625,
+      "median": 3171.0625,
+      "max": 5359.0625
+    },
+    "before_reclaim": {
+      "min": 69.0625,
+      "median": 540.0625,
+      "max": 7081.0625
+    },
+    "before_sampling": {
+      "min": 3981.0625,
+      "median": 4081.0625,
+      "max": 7131.0625
+    }
+  }
+}

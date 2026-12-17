@@ -1,0 +1,36 @@
+{
+  "policy_steps": 3600,
+  "group_id": 0,
+  "action_shape": [
+    1,
+    27
+  ],
+  "value_shape": [
+    1,
+    1
+  ],
+  "actor_adam": {
+    "parameters": 20,
+    "min_step": 1796,
+    "max_step": 1796
+  },
+  "critic_adam": {
+    "parameters": 11,
+    "min_step": 1800,
+    "max_step": 1800
+  },
+  "experiment_id": "m6s-20261218-02",
+  "attempt_id": "m6s-20261218-05",
+  "kind": "recovery",
+  "epoch": 225,
+  "frame": 88473600,
+  "path": "0_m6s_wuji_sapg/recovery/model.pth",
+  "sha256": "7cd7a024ef644252e02c5387bdaae15b5989edee6a7d04160639ba749505cc0a",
+  "log_frame": 88080384,
+  "mean_reward": -6.617923259735107,
+  "success_tolerance": 0.075,
+  "source_run": "/home/daisy/Desktop/simtoolreal-integration/outputs/spec-tickets/17/m6s-20261218-05",
+  "stored": "/home/daisy/Desktop/simtoolreal-integration/outputs/spec-tickets/17/m6s-20261218-05/verified/epoch-000225-recovery/m6s-20261218-05/0_m6s_wuji_sapg/recovery/model.pth",
+  "config_sha256": "2d8b0261ef7f103e18d087dafa44d5c141b155bea51e082677ed583448b5fc67",
+  "commit": "13a8289ecc33341b223a2bf70370b93b11c81cc0"
+}
