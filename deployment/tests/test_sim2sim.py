@@ -154,6 +154,35 @@ class TestThreeNodes(unittest.TestCase):
         self.assertGreater(report["summary"]["latency_ms"]["p95"], 0)
         self.assertAlmostEqual(report["steps"][-1]["distance_m"], 0.04)
 
+    def test_only_representable_simulator_roundoff_at_a_model_stop_can_be_corrected(self):
+        from deployment.ros2.sim2sim import run_episode
+
+        class AtStop(RecordedPlant):
+            def sample(self):
+                row = super().sample()
+                index = self.joint_names.index(name)
+                row["q"][index], row["qd"][index] = position, velocity
+                return row
+
+        # The e200 hammer thumb was two float32 neighbours outside its stop.
+        # Reject the next neighbour, arbitrary double precision offsets, the
+        # stricter arm command stop, and any excessive velocity.
+        for name, position, velocity, expected in (
+            ("l_thumb_ip", -1.0470004081726074, 0.0, "joint_limit"),
+            ("l_thumb_ip", -1.047000001, 0.0, "joint_limit"),
+            ("Joint1_L", 2.967059850692749, 0.0, "joint_limit"),
+            ("l_thumb_ip", -1.0470002889633179, 13.500001, "velocity"),
+        ):
+            with self.subTest(name=name, position=position, velocity=velocity):
+                plant = AtStop(self.policy, [B, A])
+                result = run_episode(plant, self.policy, [A])
+                self.assertEqual(result["termination"], "interlock")
+                self.assertEqual(result["faults"][0]["reason"], expected)
+                self.assertFalse(plant.commands)
+                self.assertFalse(result["accepted"])
+                if expected == "joint_limit":
+                    self.assertFalse(result["feedback_roundoff"])
+
     def test_faults_stop_new_physics_targets_until_the_receivers_allow_recovery(self):
         from deployment.ros2.sim2sim import run_episode
 
