@@ -1,5 +1,7 @@
 # Issue 09　部位掩码与回放目检
 
+2026-12-17 至 2026-12-18。
+
 在原始首帧标记整件工具。工具网格发布环绕图后，在第 0 帧标记握持部位和工作端。提示点文件记录所用图像的 SHA-256。新增 23 个组合均与解压后的官方首帧散列一致。部位掩码统计覆盖 120 个环绕视角。目检抽取第 0、30、60、90 帧。回放叠加完整 B 网格和可见工具的 SAM 2 掩码，因此手遮住的工具也会出现在网格轮廓里。本文中的轴向差异指两套位姿下工具局部 $+x$ 轴的夹角。绕轴旋转差来自两套位姿的相对旋转。本文注明使用的版本。最终 B 版本采用独立生成的手柄系，并复用 Issue 08 已验收的羊角锤。先前含官方网格刚体对齐的版本保留作对照。[提示点](../../../dextoolbench/prompts/issue09/) · [任务](../issues/09-official-set.md)
 
 ## 羊角锤
@@ -85,7 +87,7 @@
 
 - `b09-v4` 从第 140 帧重新配准并使用四次跟踪细化。565 帧中有 127 帧的重叠区深度误差中位数超过 $100\,\mathrm{mm}$，全序列帧中位数为 $32.0\,\mathrm{mm}$，最大为 $246.1\,\mathrm{mm}$。较早的锚帧没有修复这段铲面错误。保留此次尝试供复查。[v4 回放](../../../outputs/reproduction/B/derived/spatula/flat_spatula/flip_over/b09-v4/tracking/fp-01/reprojection.mp4)
 
-- `b09-v5` 用 B 掩码与深度对首帧候选位姿重新排序。首帧轮廓 IoU 达到 0.720。全序列轮廓 IoU 中位数为 0.237，137 帧的重叠区深度误差中位数超过 $100\,\mathrm{mm}$。第 211、282、352、493 和 564 帧仍可见网格把宽铲面投成窄边。保留此次尝试供复查。[v5 回放](../../../outputs/reproduction/B/derived/spatula/flat_spatula/flip_over/b09-v5/tracking/fp-01/reprojection.mp4) · [抽检](../../../.cache/issue09/spatula-flat_spatula-flip_over-replay-b09-v5.png)
+- `b09-v5` 在第 140 帧用 B 掩码与深度对 24 个候选位姿重新排序，选用评分模型排序中索引 3 的候选，索引从 0 起。双向跟踪所得第 0 帧的轮廓 IoU 为 0.720。全序列轮廓 IoU 中位数为 0.237，137 帧的重叠区深度误差中位数超过 $100\,\mathrm{mm}$。第 211、282、352、493 和 564 帧仍可见网格把宽铲面投成窄边。保留此次尝试供复查。[v5 回放](../../../outputs/reproduction/B/derived/spatula/flat_spatula/flip_over/b09-v5/tracking/fp-01/reprojection.mp4) · [抽检](../../../.cache/issue09/spatula-flat_spatula-flip_over-replay-b09-v5.png)
 
 - `b09-v6` 改从原始第 352 帧配准，以 B 掩码和深度重新排序 24 个位姿候选。首帧和后半段轮廓重合改善。第 141 帧中，B 网格仍将宽铲面投成窄条，重叠区深度误差中位数为 $110.1\,\mathrm{mm}$。有 20 帧的误差中位数超过 $100\,\mathrm{mm}$，最大为 $147.5\,\mathrm{mm}$。最终保留 `b09-v3` 作对照，翻面轨迹仍未通过目检。[v6 回放](../../../outputs/reproduction/B/derived/spatula/flat_spatula/flip_over/b09-v6/tracking/fp-01/reprojection.mp4) · [抽检](../../../.cache/issue09/spatula-flat_spatula-flip_over-replay-b09-v6.png)
 
@@ -102,3 +104,8 @@
 - `spin_horizontal/b09-v1` 的握柄、金属杆掩码均在 120/120 个视角非空，最大重叠为 1 像素。抽查 4 个视角，握持掩码包住主要手柄面，工作端掩码沿金属杆。B 握持框为 $134.02\times41.55\times45.68\,\mathrm{mm}$，表面点复核为 $121.83\times40.42\times44.51\,\mathrm{mm}$。官方握持尺寸为 $100\times30\times30\,\mathrm{mm}$。[掩码抽检](../../../.cache/issue09/screwdriver-long_screwdriver-spin_horizontal-parts-b09-v1.png) · [抓取框](../../../outputs/reproduction/B/derived/screwdriver/long_screwdriver/spin_horizontal/b09-v1/mesh/grasp_box.json)
 - 垂直旋转的 1,177 帧均未触发失跟筛查。原始第 882 帧露出黄色柄面，第 1,176 帧露出红色柄面。9 个回放抽检点中，细金属杆跟随可见原件旋转。轮廓 IoU 中位数为 0.733，重叠区深度误差中位数为 $3.19\,\mathrm{mm}$。部分握柄截面与模型仍有差异。反光细杆和补全纹理限制了滚转角判断。[垂直回放](../../../outputs/reproduction/B/derived/screwdriver/long_screwdriver/spin_vertical/b09-v1/tracking/fp-01/reprojection.mp4) · [回放抽检](../../../.cache/issue09/screwdriver-long_screwdriver-spin_vertical-replay-b09-v1.png)
 - 水平旋转共 419 帧，未触发失跟筛查。九帧抽检中，细金属杆自起始至末帧跟随原画面。第 156、261、418 帧的完整网格显示了手指遮挡的柄后端。若干视角中，B 把柄比可见原件略宽。轮廓 IoU 中位数为 0.550，重叠区深度误差中位数为 $8.07\,\mathrm{mm}$，逐帧误差中位数最大为 $37.14\,\mathrm{mm}$。[水平回放](../../../outputs/reproduction/B/derived/screwdriver/long_screwdriver/spin_horizontal/b09-v1/tracking/fp-01/reprojection.mp4) · [回放抽检](../../../.cache/issue09/screwdriver-long_screwdriver-spin_horizontal-replay-b09-v1.png)
+
+## 短螺丝刀
+
+- `spin_horizontal/b09-v1` 环绕图显示黑红色短柄和完整的细金属杆。四个抽检视角均能看到握柄与金属杆分开。两组掩码均在 120 个视角非空，最大重叠为 6 像素。B 抓取框为 $112.09\times53.32\times50.12\,\mathrm{mm}$，表面点复核为 $114.40\times52.02\times48.88\,\mathrm{mm}$。官方抓取框为 $70\times35\times35\,\mathrm{mm}$。完整 B 网格长度为 $217.56\,\mathrm{mm}$，宽度约 $52.02\,\mathrm{mm}$。官方网格为 $189.62\,\mathrm{mm}$ 长、$35.30\,\mathrm{mm}$ 宽。B 的粗柄在独立表面检查中也较宽。48 个碰撞凸体的表面采样点到视觉网格的最近距离最大为 $6.3\,\mathrm{mm}$。[环绕](../../../outputs/reproduction/B/derived/screwdriver/short_screwdriver/spin_horizontal/b09-v1/orbit/mesh_orbit.mp4) · [掩码抽检](../../../.cache/issue09/screwdriver-short_screwdriver-spin_horizontal-parts-b09-v1.png) · [抓取框](../../../outputs/reproduction/B/derived/screwdriver/short_screwdriver/spin_horizontal/b09-v1/mesh/grasp_box.json)
+- 水平旋转 492 帧，垂直旋转 861 帧，均未触发失跟筛查。两组轮廓 IoU 中位数为 0.557 和 0.606，重叠区深度误差中位数为 $4.05\,\mathrm{mm}$ 和 $2.67\,\mathrm{mm}$。各抽查 9 帧。水平回放中可见金属杆随原画面转动，B 粗柄轮廓通常略宽。垂直回放后半段的可见粗柄和红色尾帽随旋转移动。第 430、537、860 帧的金属杆多被手指遮挡，轮廓可见证据主要来自握柄。[水平回放](../../../outputs/reproduction/B/derived/screwdriver/short_screwdriver/spin_horizontal/b09-v1/tracking/fp-01/reprojection.mp4) · [垂直回放](../../../outputs/reproduction/B/derived/screwdriver/short_screwdriver/spin_vertical/b09-v1/tracking/fp-01/reprojection.mp4)
