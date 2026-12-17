@@ -1,0 +1,759 @@
+{
+  "isolation": {
+    "domain": 10,
+    "distro": "humble",
+    "rclpy": "/home/daisy/.venvs/isaac3/lib/python3.12/site-packages/isaacsim/exts/isaacsim.ros2.core/humble/rclpy/rclpy/__init__.py",
+    "localhost_only": true,
+    "routes": [],
+    "rmw": "rmw_fastrtps_cpp",
+    "interfaces": [
+      "lo"
+    ],
+    "parent": {
+      "net": 4026531840,
+      "ipc": 4026531839,
+      "mnt": 4026531841,
+      "shm": 27
+    },
+    "current": {
+      "net": 4026533246,
+      "ipc": 4026533245,
+      "mnt": 4026533243,
+      "shm": 120
+    },
+    "pid": 492343
+  },
+  "namespace": "/simtoolreal_offline_3e98a7b0c64f9f46",
+  "graph": {
+    "nodes": [
+      "goal",
+      "perception",
+      "policy",
+      "robot"
+    ],
+    "topics": {
+      "/simtoolreal_offline_3e98a7b0c64f9f46/feedback": {
+        "type": "sensor_msgs/msg/JointState",
+        "publishers": [
+          "/simtoolreal_offline_3e98a7b0c64f9f46/robot"
+        ],
+        "subscriptions": [
+          "/simtoolreal_offline_3e98a7b0c64f9f46/policy",
+          "/simtoolreal_offline_3e98a7b0c64f9f46/robot"
+        ]
+      },
+      "/simtoolreal_offline_3e98a7b0c64f9f46/goal": {
+        "type": "geometry_msgs/msg/PoseArray",
+        "publishers": [
+          "/simtoolreal_offline_3e98a7b0c64f9f46/goal"
+        ],
+        "subscriptions": [
+          "/simtoolreal_offline_3e98a7b0c64f9f46/policy",
+          "/simtoolreal_offline_3e98a7b0c64f9f46/robot"
+        ]
+      },
+      "/simtoolreal_offline_3e98a7b0c64f9f46/target": {
+        "type": "sensor_msgs/msg/JointState",
+        "publishers": [
+          "/simtoolreal_offline_3e98a7b0c64f9f46/policy"
+        ],
+        "subscriptions": [
+          "/simtoolreal_offline_3e98a7b0c64f9f46/robot"
+        ]
+      },
+      "/simtoolreal_offline_3e98a7b0c64f9f46/tool": {
+        "type": "geometry_msgs/msg/PoseArray",
+        "publishers": [
+          "/simtoolreal_offline_3e98a7b0c64f9f46/perception"
+        ],
+        "subscriptions": [
+          "/simtoolreal_offline_3e98a7b0c64f9f46/goal",
+          "/simtoolreal_offline_3e98a7b0c64f9f46/policy",
+          "/simtoolreal_offline_3e98a7b0c64f9f46/robot"
+        ]
+      }
+    }
+  },
+  "policy": {
+    "profile": "m6s-wuji",
+    "cpu_lstm": "native",
+    "group_id": 0,
+    "epoch": 0,
+    "frame": 0,
+    "base_pose": [
+      -0.102785696,
+      0.747333257,
+      0.0,
+      0.0,
+      0.0,
+      -0.64612398,
+      0.76323247
+    ],
+    "box_size_m": [
+      0.075,
+      0.034,
+      0.048
+    ]
+  },
+  "sources": {
+    "recording": {
+      "path": "/home/daisy/Desktop/simtoolreal-integration/outputs/spec-tickets/22/native/eraser.json",
+      "sha256": "06a6343c2fa3f09b6ee5231a85e79916b3c1e01293490c3d10cb831ea8850722"
+    },
+    "config": {
+      "path": "/home/daisy/Desktop/simtoolreal-integration/outputs/spec-tickets/22/native/config.yaml",
+      "sha256": "77b91c5cafd4ad8e846f9fa3a3e458222fccef584f91b462a7300667780a4826"
+    },
+    "checkpoint": {
+      "path": "/home/daisy/Desktop/simtoolreal-integration/outputs/spec-tickets/22/native/untrained.pth",
+      "sha256": "cfc7e56848ddca9461eebc52f46814953abb4f89aa93c98844e9912e607ec58f"
+    },
+    "urdf": {
+      "path": "/home/daisy/tianji-wuji-ik/models/derived/full/tianji_dual_wuji.urdf",
+      "sha256": "63502d28eba6992a30cd0b803784a74425598c9c31f167ae9c7402df331e3c18"
+    },
+    "usd": {
+      "path": "/home/daisy/Desktop/simtoolreal-integration/outputs/spec-tickets/13/asset/m6s.usdc",
+      "sha256": "e5464f4f2e4baa18da1490694b184723833d0e17f2d0b707af580a36da618873"
+    },
+    "model": {
+      "path": "/home/daisy/Desktop/simtoolreal-integration/outputs/spec-tickets/13/asset/model.json",
+      "sha256": "802c3f8d6d62691991dd003db145e6596c2772eb2351ccc2bad1d964fc5124e2"
+    }
+  },
+  "screwdriver_sources": {
+    "path": "/home/daisy/Desktop/simtoolreal-integration/outputs/spec-tickets/22/native/screwdriver.json",
+    "sha256": "59e7e2a4f46ddd48d993552e666a12060b27536f33a41a48b0b0bd772a252b21"
+  },
+  "traces": {
+    "eraser": {
+      "goals": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+      ],
+      "actions": 12,
+      "accepted": 12,
+      "reasons": [],
+      "dropped": 0,
+      "accepted_ms": [
+        0.0,
+        16.666667,
+        33.333333,
+        50.0,
+        66.666667,
+        83.333333,
+        100.0,
+        116.666667,
+        133.333333,
+        150.0,
+        166.666667,
+        183.333333
+      ],
+      "robot_faults": [],
+      "max_error": {
+        "palm_m": 6.958666460033755e-07,
+        "wrist_rad": 1.0885053852130885e-06,
+        "target_rad": 1.5214085591352955e-07,
+        "device_round_trip_rad": 2.220446049250313e-16
+      },
+      "max_hand_step_rad": 0.11088240146636963
+    },
+    "screwdriver": {
+      "goals": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+      ],
+      "actions": 12,
+      "accepted": 12,
+      "reasons": [],
+      "dropped": 0,
+      "accepted_ms": [
+        0.0,
+        16.666667,
+        33.333333,
+        50.0,
+        66.666667,
+        83.333333,
+        100.0,
+        116.666667,
+        133.333333,
+        150.0,
+        166.666667,
+        183.333333
+      ],
+      "robot_faults": [],
+      "max_error": {
+        "palm_m": 6.082718834482011e-07,
+        "wrist_rad": 1.1761765387989554e-06,
+        "target_rad": 1.208204776226296e-07,
+        "device_round_trip_rad": 2.220446049250313e-16
+      },
+      "max_hand_step_rad": 0.11067616939544678
+    },
+    "lost-recovered": {
+      "goals": [
+        0,
+        0
+      ],
+      "actions": 2,
+      "accepted": 2,
+      "reasons": [
+        "tracking_lost"
+      ],
+      "dropped": 0,
+      "accepted_ms": [
+        0.0,
+        99.0
+      ],
+      "robot_faults": [
+        [
+          "tool",
+          "tracking_lost",
+          34.26
+        ]
+      ]
+    },
+    "missed-camera": {
+      "goals": [
+        0,
+        0
+      ],
+      "actions": 3,
+      "accepted": 3,
+      "reasons": [
+        "skew"
+      ],
+      "dropped": 0,
+      "accepted_ms": [
+        0.0,
+        33.0,
+        99.0
+      ],
+      "robot_faults": [
+        [
+          "tool",
+          "skew",
+          68.75
+        ]
+      ]
+    },
+    "missed-goal": {
+      "goals": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "actions": 2,
+      "accepted": 2,
+      "reasons": [
+        "stale"
+      ],
+      "dropped": 1,
+      "accepted_ms": [
+        0.0,
+        99.0
+      ],
+      "robot_faults": [
+        [
+          "goal",
+          "stale",
+          67.92
+        ]
+      ]
+    },
+    "bad-tracking": {
+      "goals": [
+        0,
+        0
+      ],
+      "actions": 2,
+      "accepted": 2,
+      "reasons": [
+        "future",
+        "quaternion",
+        "stale"
+      ],
+      "dropped": 0,
+      "accepted_ms": [
+        0.0,
+        132.0
+      ],
+      "robot_faults": [
+        [
+          "tool",
+          "stale",
+          34.02
+        ],
+        [
+          "tool",
+          "future",
+          66.94
+        ],
+        [
+          "tool",
+          "quaternion",
+          100.19
+        ]
+      ]
+    },
+    "bad-feedback": {
+      "goals": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "actions": 2,
+      "accepted": 2,
+      "reasons": [
+        "feedback_rate",
+        "joint_limit",
+        "joint_names",
+        "velocity"
+      ],
+      "dropped": 0,
+      "accepted_ms": [
+        0.0,
+        165.0
+      ],
+      "robot_faults": [
+        [
+          "feedback",
+          "feedback_rate",
+          36.17
+        ],
+        [
+          "feedback",
+          "velocity",
+          70.27
+        ],
+        [
+          "feedback",
+          "joint_limit",
+          102.46
+        ],
+        [
+          "feedback",
+          "joint_names",
+          136.09
+        ]
+      ]
+    },
+    "feedback-interrupted": {
+      "goals": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "actions": 1,
+      "accepted": 1,
+      "reasons": [
+        "timeout"
+      ],
+      "dropped": 0,
+      "accepted_ms": [
+        0.0
+      ],
+      "robot_faults": [
+        [
+          "feedback",
+          "timeout",
+          100.35
+        ],
+        [
+          "target",
+          "timeout",
+          100.36
+        ]
+      ]
+    },
+    "silent": {
+      "goals": [
+        0
+      ],
+      "actions": 1,
+      "accepted": 1,
+      "reasons": [
+        "timeout"
+      ],
+      "dropped": 0,
+      "accepted_ms": [
+        0.0
+      ],
+      "robot_faults": [
+        [
+          "tool",
+          "timeout",
+          103.79
+        ],
+        [
+          "goal",
+          "timeout",
+          103.79
+        ],
+        [
+          "feedback",
+          "timeout",
+          103.79
+        ],
+        [
+          "target",
+          "timeout",
+          103.8
+        ]
+      ]
+    },
+    "target-interrupted-0": {
+      "goals": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "actions": 7,
+      "accepted": 0,
+      "reasons": [
+        "inhibited",
+        "timeout"
+      ],
+      "dropped": 6,
+      "accepted_ms": [],
+      "robot_faults": [
+        [
+          "target",
+          "timeout",
+          100.07
+        ],
+        [
+          "target",
+          "inhibited",
+          205.88
+        ]
+      ]
+    },
+    "target-interrupted-1": {
+      "goals": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "actions": 7,
+      "accepted": 1,
+      "reasons": [
+        "inhibited",
+        "timeout"
+      ],
+      "dropped": 5,
+      "accepted_ms": [
+        0.0
+      ],
+      "robot_faults": [
+        [
+          "target",
+          "timeout",
+          101.26
+        ],
+        [
+          "target",
+          "inhibited",
+          206.51
+        ]
+      ]
+    },
+    "target-joint_limit": {
+      "goals": [
+        0,
+        0,
+        0
+      ],
+      "actions": 3,
+      "accepted": 1,
+      "reasons": [
+        "inhibited",
+        "joint_limit"
+      ],
+      "dropped": 0,
+      "accepted_ms": [
+        0.0
+      ],
+      "robot_faults": [
+        [
+          "target",
+          "joint_limit",
+          41.59
+        ],
+        [
+          "target",
+          "inhibited",
+          75.39
+        ]
+      ]
+    },
+    "target-target_step": {
+      "goals": [
+        0,
+        0,
+        0
+      ],
+      "actions": 3,
+      "accepted": 1,
+      "reasons": [
+        "inhibited",
+        "target_step"
+      ],
+      "dropped": 0,
+      "accepted_ms": [
+        0.0
+      ],
+      "robot_faults": [
+        [
+          "target",
+          "target_step",
+          40.63
+        ],
+        [
+          "target",
+          "inhibited",
+          74.68
+        ]
+      ]
+    },
+    "target-target_rate": {
+      "goals": [
+        0,
+        0,
+        0
+      ],
+      "actions": 3,
+      "accepted": 1,
+      "reasons": [
+        "inhibited",
+        "target_rate"
+      ],
+      "dropped": 0,
+      "accepted_ms": [
+        0.0
+      ],
+      "robot_faults": [
+        [
+          "target",
+          "target_rate",
+          41.17
+        ],
+        [
+          "target",
+          "inhibited",
+          74.82
+        ]
+      ]
+    },
+    "target-joint_names": {
+      "goals": [
+        0,
+        0,
+        0
+      ],
+      "actions": 3,
+      "accepted": 1,
+      "reasons": [
+        "inhibited",
+        "joint_names"
+      ],
+      "dropped": 0,
+      "accepted_ms": [
+        0.0
+      ],
+      "robot_faults": [
+        [
+          "target",
+          "joint_names",
+          41.33
+        ],
+        [
+          "target",
+          "inhibited",
+          74.32
+        ]
+      ]
+    },
+    "target-stale": {
+      "goals": [
+        0,
+        0,
+        0
+      ],
+      "actions": 3,
+      "accepted": 1,
+      "reasons": [
+        "inhibited",
+        "stale"
+      ],
+      "dropped": 0,
+      "accepted_ms": [
+        0.0
+      ],
+      "robot_faults": [
+        [
+          "target",
+          "stale",
+          41.19
+        ],
+        [
+          "target",
+          "inhibited",
+          74.56
+        ]
+      ]
+    },
+    "target-out_of_order": {
+      "goals": [
+        0,
+        0,
+        0
+      ],
+      "actions": 3,
+      "accepted": 1,
+      "reasons": [
+        "inhibited",
+        "out_of_order"
+      ],
+      "dropped": 0,
+      "accepted_ms": [
+        0.0
+      ],
+      "robot_faults": [
+        [
+          "target",
+          "out_of_order",
+          40.71
+        ],
+        [
+          "target",
+          "inhibited",
+          74.73
+        ]
+      ]
+    }
+  },
+  "independent_processes": [
+    {
+      "file": "eraser-1.json",
+      "domain": 78,
+      "pid": 492597,
+      "net": 4026533245,
+      "namespace": "/simtoolreal_offline_0f499e97d0420b9b",
+      "accepted": 12,
+      "max_ms": 12.694347
+    },
+    {
+      "file": "eraser-2.json",
+      "domain": 49,
+      "pid": 492655,
+      "net": 4026533246,
+      "namespace": "/simtoolreal_offline_539f24b2ed8b009d",
+      "accepted": 12,
+      "max_ms": 9.888074
+    },
+    {
+      "file": "eraser-3.json",
+      "domain": 78,
+      "pid": 492708,
+      "net": 4026533246,
+      "namespace": "/simtoolreal_offline_f19ad1282a4116a0",
+      "accepted": 12,
+      "max_ms": 18.007386
+    },
+    {
+      "file": "eraser-4.json",
+      "domain": 37,
+      "pid": 492764,
+      "net": 4026533246,
+      "namespace": "/simtoolreal_offline_38866444b67f1f58",
+      "accepted": 12,
+      "max_ms": 12.467285
+    },
+    {
+      "file": "eraser-5.json",
+      "domain": 79,
+      "pid": 492822,
+      "net": 4026533425,
+      "namespace": "/simtoolreal_offline_93e906c9b7062b02",
+      "accepted": 12,
+      "max_ms": 9.833571
+    },
+    {
+      "file": "screwdriver-1.json",
+      "domain": 75,
+      "pid": 492631,
+      "net": 4026533246,
+      "namespace": "/simtoolreal_offline_37db14bb93c7543c",
+      "accepted": 12,
+      "max_ms": 10.285155
+    },
+    {
+      "file": "screwdriver-2.json",
+      "domain": 37,
+      "pid": 492679,
+      "net": 4026533425,
+      "namespace": "/simtoolreal_offline_7bc6df60478155e9",
+      "accepted": 12,
+      "max_ms": 9.667928
+    },
+    {
+      "file": "screwdriver-3.json",
+      "domain": 80,
+      "pid": 492732,
+      "net": 4026533425,
+      "namespace": "/simtoolreal_offline_18c9b934b34f5af4",
+      "accepted": 12,
+      "max_ms": 10.514903
+    },
+    {
+      "file": "screwdriver-4.json",
+      "domain": 44,
+      "pid": 492797,
+      "net": 4026533246,
+      "namespace": "/simtoolreal_offline_5e8b5fa437053ae8",
+      "accepted": 12,
+      "max_ms": 9.892945
+    },
+    {
+      "file": "screwdriver-5.json",
+      "domain": 68,
+      "pid": 492845,
+      "net": 4026533246,
+      "namespace": "/simtoolreal_offline_f0a7deeb0e86b8cc",
+      "accepted": 12,
+      "max_ms": 9.734662
+    }
+  ],
+  "repeat_latency_ms": {
+    "min": 8.171234,
+    "p50": 9.236914500000001,
+    "p95": 10.560226149999998,
+    "max": 18.007386
+  }
+}
