@@ -86,11 +86,11 @@ def allocate_state_buffers(env) -> None:
     env._lifted_object = torch.zeros(
         env.num_envs, dtype=torch.bool, device=env.device
     )
-    # the maximum distance between the object and the goal since the last goal reset
+    # Best maximum keypoint error for the current goal.
     env._closest_keypoint_max_dist = torch.full(
         (env.num_envs,), -1.0, device=env.device
     )
-    # the minimum distance between a fingertip and the object since the last goal reset
+    # Best fingertip distances over this grasp (legacy KUKA: current goal).
     env._closest_fingertip_dist = torch.full(
         (env.num_envs, NUM_FINGERTIPS), -1.0, device=env.device
     )
@@ -104,12 +104,12 @@ def allocate_state_buffers(env) -> None:
     )
 
     # --- Tolerance curriculum state ---
-    env._current_success_tolerance: float = env.cfg.termination.success_tolerance
+    env._current_success_tolerance = env.cfg.termination.success_tolerance
     env._prev_episode_successes = torch.zeros(
         env.num_envs, dtype=torch.long, device=env.device
     )
-    env._frame_counter: int = 0
-    env._last_curriculum_update: int = 0
+    env._frame_counter = 0
+    env._last_curriculum_update = 0
 
     # --- Object lifted-reward reference z (updated on each _reset_object_pose) ---
     init_z = env.cfg.reset.table_reset_z + env.cfg.reset.table_object_z_offset
@@ -295,9 +295,10 @@ def _reset_object_pose(env, env_ids: torch.Tensor) -> None:
     env._object_init_z[env_ids] = pos_local[:, 2]
 
 
-def _reset_goal_pose(env, env_ids: torch.Tensor, mode: str) -> None:
-    """Resample the goal pose and write it to GoalViz."""
+def _reset_goal_pose(env, env_ids: torch.Tensor, *, episode_start: bool) -> None:
+    """Select the first or next goal pose and write it to GoalViz."""
     cfg = env.cfg.reset
+    mode = "absolute" if episode_start else cfg.goal_sampling_type
     n = env_ids.numel()
     env_origins = env.scene.env_origins[env_ids]
 
@@ -309,17 +310,12 @@ def _reset_goal_pose(env, env_ids: torch.Tensor, mode: str) -> None:
         env.goal_viz.write_root_pose_to_sim_index(root_pose=pose, env_ids=env_ids)
         return
 
-    # Fixed-trajectory ablation: ignore goal_sampling_type, draw from the
-    # pre-loaded pool. mode acts as the "hard reset vs intra-episode" signal:
-    #   "absolute" → fresh episode → pick new traj_id, reset step to 0
-    #   anything else → intra-episode goal-hit → advance step
-    # The K-th success briefly calls this with step=K (out of bounds) before
-    # max_consecutive_successes terminates the episode; the clamp keeps the
-    # lookup safe — the goal we write is then immediately overwritten by the
-    # full reset.
+    # Random sampling mode has no effect on a fixed trajectory. Only a
+    # full reset restarts the sequence. Clamp the terminal KUKA lookup
+    # because the legacy rollout resamples even on the final hit.
     if cfg.fixed_trajectory_file:
         K = env._fixed_traj_pos.shape[1]
-        if mode == "absolute":
+        if episode_start:
             n_traj = env._fixed_traj_pos.shape[0]
             env._traj_id[env_ids] = torch.randint(
                 0, n_traj, (n,), device=env.device, dtype=torch.long,
@@ -365,14 +361,15 @@ def _reset_goal_pose(env, env_ids: torch.Tensor, mode: str) -> None:
 
 def _clear_goal_trackers(env, env_ids: torch.Tensor) -> None:
     env._closest_keypoint_max_dist[env_ids] = -1.0
-    env._closest_fingertip_dist[env_ids] = -1.0
     env._near_goal_steps[env_ids] = 0
 
 
 def reset_goal_trackers(env, env_ids: torch.Tensor) -> None:
     """Clear per-goal trackers and sample the next goal."""
     _clear_goal_trackers(env, env_ids)
-    _reset_goal_pose(env, env_ids, mode=env.cfg.reset.goal_sampling_type)
+    if env.robot_profile.name == "kuka-sharpa":
+        env._closest_fingertip_dist[env_ids] = -1.0
+    _reset_goal_pose(env, env_ids, episode_start=False)
 
 
 def reset_env_state(env, env_ids: torch.Tensor) -> None:
@@ -382,11 +379,12 @@ def reset_env_state(env, env_ids: torch.Tensor) -> None:
     _randomize_robot_dof_state(env, env_ids)
     _reset_table_pose(env, env_ids)
     _reset_object_pose(env, env_ids)
-    _reset_goal_pose(env, env_ids, mode="absolute")  # full reset → always absolute
+    _reset_goal_pose(env, env_ids, episode_start=True)
 
     env._prev_episode_successes[env_ids] = env._successes[env_ids]
 
     _clear_goal_trackers(env, env_ids)
+    env._closest_fingertip_dist[env_ids] = -1.0
     env._lifted_object[env_ids] = False
     env._successes[env_ids] = 0
 
