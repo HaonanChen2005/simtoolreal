@@ -1,0 +1,2600 @@
+{
+  "categories": 6,
+  "instances": 12,
+  "tasks": [
+    {
+      "task": "hammer/claw_hammer/swing_down",
+      "official_archive": {
+        "url": "https://download.cs.stanford.edu/juno/simtoolreal/dextoolbench/data/hammer/claw_hammer/swing_down.zip",
+        "bytes": 454310532,
+        "release_etag": "\"6992ec6a-1b143a84\"",
+        "sha256": "212bf7bd55a34b88b49e266fceee9288ea836c3a9c2e6a9913a2e5ab53b6acd4",
+        "files": 1982,
+        "raw_tree_sha256": "c9199559e69fcdc92ed9dd95ab98f55c6fc971f7bb7e95e9b99a7a40a788e8da"
+      },
+      "asset": {
+        "canonical_urdf_sha256": "a9c21f144428c42513f132f173832ed99672efdb567da550f95f44bc4ed367f6",
+        "collision_urdf_sha256": "6716d7fc5a8817f1d8bb60c618f63970b076e5d02ee4b6870aed36daa3475d8a",
+        "visual_mesh_sha256": "00ecabe6941b0fec41d74f5614246bae02098a3a7d8b8d1688468afb4c2ec31e",
+        "collision_meshes": [
+          "68f80b9317868ff3e562ef15c77fdf8898518c4821979caa2194f325afc40687",
+          "f9c3e3d5b3521453a083304f67134ec256ba4a5a2038f184e8f9d8376075364b",
+          "046cf170664439fb180c0454477e27a997892090cdf7f8c9d9a64359ca843728",
+          "ebeaa04e28dbc46d8a6e4f9734bcfbc6df2d4f9794c42f9514596938f3624465",
+          "807c3c1acfc6a7070f1093dd3a9322a672a04a8f142bdf18930043ecf6152154"
+        ]
+      },
+      "grasp_box": {
+        "size_m": [
+          0.1,
+          0.0225,
+          0.015
+        ],
+        "policy_scale": [
+          2.5,
+          0.5625,
+          0.375
+        ],
+        "source": "NAME_TO_OBJECT[claw_hammer].scale",
+        "objects_py_sha256": "204db382893429c6afbc36b05f16d12dba3d248ba3793d8a6fa9f1c752c467e5"
+      },
+      "task_scene": {
+        "path": "assets/urdf/dextoolbench/environments/hammer/claw_hammer/swing_down.urdf",
+        "sha256": "a576e7587ee1833edcd05fb861db425b2c2fd03119f05d6a536795e5c5e03019",
+        "name": "table_claw_hammer_swing_down",
+        "collision_elements": 2
+      },
+      "official_trajectory": {
+        "goal_count": 37,
+        "sha256": "2e111660e6de31d27c31590b2e1db436486a061646eedc010b8310a494af8550",
+        "pose_count": 495,
+        "poses_sha256": "6b8f24f06963f6d24d40db440968e28f78e7f73b2223ff1d8cec3a854c9f0f6a",
+        "expected_first_goal_frame": 134,
+        "expected_goal_count": 37,
+        "shipped_start_equals_raw_frame_0_plus_world_offset": true,
+        "shipped_equals_default_processing": true,
+        "shipped_matches_default_with_uniform_start_translation": false,
+        "shipped_start_translation_from_raw_world_m": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "shipped_first_goal_frame": 134,
+        "shipped_last_goal_frame": 494,
+        "shipped_frame_steps": [
+          10
+        ],
+        "shipped_goals_without_exact_source_pose": [],
+        "shipped_goals_with_ambiguous_source_frames": []
+      },
+      "rgbd": {
+        "frame_count": 495,
+        "size_wh": [
+          960,
+          540
+        ],
+        "depth_unit": "mm",
+        "K": [
+          [
+            693.6513671875,
+            0.0,
+            480.1080322265625
+          ],
+          [
+            0.0,
+            693.6513671875,
+            282.767578125
+          ],
+          [
+            0.0,
+            0.0,
+            1.0
+          ]
+        ],
+        "empty_official_mask_frames": []
+      },
+      "status": "verified_official_input"
+    },
+    {
+      "task": "hammer/claw_hammer/swing_side",
+      "official_archive": {
+        "url": "https://download.cs.stanford.edu/juno/simtoolreal/dextoolbench/data/hammer/claw_hammer/swing_side.zip",
+        "bytes": 448417804,
+        "release_etag": "\"6992ec91-1aba500c\"",
+        "sha256": "27b686b3817cc147eba06b83599d0f2e7d6023ac7dabf9b4dc7adaa7b408dac5",
+        "files": 2074,
+        "raw_tree_sha256": "74c9cacb66d8bcfd11799f1c2fc2e4cbbd58be2dab5605ff230304400ccde541"
+      },
+      "asset": {
+        "canonical_urdf_sha256": "a9c21f144428c42513f132f173832ed99672efdb567da550f95f44bc4ed367f6",
+        "collision_urdf_sha256": "6716d7fc5a8817f1d8bb60c618f63970b076e5d02ee4b6870aed36daa3475d8a",
+        "visual_mesh_sha256": "00ecabe6941b0fec41d74f5614246bae02098a3a7d8b8d1688468afb4c2ec31e",
+        "collision_meshes": [
+          "68f80b9317868ff3e562ef15c77fdf8898518c4821979caa2194f325afc40687",
+          "f9c3e3d5b3521453a083304f67134ec256ba4a5a2038f184e8f9d8376075364b",
+          "046cf170664439fb180c0454477e27a997892090cdf7f8c9d9a64359ca843728",
+          "ebeaa04e28dbc46d8a6e4f9734bcfbc6df2d4f9794c42f9514596938f3624465",
+          "807c3c1acfc6a7070f1093dd3a9322a672a04a8f142bdf18930043ecf6152154"
+        ]
+      },
+      "grasp_box": {
+        "size_m": [
+          0.1,
+          0.0225,
+          0.015
+        ],
+        "policy_scale": [
+          2.5,
+          0.5625,
+          0.375
+        ],
+        "source": "NAME_TO_OBJECT[claw_hammer].scale",
+        "objects_py_sha256": "204db382893429c6afbc36b05f16d12dba3d248ba3793d8a6fa9f1c752c467e5"
+      },
+      "task_scene": {
+        "path": "assets/urdf/dextoolbench/environments/hammer/claw_hammer/swing_side.urdf",
+        "sha256": "f666058b2a45f51e5293ce1889dbd233ced633611a1b578e42123e93e5fa754a",
+        "name": "table_claw_hammer_swing_side",
+        "collision_elements": 3
+      },
+      "official_trajectory": {
+        "goal_count": 40,
+        "sha256": "7930b9fcad79a01ac14e551d85f6df8beb7d1f540c1b8db3682273d36aa58cf1",
+        "pose_count": 518,
+        "poses_sha256": "834bf3f717b8a86ed8e9ae1671ad6d0ff5a37899ac8d953a2b8f8bc36172c329",
+        "expected_first_goal_frame": 125,
+        "expected_goal_count": 40,
+        "shipped_start_equals_raw_frame_0_plus_world_offset": true,
+        "shipped_equals_default_processing": true,
+        "shipped_matches_default_with_uniform_start_translation": false,
+        "shipped_start_translation_from_raw_world_m": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "shipped_first_goal_frame": 125,
+        "shipped_last_goal_frame": 515,
+        "shipped_frame_steps": [
+          10
+        ],
+        "shipped_goals_without_exact_source_pose": [],
+        "shipped_goals_with_ambiguous_source_frames": []
+      },
+      "rgbd": {
+        "frame_count": 518,
+        "size_wh": [
+          960,
+          540
+        ],
+        "depth_unit": "mm",
+        "K": [
+          [
+            694.0679931640625,
+            0.0,
+            480.10626220703125
+          ],
+          [
+            0.0,
+            694.0679931640625,
+            282.7674560546875
+          ],
+          [
+            0.0,
+            0.0,
+            1.0
+          ]
+        ],
+        "empty_official_mask_frames": []
+      },
+      "status": "verified_official_input"
+    },
+    {
+      "task": "hammer/mallet_hammer/swing_down",
+      "official_archive": {
+        "url": "https://download.cs.stanford.edu/juno/simtoolreal/dextoolbench/data/hammer/mallet_hammer/swing_down.zip",
+        "bytes": 475160582,
+        "release_etag": "\"6992ecab-1c526006\"",
+        "sha256": "a86cca3ae618e12e88f66431316317850fcd538fc63c4ddebba3c6ad014c2b9c",
+        "files": 1866,
+        "raw_tree_sha256": "6bfd9ba65ac846bd3bce045e0dd5a0eb35d2f4f7dc9301204281777bc7ed611c"
+      },
+      "asset": {
+        "canonical_urdf_sha256": "e6b20a97ada1e3e090da278c1a50c8fbff2f5095c1d316dfb1bddeef12ade2e9",
+        "collision_urdf_sha256": "34656eaa2b96519572f3ad2a0ded42dfea39b0393073d6a6e88f60eea27526df",
+        "visual_mesh_sha256": "15430d341e0e1aac03a6522ca1df3692fc0f31894adf9319dfdac1f89b9b256b",
+        "collision_meshes": [
+          "f6c994d3755e0f50d0ea82dec25a4aae784d6ed3e124229b7f7940a789c2abbb",
+          "a37e7ce3539a10e7df3809fd709949e09e0a08642fc678f1d1825d2d775e2add"
+        ]
+      },
+      "grasp_box": {
+        "size_m": [
+          0.24,
+          0.03,
+          0.02
+        ],
+        "policy_scale": [
+          6.0,
+          0.75,
+          0.5
+        ],
+        "source": "NAME_TO_OBJECT[mallet_hammer].scale",
+        "objects_py_sha256": "204db382893429c6afbc36b05f16d12dba3d248ba3793d8a6fa9f1c752c467e5"
+      },
+      "task_scene": {
+        "path": "assets/urdf/dextoolbench/environments/hammer/mallet_hammer/swing_down.urdf",
+        "sha256": "982b018100ec704d2324e4798f321f9d2e4a054adf5441c7b777584285d74a7b",
+        "name": "table_mallet_hammer_swing_down",
+        "collision_elements": 2
+      },
+      "official_trajectory": {
+        "goal_count": 36,
+        "sha256": "a74c08fb7ff3aa60640cdcbc21e2ab470598c34fe88dd7fcf031fb10550657dc",
+        "pose_count": 466,
+        "poses_sha256": "0af815f6640be8c26925681cec5209fe6c48a6a6b33e9d3982a4b70e90941501",
+        "expected_first_goal_frame": 107,
+        "expected_goal_count": 36,
+        "shipped_start_equals_raw_frame_0_plus_world_offset": true,
+        "shipped_equals_default_processing": true,
+        "shipped_matches_default_with_uniform_start_translation": false,
+        "shipped_start_translation_from_raw_world_m": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "shipped_first_goal_frame": 107,
+        "shipped_last_goal_frame": 457,
+        "shipped_frame_steps": [
+          10
+        ],
+        "shipped_goals_without_exact_source_pose": [],
+        "shipped_goals_with_ambiguous_source_frames": []
+      },
+      "rgbd": {
+        "frame_count": 466,
+        "size_wh": [
+          960,
+          540
+        ],
+        "depth_unit": "mm",
+        "K": [
+          [
+            693.9327392578125,
+            0.0,
+            480.1053161621094
+          ],
+          [
+            0.0,
+            693.9327392578125,
+            282.7673034667969
+          ],
+          [
+            0.0,
+            0.0,
+            1.0
+          ]
+        ],
+        "empty_official_mask_frames": []
+      },
+      "status": "verified_official_input"
+    },
+    {
+      "task": "hammer/mallet_hammer/swing_side",
+      "official_archive": {
+        "url": "https://download.cs.stanford.edu/juno/simtoolreal/dextoolbench/data/hammer/mallet_hammer/swing_side.zip",
+        "bytes": 349385396,
+        "release_etag": "\"6992ecce-14d332b4\"",
+        "sha256": "9afc226dd5dc0534c15511d488ec9d22733f26cc983a241a788c9f40277e1454",
+        "files": 1706,
+        "raw_tree_sha256": "31a01bf741126b1ef1b5c522830ee400e80298372b5a1bb4003970d0ffa6b353"
+      },
+      "asset": {
+        "canonical_urdf_sha256": "e6b20a97ada1e3e090da278c1a50c8fbff2f5095c1d316dfb1bddeef12ade2e9",
+        "collision_urdf_sha256": "34656eaa2b96519572f3ad2a0ded42dfea39b0393073d6a6e88f60eea27526df",
+        "visual_mesh_sha256": "15430d341e0e1aac03a6522ca1df3692fc0f31894adf9319dfdac1f89b9b256b",
+        "collision_meshes": [
+          "f6c994d3755e0f50d0ea82dec25a4aae784d6ed3e124229b7f7940a789c2abbb",
+          "a37e7ce3539a10e7df3809fd709949e09e0a08642fc678f1d1825d2d775e2add"
+        ]
+      },
+      "grasp_box": {
+        "size_m": [
+          0.24,
+          0.03,
+          0.02
+        ],
+        "policy_scale": [
+          6.0,
+          0.75,
+          0.5
+        ],
+        "source": "NAME_TO_OBJECT[mallet_hammer].scale",
+        "objects_py_sha256": "204db382893429c6afbc36b05f16d12dba3d248ba3793d8a6fa9f1c752c467e5"
+      },
+      "task_scene": {
+        "path": "assets/urdf/dextoolbench/environments/hammer/mallet_hammer/swing_side.urdf",
+        "sha256": "1babdd1c447284636669a8c3212be32a8221fd4ed80831af16c893ca0c57d253",
+        "name": "table_mallet_hammer_swing_side",
+        "collision_elements": 3
+      },
+      "official_trajectory": {
+        "goal_count": 32,
+        "sha256": "cabf3babf1607710f4f4921c55ec1e03817507c3c3aaf150d8a9c977b75965db",
+        "pose_count": 426,
+        "poses_sha256": "fcb26a1570c01b532d998bfe259b209ae537ccbf1df8ea4d11857274d5643ba0",
+        "expected_first_goal_frame": 109,
+        "expected_goal_count": 32,
+        "shipped_start_equals_raw_frame_0_plus_world_offset": true,
+        "shipped_equals_default_processing": true,
+        "shipped_matches_default_with_uniform_start_translation": false,
+        "shipped_start_translation_from_raw_world_m": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "shipped_first_goal_frame": 109,
+        "shipped_last_goal_frame": 419,
+        "shipped_frame_steps": [
+          10
+        ],
+        "shipped_goals_without_exact_source_pose": [],
+        "shipped_goals_with_ambiguous_source_frames": []
+      },
+      "rgbd": {
+        "frame_count": 426,
+        "size_wh": [
+          960,
+          540
+        ],
+        "depth_unit": "mm",
+        "K": [
+          [
+            693.7109985351562,
+            0.0,
+            480.107421875
+          ],
+          [
+            0.0,
+            693.7109985351562,
+            282.76751708984375
+          ],
+          [
+            0.0,
+            0.0,
+            1.0
+          ]
+        ],
+        "empty_official_mask_frames": []
+      },
+      "status": "verified_official_input"
+    },
+    {
+      "task": "marker/sharpie_marker/draw_smile",
+      "official_archive": {
+        "url": "https://download.cs.stanford.edu/juno/simtoolreal/dextoolbench/data/marker/sharpie_marker/draw_smile.zip",
+        "bytes": 574733699,
+        "release_etag": "\"6992ecea-2241bd83\"",
+        "sha256": "07c5c4dfa0122c414f8edd84b91d2017e67b1c15585bddb02555cd59c5b1470c",
+        "files": 1986,
+        "raw_tree_sha256": "6fa1da2b5fe9cdea75859f2ef6d21b01192dc3797b4372cdb175fefb19e5b0f9"
+      },
+      "asset": {
+        "canonical_urdf_sha256": "61d28624ad3873c6e487e3052446f188dc629dec0c919293a789f650b91dc325",
+        "collision_urdf_sha256": "7441e1dc7f5aa84dbb2bb25d8d23b8cafd43b0dca6fa337386284f4f29f11390",
+        "visual_mesh_sha256": "927cf0f35ed5aa10f508116952abb4a035749f46ebc89527f3ea4eda305c9a0b",
+        "collision_meshes": [
+          "71304b88ba8cf04c6e76d4642b49ac103919c763dfa0f186f6b0f8c4044b0662",
+          "0702d04036f86500e548aebfeaaeb4e21d1b28b4bc8d8943ac0bd3c8c7a1c9af",
+          "0212a853efdcd575ce2e6129a51ab683cf6a9ab97957d5d617296aeaef01c45b"
+        ]
+      },
+      "grasp_box": {
+        "size_m": [
+          0.085,
+          0.022,
+          0.022
+        ],
+        "policy_scale": [
+          2.125,
+          0.5499999999999999,
+          0.5499999999999999
+        ],
+        "source": "NAME_TO_OBJECT[sharpie_marker].scale",
+        "objects_py_sha256": "204db382893429c6afbc36b05f16d12dba3d248ba3793d8a6fa9f1c752c467e5"
+      },
+      "task_scene": {
+        "path": "assets/urdf/dextoolbench/environments/marker/sharpie_marker/draw_smile.urdf",
+        "sha256": "184e9abec3db47d0ac494062b62ca2c42a4370832ef05bb010a95c972173afb9",
+        "name": "table_sharpie_marker_draw_smile",
+        "collision_elements": 2
+      },
+      "official_trajectory": {
+        "goal_count": 36,
+        "sha256": "c02e00bc9f8993870e920a1892865c055f48339fc3afda7832774b0d2ee614a4",
+        "pose_count": 496,
+        "poses_sha256": "322c8a24c57f0a64dc3ae13873d35954c8e8a4629c92fffef1fa6b2d01e243a1",
+        "expected_first_goal_frame": 136,
+        "expected_goal_count": 36,
+        "shipped_start_equals_raw_frame_0_plus_world_offset": true,
+        "shipped_equals_default_processing": true,
+        "shipped_matches_default_with_uniform_start_translation": false,
+        "shipped_start_translation_from_raw_world_m": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "shipped_first_goal_frame": 136,
+        "shipped_last_goal_frame": 486,
+        "shipped_frame_steps": [
+          10
+        ],
+        "shipped_goals_without_exact_source_pose": [],
+        "shipped_goals_with_ambiguous_source_frames": []
+      },
+      "rgbd": {
+        "frame_count": 496,
+        "size_wh": [
+          960,
+          540
+        ],
+        "depth_unit": "mm",
+        "K": [
+          [
+            693.8016357421875,
+            0.0,
+            480.1069030761719
+          ],
+          [
+            0.0,
+            693.8016357421875,
+            282.7674560546875
+          ],
+          [
+            0.0,
+            0.0,
+            1.0
+          ]
+        ],
+        "empty_official_mask_frames": []
+      },
+      "status": "verified_official_input"
+    },
+    {
+      "task": "marker/sharpie_marker/write_c",
+      "official_archive": {
+        "url": "https://download.cs.stanford.edu/juno/simtoolreal/dextoolbench/data/marker/sharpie_marker/write_c.zip",
+        "bytes": 489567697,
+        "release_etag": "\"6992ed06-1d2e35d1\"",
+        "sha256": "b07d4edbca7b87638ae59dafc29d1b344babae800583292bf2a1e6e4d54e2439",
+        "files": 1662,
+        "raw_tree_sha256": "1d73cf370ceea52fa21a1404ce8d74d79c2731d113c74d981b509893a5513ac0"
+      },
+      "asset": {
+        "canonical_urdf_sha256": "61d28624ad3873c6e487e3052446f188dc629dec0c919293a789f650b91dc325",
+        "collision_urdf_sha256": "7441e1dc7f5aa84dbb2bb25d8d23b8cafd43b0dca6fa337386284f4f29f11390",
+        "visual_mesh_sha256": "927cf0f35ed5aa10f508116952abb4a035749f46ebc89527f3ea4eda305c9a0b",
+        "collision_meshes": [
+          "71304b88ba8cf04c6e76d4642b49ac103919c763dfa0f186f6b0f8c4044b0662",
+          "0702d04036f86500e548aebfeaaeb4e21d1b28b4bc8d8943ac0bd3c8c7a1c9af",
+          "0212a853efdcd575ce2e6129a51ab683cf6a9ab97957d5d617296aeaef01c45b"
+        ]
+      },
+      "grasp_box": {
+        "size_m": [
+          0.085,
+          0.022,
+          0.022
+        ],
+        "policy_scale": [
+          2.125,
+          0.5499999999999999,
+          0.5499999999999999
+        ],
+        "source": "NAME_TO_OBJECT[sharpie_marker].scale",
+        "objects_py_sha256": "204db382893429c6afbc36b05f16d12dba3d248ba3793d8a6fa9f1c752c467e5"
+      },
+      "task_scene": {
+        "path": "assets/urdf/dextoolbench/environments/marker/sharpie_marker/write_c.urdf",
+        "sha256": "26fdaff03a3f78007ef96624eb5e61bd541f110096906277126c55e665b723d3",
+        "name": "table_sharpie_marker_write_c",
+        "collision_elements": 2
+      },
+      "official_trajectory": {
+        "goal_count": 25,
+        "sha256": "ce3a31ff2bea8c70b37a3d892acfb4558b7dc23fcb45c1c2cd173c6de121ddd9",
+        "pose_count": 415,
+        "poses_sha256": "f12c165b9c509024d14d16ed19b99f1dcc225cacac3c14ff03a2cba98b278643",
+        "expected_first_goal_frame": 169,
+        "expected_goal_count": 25,
+        "shipped_start_equals_raw_frame_0_plus_world_offset": true,
+        "shipped_equals_default_processing": true,
+        "shipped_matches_default_with_uniform_start_translation": false,
+        "shipped_start_translation_from_raw_world_m": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "shipped_first_goal_frame": 169,
+        "shipped_last_goal_frame": 409,
+        "shipped_frame_steps": [
+          10
+        ],
+        "shipped_goals_without_exact_source_pose": [],
+        "shipped_goals_with_ambiguous_source_frames": []
+      },
+      "rgbd": {
+        "frame_count": 415,
+        "size_wh": [
+          960,
+          540
+        ],
+        "depth_unit": "mm",
+        "K": [
+          [
+            693.835693359375,
+            0.0,
+            480.10687255859375
+          ],
+          [
+            0.0,
+            693.835693359375,
+            282.7674560546875
+          ],
+          [
+            0.0,
+            0.0,
+            1.0
+          ]
+        ],
+        "empty_official_mask_frames": []
+      },
+      "status": "verified_official_input"
+    },
+    {
+      "task": "marker/staples_marker/draw_smile",
+      "official_archive": {
+        "url": "https://download.cs.stanford.edu/juno/simtoolreal/dextoolbench/data/marker/staples_marker/draw_smile.zip",
+        "bytes": 742424915,
+        "release_etag": "\"6992ed41-2c408153\"",
+        "sha256": "54d7d61ba3d66c8b2cb392b27c49901a87c1586efcfdb1be68b28b65ed192d16",
+        "files": 2614,
+        "raw_tree_sha256": "c5e558927d5ddf33144e2a4ff626393df9bfa5a4bdd5e895e8a679e39d0c5404"
+      },
+      "asset": {
+        "canonical_urdf_sha256": "f1b6e6db20425ebd8504fb94e34c80f976a26a11bdb638cf8e30c595019f0ce8",
+        "collision_urdf_sha256": "0291e47b5089f9677cc5faa48882358de1de3b807f44422c3643512e640f6030",
+        "visual_mesh_sha256": "66dc3e41054a3996a38f2f06b02119a0f4f32a64dfffd160d67a202319696c50",
+        "collision_meshes": [
+          "6dfd177051190751272360e53cb67ff9d31104a6e1b63b4c3dad88519af05070",
+          "c3019cd4fd656f1fedac58e1951636eb8f87e7a9aeeec60bd0e530075aa7ccb6",
+          "9eacc30c7712f4a1d8fec30eef5a410b2fb353dba8bd646e9a397e810ce38907"
+        ]
+      },
+      "grasp_box": {
+        "size_m": [
+          0.12,
+          0.018,
+          0.018
+        ],
+        "policy_scale": [
+          3.0,
+          0.44999999999999996,
+          0.44999999999999996
+        ],
+        "source": "NAME_TO_OBJECT[staples_marker].scale",
+        "objects_py_sha256": "204db382893429c6afbc36b05f16d12dba3d248ba3793d8a6fa9f1c752c467e5"
+      },
+      "task_scene": {
+        "path": "assets/urdf/dextoolbench/environments/marker/staples_marker/draw_smile.urdf",
+        "sha256": "8384629c1ac1b550536cdd257fd3d25eea58207e442e56cecce29edbc1e612e4",
+        "name": "table_staples_marker_draw_smile",
+        "collision_elements": 2
+      },
+      "official_trajectory": {
+        "goal_count": 49,
+        "sha256": "23bed038009047f72a16508c52083583984b931e58a7847921af59c5d5873fd1",
+        "pose_count": 653,
+        "poses_sha256": "75e24b718b9b687a7842a575aa26a4f9760c829de36587f563ad1c8e97a8484d",
+        "expected_first_goal_frame": 170,
+        "expected_goal_count": 49,
+        "shipped_start_equals_raw_frame_0_plus_world_offset": true,
+        "shipped_equals_default_processing": true,
+        "shipped_matches_default_with_uniform_start_translation": false,
+        "shipped_start_translation_from_raw_world_m": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "shipped_first_goal_frame": 170,
+        "shipped_last_goal_frame": 650,
+        "shipped_frame_steps": [
+          10
+        ],
+        "shipped_goals_without_exact_source_pose": [],
+        "shipped_goals_with_ambiguous_source_frames": []
+      },
+      "rgbd": {
+        "frame_count": 653,
+        "size_wh": [
+          960,
+          540
+        ],
+        "depth_unit": "mm",
+        "K": [
+          [
+            693.8882446289062,
+            0.0,
+            480.105712890625
+          ],
+          [
+            0.0,
+            693.8882446289062,
+            282.767333984375
+          ],
+          [
+            0.0,
+            0.0,
+            1.0
+          ]
+        ],
+        "empty_official_mask_frames": []
+      },
+      "status": "verified_official_input"
+    },
+    {
+      "task": "marker/staples_marker/write_c",
+      "official_archive": {
+        "url": "https://download.cs.stanford.edu/juno/simtoolreal/dextoolbench/data/marker/staples_marker/write_c.zip",
+        "bytes": 509768385,
+        "release_etag": "\"6992ed6d-1e6272c1\"",
+        "sha256": "a9f8597d9fc466b87e4a7766b33539de4f92ed3843f572e79e2a4ad972c4ed31",
+        "files": 1774,
+        "raw_tree_sha256": "8de1671ce89bea446e6fdc5ae8d0ccbf5d73fbbab0883419576a024bfa68d0d7"
+      },
+      "asset": {
+        "canonical_urdf_sha256": "f1b6e6db20425ebd8504fb94e34c80f976a26a11bdb638cf8e30c595019f0ce8",
+        "collision_urdf_sha256": "0291e47b5089f9677cc5faa48882358de1de3b807f44422c3643512e640f6030",
+        "visual_mesh_sha256": "66dc3e41054a3996a38f2f06b02119a0f4f32a64dfffd160d67a202319696c50",
+        "collision_meshes": [
+          "6dfd177051190751272360e53cb67ff9d31104a6e1b63b4c3dad88519af05070",
+          "c3019cd4fd656f1fedac58e1951636eb8f87e7a9aeeec60bd0e530075aa7ccb6",
+          "9eacc30c7712f4a1d8fec30eef5a410b2fb353dba8bd646e9a397e810ce38907"
+        ]
+      },
+      "grasp_box": {
+        "size_m": [
+          0.12,
+          0.018,
+          0.018
+        ],
+        "policy_scale": [
+          3.0,
+          0.44999999999999996,
+          0.44999999999999996
+        ],
+        "source": "NAME_TO_OBJECT[staples_marker].scale",
+        "objects_py_sha256": "204db382893429c6afbc36b05f16d12dba3d248ba3793d8a6fa9f1c752c467e5"
+      },
+      "task_scene": {
+        "path": "assets/urdf/dextoolbench/environments/marker/staples_marker/write_c.urdf",
+        "sha256": "de1254ba9e8b33d22670c483fd1a06dd4b1e3c3e78fa897e9f1d5105df1ad074",
+        "name": "table_staples_marker_write_c",
+        "collision_elements": 2
+      },
+      "official_trajectory": {
+        "goal_count": 29,
+        "sha256": "37628de5ee021fdc6c0af530515149e5dcc2cde21ad841bc4db44f2a91ca0129",
+        "pose_count": 443,
+        "poses_sha256": "26ad9df031ef1d819383226de82342fdc955af59549b2e00d30f626891c0c13c",
+        "expected_first_goal_frame": 155,
+        "expected_goal_count": 29,
+        "shipped_start_equals_raw_frame_0_plus_world_offset": true,
+        "shipped_equals_default_processing": true,
+        "shipped_matches_default_with_uniform_start_translation": false,
+        "shipped_start_translation_from_raw_world_m": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "shipped_first_goal_frame": 155,
+        "shipped_last_goal_frame": 435,
+        "shipped_frame_steps": [
+          10
+        ],
+        "shipped_goals_without_exact_source_pose": [],
+        "shipped_goals_with_ambiguous_source_frames": []
+      },
+      "rgbd": {
+        "frame_count": 443,
+        "size_wh": [
+          960,
+          540
+        ],
+        "depth_unit": "mm",
+        "K": [
+          [
+            693.9948120117188,
+            0.0,
+            480.1054382324219
+          ],
+          [
+            0.0,
+            693.9948120117188,
+            282.767333984375
+          ],
+          [
+            0.0,
+            0.0,
+            1.0
+          ]
+        ],
+        "empty_official_mask_frames": []
+      },
+      "status": "verified_official_input"
+    },
+    {
+      "task": "eraser/flat_eraser/wipe_smile",
+      "official_archive": {
+        "url": "https://download.cs.stanford.edu/juno/simtoolreal/dextoolbench/data/eraser/flat_eraser/wipe_smile.zip",
+        "bytes": 537664591,
+        "release_etag": "\"6992ed97-200c1c4f\"",
+        "sha256": "f3df37af2612056538aae49687a836374130091a070ab87feba3e39ec99e6139",
+        "files": 1838,
+        "raw_tree_sha256": "869edaf26e6c4a26a8d931ef23c01a9c1af40e3f03214f95c465682b39f5e21b"
+      },
+      "asset": {
+        "canonical_urdf_sha256": "2309bdb4cf1c3c7ef862ba6a97375e89eb95c305d4ae4103ca5a41416e029d96",
+        "collision_urdf_sha256": "5f3ec7f69a59b659fed0c9aa5c9591ec5bfedc3f7e41876ba618fa7a558fbeee",
+        "visual_mesh_sha256": "b971e830d87a75a6882566da3221f9f0c0fce7f59509b78641ceca17999fa360",
+        "collision_meshes": [
+          "0d04390760e96577dc0e5b32b9605abc5b96a2724929bdbc58cd916c4294d578",
+          "e293d04542167ed2b06fd22c41a3c03fac7f216f42f3bc174c01bb2c4b670165",
+          "35dbfafaa863aa21480b7e54547b04e71e18ab05064e1adee0a750cbf97305cf",
+          "ed0a68ef1b7bf032b456dd77411df557f3a920da941f39814bdf8a8e7b018b70"
+        ]
+      },
+      "grasp_box": {
+        "size_m": [
+          0.1,
+          0.028,
+          0.05
+        ],
+        "policy_scale": [
+          2.5,
+          0.7000000000000001,
+          1.25
+        ],
+        "source": "NAME_TO_OBJECT[flat_eraser].scale",
+        "objects_py_sha256": "204db382893429c6afbc36b05f16d12dba3d248ba3793d8a6fa9f1c752c467e5"
+      },
+      "task_scene": {
+        "path": "assets/urdf/dextoolbench/environments/eraser/flat_eraser/wipe_smile.urdf",
+        "sha256": "894ea95848adb4044911d349291e414d3e00077ed41da7f24ff53c1ca3670d8c",
+        "name": "table_flat_eraser_wipe_smile",
+        "collision_elements": 2
+      },
+      "official_trajectory": {
+        "goal_count": 33,
+        "sha256": "0cb83871eaed0ff69c2084195d84f94d38043d89b6814601ed04a5dac56f15a6",
+        "pose_count": 459,
+        "poses_sha256": "bbd1ca80d5e30a0bd977578ddd7185c8c1026f6f2ba8ad906d6d87768f0ec38c",
+        "expected_first_goal_frame": 137,
+        "expected_goal_count": 33,
+        "shipped_start_equals_raw_frame_0_plus_world_offset": true,
+        "shipped_equals_default_processing": true,
+        "shipped_matches_default_with_uniform_start_translation": false,
+        "shipped_start_translation_from_raw_world_m": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "shipped_first_goal_frame": 137,
+        "shipped_last_goal_frame": 457,
+        "shipped_frame_steps": [
+          10
+        ],
+        "shipped_goals_without_exact_source_pose": [],
+        "shipped_goals_with_ambiguous_source_frames": []
+      },
+      "rgbd": {
+        "frame_count": 459,
+        "size_wh": [
+          960,
+          540
+        ],
+        "depth_unit": "mm",
+        "K": [
+          [
+            693.876953125,
+            0.0,
+            480.1064453125
+          ],
+          [
+            0.0,
+            693.876953125,
+            282.7674255371094
+          ],
+          [
+            0.0,
+            0.0,
+            1.0
+          ]
+        ],
+        "empty_official_mask_frames": []
+      },
+      "status": "verified_official_input"
+    },
+    {
+      "task": "eraser/flat_eraser/wipe_c",
+      "official_archive": {
+        "url": "https://download.cs.stanford.edu/juno/simtoolreal/dextoolbench/data/eraser/flat_eraser/wipe_c.zip",
+        "bytes": 611257380,
+        "release_etag": "\"6992edc5-246f0c24\"",
+        "sha256": "bc8a06b5911c86e72e37d6fd437a859b0481d13d7bb44c4dec2334a54b440b17",
+        "files": 2070,
+        "raw_tree_sha256": "0fe6fb63904942acfc1e574933b6e158ad949631a507b5d7580f87a63dd1a246"
+      },
+      "asset": {
+        "canonical_urdf_sha256": "2309bdb4cf1c3c7ef862ba6a97375e89eb95c305d4ae4103ca5a41416e029d96",
+        "collision_urdf_sha256": "5f3ec7f69a59b659fed0c9aa5c9591ec5bfedc3f7e41876ba618fa7a558fbeee",
+        "visual_mesh_sha256": "b971e830d87a75a6882566da3221f9f0c0fce7f59509b78641ceca17999fa360",
+        "collision_meshes": [
+          "0d04390760e96577dc0e5b32b9605abc5b96a2724929bdbc58cd916c4294d578",
+          "e293d04542167ed2b06fd22c41a3c03fac7f216f42f3bc174c01bb2c4b670165",
+          "35dbfafaa863aa21480b7e54547b04e71e18ab05064e1adee0a750cbf97305cf",
+          "ed0a68ef1b7bf032b456dd77411df557f3a920da941f39814bdf8a8e7b018b70"
+        ]
+      },
+      "grasp_box": {
+        "size_m": [
+          0.1,
+          0.028,
+          0.05
+        ],
+        "policy_scale": [
+          2.5,
+          0.7000000000000001,
+          1.25
+        ],
+        "source": "NAME_TO_OBJECT[flat_eraser].scale",
+        "objects_py_sha256": "204db382893429c6afbc36b05f16d12dba3d248ba3793d8a6fa9f1c752c467e5"
+      },
+      "task_scene": {
+        "path": "assets/urdf/dextoolbench/environments/eraser/flat_eraser/wipe_c.urdf",
+        "sha256": "4c0c0d6dfc3ffaec644f8afb62cd1a5fecc708ba11d7e5995b732ae6f0c4144f",
+        "name": "table_flat_eraser_wipe_c",
+        "collision_elements": 2
+      },
+      "official_trajectory": {
+        "goal_count": 35,
+        "sha256": "978d893f82533b47eb227940f7d30fc4a87dc5aeb57240afcc39a3698426e731",
+        "pose_count": 517,
+        "poses_sha256": "8e1d40c254a236f188c356731d7b17fc1e4bb9ccb90c15f2032d8811df752eea",
+        "expected_first_goal_frame": 171,
+        "expected_goal_count": 35,
+        "shipped_start_equals_raw_frame_0_plus_world_offset": true,
+        "shipped_equals_default_processing": true,
+        "shipped_matches_default_with_uniform_start_translation": false,
+        "shipped_start_translation_from_raw_world_m": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "shipped_first_goal_frame": 171,
+        "shipped_last_goal_frame": 511,
+        "shipped_frame_steps": [
+          10
+        ],
+        "shipped_goals_without_exact_source_pose": [],
+        "shipped_goals_with_ambiguous_source_frames": []
+      },
+      "rgbd": {
+        "frame_count": 517,
+        "size_wh": [
+          960,
+          540
+        ],
+        "depth_unit": "mm",
+        "K": [
+          [
+            694.0413818359375,
+            0.0,
+            480.10638427734375
+          ],
+          [
+            0.0,
+            694.0413818359375,
+            282.7674560546875
+          ],
+          [
+            0.0,
+            0.0,
+            1.0
+          ]
+        ],
+        "empty_official_mask_frames": []
+      },
+      "status": "verified_official_input"
+    },
+    {
+      "task": "eraser/handle_eraser/wipe_smile",
+      "official_archive": {
+        "url": "https://download.cs.stanford.edu/juno/simtoolreal/dextoolbench/data/eraser/handle_eraser/wipe_smile.zip",
+        "bytes": 476164128,
+        "release_etag": "\"6992edee-1c61b020\"",
+        "sha256": "6782fac99d80dd1e2ce20a10fad81a9a12f0c4fb00aacaf9bcaa557729769e49",
+        "files": 1650,
+        "raw_tree_sha256": "25e986b90b464195b85db9774e5824c239743a5888df5e9ebdda099f7fe00f90"
+      },
+      "asset": {
+        "canonical_urdf_sha256": "1a6f4b9e4391c3560f3ed3315cabc5e43c84a8c51222f315c703cd37ca3443c3",
+        "collision_urdf_sha256": "f1903a26af64c15e890da17f58ce61bf0c5503e6dfb90efe09436c2b5bc10413",
+        "visual_mesh_sha256": "feccffc0e7bf2b6145b5aae6769dbdccdb7a1f754872e3848a1ab02e04ce036f",
+        "collision_meshes": [
+          "57db9cbe5f9e4277e3e16e356a52f84aceb67ce730d31f68e46aff2099da1dbc",
+          "5f740eff53eb7f175fb70082a46927c62f6e1bfd79bbfccfe8ce197e4b5a4886",
+          "7e38c565a22bb8704c65829eb2ffc966935b343153a3f7cfd77374edfc64b636",
+          "d7276c2743b1b37473f8ec0e75ded772708a559b25a9318715d3375e7b04b13a",
+          "7969d8eb9a628dc20e00da028ad49246fa5202cb3620f752c13ed314ee247926",
+          "e62f3469319a99101eb84e22b2304e2f2ca3ba4b6a75fae317b71d18ed9e5460",
+          "f0423c89286aa5e72a89387ccebbf50633b8d8a1659c6f3f5b169dd08bf7d330",
+          "ca848a52f06327a3f123fb529989bb37dd511425c1920b0088b9e4c004df9d5f",
+          "485fb427ad0ee4b931b02ee4062ad5b49b331140c58f5d199d296d4850f730ba",
+          "d8c80b10115b985a2a4a1223b28dfb1123176d56f3b47256c134f6f5e3df3817",
+          "697bfd9e20ca9308a76efd63442cfdf3486b822c6027bcf9551660997bf60aaf",
+          "a0f19caf8ba0c807279b6f554aa4d2c35f15db6b6fcb4b5065f92eb9c79ca617",
+          "3a3deaf8af6e8d433e034b87ea8cec85e5b07331fe48d1ed4ff2e0879185332d",
+          "d242f2403213f0cfff56215f279b02725c47db0663d774e5d2238ef9e4546137",
+          "b2c6a125f15e58dfcb12f6cd00d88f497244fd8580750b75e63f00c52906490b",
+          "084cee03247d2d7c64693fc8977558a0a8d4263c6eee6080e68d753912f89e11",
+          "c3d765442db17060253df6e0357ac2eb44c54b7a34240fbac6a5203e96e3c600",
+          "0b95a1c8ed257abf760ec18e0663639fb6c6ec53d6bd7d7138f33f4478cee83c",
+          "62ab0add9a295268da138fd8cc05da5eb59af3a0ecffb2de18331b02625792ce",
+          "4d898ec7dec56e3a570e9bbf0632db178ebc61047febd4e353e283051f158a7e",
+          "29b1a1cf2d9d5712e51f0920fc2973e9b7f776fbb8bfcc9b01cc6cd4ab423269",
+          "a82631d181dda0b311242e614426d3a463e138fc5bb5acddda58e766637f2f42",
+          "2a03e645be0efcc124dd8486a5f5fbd5642298f0f926376cc845d6beb2a26011",
+          "b6f2ba342bfa8169a62fa7f675ad410dd492b84981559629766570019f549791",
+          "9a6283fd591ac2c3f782fc8620518e807eb1d024e50dc4b118404d508d5e655a",
+          "e63ca42bec33b8e5293a5898917855c729edc55b4554ec245b3018c307bcb4de",
+          "754fed1a7dd509bbf7fdf6fbbdd8debedc34cde6cc1d6444ec4a3a106f5328bf",
+          "8cc202be62aa818071c7517477f399f9252e2d01b524fefa7cfccdf3500a3b0a",
+          "fa878f7f701fbe125a0fcfa834d34a279fc37bbea18792eda7177867bc3de44c",
+          "afbd88c7542406448aa570125c4dfa2dd6f1c99642b4b3dce686de30d59e4e83",
+          "2b720dfc11b71ba03b2d34da62740f278e3cddda79da6c188610cf930374602e",
+          "3de202c31b75bc6cb9e5edc41d499084937b81a09a1d998aa162041eebf8a3b3",
+          "291cea4600ddf50a8729903cf1592650fef741209d03836ef9663b59b4b63e1a",
+          "6ce38758819ad5c8a879bac6e590f69c1e7c3fd9a0fa96e041f5f9bbc3f935c8",
+          "803533485d0d311f5b4bd38de44acdfdf89291d24453f02383269794322ad393",
+          "0beabc100d1e274d71989c79a2fa2814f06dbfbc4f19c114b564a6e3f6860c93",
+          "98b1599b9f0443e298f10914b3e88bc720d169498ddd17c6d79044c23188dab9",
+          "a5cee6d037c23f34dc61e52074103071eb5083975ecdf5a0d12e0e3892384750",
+          "83d7f283df5b7bad9fedb9c2edcc182d2d23a7d9864015202949fe21a4263d0d",
+          "d809541bab2bdc3980d4012984941da9ad2632d243e0121a078258c7c5824819",
+          "836fa437855733135761ee4e2244c94f5689c8cd36f9803fa80767c8c4388ee8",
+          "8559017fb998f2506988d81714d93746dd56ffbaf4fc1bcc040697646b5d7186",
+          "cbfad93dd8dc1cc3d2607a8c10026088ffb8dcbe29cb7aa35775efc39f98341d",
+          "3df10aca0a888fcec736d0d7743d65d631261c62abdc4c0d6b5780d122cb496e",
+          "34c70d15c9ef4c27161d653effd11569efbcc31b8a00f94745d84a0a2eb0d7f9",
+          "243609c285621a1708910ee02c1323f995820b001fd7eaff353887ae8742625c",
+          "24dd8b075531b76e1bd85a399c2af066095d7ee8790f4b7fb2a58fb615e4014b",
+          "2c76274d0deee11ba794e4e8477e4b95c9a90a09bdca697d20c6c954ecc54c9d",
+          "7a75502aa7be3a70791f939f7267d26a183ed102b239d860dbd60e067a936419",
+          "f5164d30f0321b37155b8807527e6d141910e1c360e123dea96108bfd6ec749c",
+          "b7f4d820308c0d42490123bace0e24468910ee62a51e022c262d10877b9c2c93",
+          "07f1cbfc80985164bbac137b7839bf1173d69737bd4b933e92961a5c9bd63244",
+          "d049979692deaa321b2c8b2bddd8d14cd74303af4f1606263d0bac3e36d4c748"
+        ]
+      },
+      "grasp_box": {
+        "size_m": [
+          0.09,
+          0.032,
+          0.01
+        ],
+        "policy_scale": [
+          2.25,
+          0.8,
+          0.25
+        ],
+        "source": "NAME_TO_OBJECT[handle_eraser].scale",
+        "objects_py_sha256": "204db382893429c6afbc36b05f16d12dba3d248ba3793d8a6fa9f1c752c467e5"
+      },
+      "task_scene": {
+        "path": "assets/urdf/dextoolbench/environments/eraser/handle_eraser/wipe_smile.urdf",
+        "sha256": "2c79646b5483768a5d0f38e29d8029519d6bc203b1cb65ff2092fae93eff6afb",
+        "name": "table_handle_eraser_wipe_smile",
+        "collision_elements": 2
+      },
+      "official_trajectory": {
+        "goal_count": 29,
+        "sha256": "2cbb84c33ad47ef738b875c53501a113f4a20997a1d1860c7a986e1a8aa627ae",
+        "pose_count": 412,
+        "poses_sha256": "973257dcb38b9cae5c50a5b00275092c20367b3552a485350c550021ed9292b0",
+        "expected_first_goal_frame": 123,
+        "expected_goal_count": 29,
+        "shipped_start_equals_raw_frame_0_plus_world_offset": true,
+        "shipped_equals_default_processing": true,
+        "shipped_matches_default_with_uniform_start_translation": false,
+        "shipped_start_translation_from_raw_world_m": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "shipped_first_goal_frame": 123,
+        "shipped_last_goal_frame": 403,
+        "shipped_frame_steps": [
+          10
+        ],
+        "shipped_goals_without_exact_source_pose": [],
+        "shipped_goals_with_ambiguous_source_frames": []
+      },
+      "rgbd": {
+        "frame_count": 412,
+        "size_wh": [
+          960,
+          540
+        ],
+        "depth_unit": "mm",
+        "K": [
+          [
+            693.9208374023438,
+            0.0,
+            480.1066589355469
+          ],
+          [
+            0.0,
+            693.9208374023438,
+            282.7674560546875
+          ],
+          [
+            0.0,
+            0.0,
+            1.0
+          ]
+        ],
+        "empty_official_mask_frames": []
+      },
+      "status": "verified_official_input"
+    },
+    {
+      "task": "eraser/handle_eraser/wipe_c",
+      "official_archive": {
+        "url": "https://download.cs.stanford.edu/juno/simtoolreal/dextoolbench/data/eraser/handle_eraser/wipe_c.zip",
+        "bytes": 529969334,
+        "release_etag": "\"6992ee1b-1f96b0b6\"",
+        "sha256": "4efd994dcde31f62fc118dc9759b756fd8bac7560b7402d0850b7cf81ab78b8a",
+        "files": 1810,
+        "raw_tree_sha256": "0ec1186190127cd3ae9676cbd5b8abbec3799dcd42c8f0fb5f10c0dbac63da36"
+      },
+      "asset": {
+        "canonical_urdf_sha256": "1a6f4b9e4391c3560f3ed3315cabc5e43c84a8c51222f315c703cd37ca3443c3",
+        "collision_urdf_sha256": "f1903a26af64c15e890da17f58ce61bf0c5503e6dfb90efe09436c2b5bc10413",
+        "visual_mesh_sha256": "feccffc0e7bf2b6145b5aae6769dbdccdb7a1f754872e3848a1ab02e04ce036f",
+        "collision_meshes": [
+          "57db9cbe5f9e4277e3e16e356a52f84aceb67ce730d31f68e46aff2099da1dbc",
+          "5f740eff53eb7f175fb70082a46927c62f6e1bfd79bbfccfe8ce197e4b5a4886",
+          "7e38c565a22bb8704c65829eb2ffc966935b343153a3f7cfd77374edfc64b636",
+          "d7276c2743b1b37473f8ec0e75ded772708a559b25a9318715d3375e7b04b13a",
+          "7969d8eb9a628dc20e00da028ad49246fa5202cb3620f752c13ed314ee247926",
+          "e62f3469319a99101eb84e22b2304e2f2ca3ba4b6a75fae317b71d18ed9e5460",
+          "f0423c89286aa5e72a89387ccebbf50633b8d8a1659c6f3f5b169dd08bf7d330",
+          "ca848a52f06327a3f123fb529989bb37dd511425c1920b0088b9e4c004df9d5f",
+          "485fb427ad0ee4b931b02ee4062ad5b49b331140c58f5d199d296d4850f730ba",
+          "d8c80b10115b985a2a4a1223b28dfb1123176d56f3b47256c134f6f5e3df3817",
+          "697bfd9e20ca9308a76efd63442cfdf3486b822c6027bcf9551660997bf60aaf",
+          "a0f19caf8ba0c807279b6f554aa4d2c35f15db6b6fcb4b5065f92eb9c79ca617",
+          "3a3deaf8af6e8d433e034b87ea8cec85e5b07331fe48d1ed4ff2e0879185332d",
+          "d242f2403213f0cfff56215f279b02725c47db0663d774e5d2238ef9e4546137",
+          "b2c6a125f15e58dfcb12f6cd00d88f497244fd8580750b75e63f00c52906490b",
+          "084cee03247d2d7c64693fc8977558a0a8d4263c6eee6080e68d753912f89e11",
+          "c3d765442db17060253df6e0357ac2eb44c54b7a34240fbac6a5203e96e3c600",
+          "0b95a1c8ed257abf760ec18e0663639fb6c6ec53d6bd7d7138f33f4478cee83c",
+          "62ab0add9a295268da138fd8cc05da5eb59af3a0ecffb2de18331b02625792ce",
+          "4d898ec7dec56e3a570e9bbf0632db178ebc61047febd4e353e283051f158a7e",
+          "29b1a1cf2d9d5712e51f0920fc2973e9b7f776fbb8bfcc9b01cc6cd4ab423269",
+          "a82631d181dda0b311242e614426d3a463e138fc5bb5acddda58e766637f2f42",
+          "2a03e645be0efcc124dd8486a5f5fbd5642298f0f926376cc845d6beb2a26011",
+          "b6f2ba342bfa8169a62fa7f675ad410dd492b84981559629766570019f549791",
+          "9a6283fd591ac2c3f782fc8620518e807eb1d024e50dc4b118404d508d5e655a",
+          "e63ca42bec33b8e5293a5898917855c729edc55b4554ec245b3018c307bcb4de",
+          "754fed1a7dd509bbf7fdf6fbbdd8debedc34cde6cc1d6444ec4a3a106f5328bf",
+          "8cc202be62aa818071c7517477f399f9252e2d01b524fefa7cfccdf3500a3b0a",
+          "fa878f7f701fbe125a0fcfa834d34a279fc37bbea18792eda7177867bc3de44c",
+          "afbd88c7542406448aa570125c4dfa2dd6f1c99642b4b3dce686de30d59e4e83",
+          "2b720dfc11b71ba03b2d34da62740f278e3cddda79da6c188610cf930374602e",
+          "3de202c31b75bc6cb9e5edc41d499084937b81a09a1d998aa162041eebf8a3b3",
+          "291cea4600ddf50a8729903cf1592650fef741209d03836ef9663b59b4b63e1a",
+          "6ce38758819ad5c8a879bac6e590f69c1e7c3fd9a0fa96e041f5f9bbc3f935c8",
+          "803533485d0d311f5b4bd38de44acdfdf89291d24453f02383269794322ad393",
+          "0beabc100d1e274d71989c79a2fa2814f06dbfbc4f19c114b564a6e3f6860c93",
+          "98b1599b9f0443e298f10914b3e88bc720d169498ddd17c6d79044c23188dab9",
+          "a5cee6d037c23f34dc61e52074103071eb5083975ecdf5a0d12e0e3892384750",
+          "83d7f283df5b7bad9fedb9c2edcc182d2d23a7d9864015202949fe21a4263d0d",
+          "d809541bab2bdc3980d4012984941da9ad2632d243e0121a078258c7c5824819",
+          "836fa437855733135761ee4e2244c94f5689c8cd36f9803fa80767c8c4388ee8",
+          "8559017fb998f2506988d81714d93746dd56ffbaf4fc1bcc040697646b5d7186",
+          "cbfad93dd8dc1cc3d2607a8c10026088ffb8dcbe29cb7aa35775efc39f98341d",
+          "3df10aca0a888fcec736d0d7743d65d631261c62abdc4c0d6b5780d122cb496e",
+          "34c70d15c9ef4c27161d653effd11569efbcc31b8a00f94745d84a0a2eb0d7f9",
+          "243609c285621a1708910ee02c1323f995820b001fd7eaff353887ae8742625c",
+          "24dd8b075531b76e1bd85a399c2af066095d7ee8790f4b7fb2a58fb615e4014b",
+          "2c76274d0deee11ba794e4e8477e4b95c9a90a09bdca697d20c6c954ecc54c9d",
+          "7a75502aa7be3a70791f939f7267d26a183ed102b239d860dbd60e067a936419",
+          "f5164d30f0321b37155b8807527e6d141910e1c360e123dea96108bfd6ec749c",
+          "b7f4d820308c0d42490123bace0e24468910ee62a51e022c262d10877b9c2c93",
+          "07f1cbfc80985164bbac137b7839bf1173d69737bd4b933e92961a5c9bd63244",
+          "d049979692deaa321b2c8b2bddd8d14cd74303af4f1606263d0bac3e36d4c748"
+        ]
+      },
+      "grasp_box": {
+        "size_m": [
+          0.09,
+          0.032,
+          0.01
+        ],
+        "policy_scale": [
+          2.25,
+          0.8,
+          0.25
+        ],
+        "source": "NAME_TO_OBJECT[handle_eraser].scale",
+        "objects_py_sha256": "204db382893429c6afbc36b05f16d12dba3d248ba3793d8a6fa9f1c752c467e5"
+      },
+      "task_scene": {
+        "path": "assets/urdf/dextoolbench/environments/eraser/handle_eraser/wipe_c.urdf",
+        "sha256": "be8ebf2166fec1b03d9be934d58f51f840291fade1daa0cd283c0443ec98be61",
+        "name": "table_handle_eraser_wipe_c",
+        "collision_elements": 2
+      },
+      "official_trajectory": {
+        "goal_count": 31,
+        "sha256": "1c05d5882afcf524ead339ca6af938bfe37e63ba5abfb448697e59ce2e20c363",
+        "pose_count": 452,
+        "poses_sha256": "4aa9e299504244cc1081ce0907b36cd5eb85e6f570e5b3af2faf12e7b9808f92",
+        "expected_first_goal_frame": 149,
+        "expected_goal_count": 31,
+        "shipped_start_equals_raw_frame_0_plus_world_offset": true,
+        "shipped_equals_default_processing": true,
+        "shipped_matches_default_with_uniform_start_translation": false,
+        "shipped_start_translation_from_raw_world_m": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "shipped_first_goal_frame": 149,
+        "shipped_last_goal_frame": 449,
+        "shipped_frame_steps": [
+          10
+        ],
+        "shipped_goals_without_exact_source_pose": [],
+        "shipped_goals_with_ambiguous_source_frames": []
+      },
+      "rgbd": {
+        "frame_count": 452,
+        "size_wh": [
+          960,
+          540
+        ],
+        "depth_unit": "mm",
+        "K": [
+          [
+            693.8178100585938,
+            0.0,
+            480.1065368652344
+          ],
+          [
+            0.0,
+            693.8178100585938,
+            282.7674255371094
+          ],
+          [
+            0.0,
+            0.0,
+            1.0
+          ]
+        ],
+        "empty_official_mask_frames": []
+      },
+      "status": "verified_official_input"
+    },
+    {
+      "task": "brush/blue_brush/sweep_forward",
+      "official_archive": {
+        "url": "https://download.cs.stanford.edu/juno/simtoolreal/dextoolbench/data/brush/blue_brush/sweep_forward.zip",
+        "bytes": 547245135,
+        "release_etag": "\"6992ee38-209e4c4f\"",
+        "sha256": "08c8df2eafdd44fc9b6550e12b0fc5a2fbd5782cfb4a6202bfd7c466e2f33048",
+        "files": 1830,
+        "raw_tree_sha256": "c4f149db06da62e85a7132bf7057517b75a560b027aa201e267437d3340462d3"
+      },
+      "asset": {
+        "canonical_urdf_sha256": "3bec69c3dbf94ad895d115675681a81559e8f05c241cd9671496a81dae091b0d",
+        "collision_urdf_sha256": "64ef292e0f0bc46f71ae75b43d8b3eecc4d6ca2a67b3fed2dc31c876ed7179b2",
+        "visual_mesh_sha256": "2ab1d011bc1f31ee7c3807f67812a81cec0abb57f716d518b2cb5c979004ea8a",
+        "collision_meshes": [
+          "8948368e29dde4764c4394a38dafdb0c4a81e619e0c041bcfd92a7cf253ff1c1",
+          "51230f931b860e5be0ed7bf6dc578df78e25f35caeb0f576bd4612420f548800",
+          "053cf856a8d6be24f5a424813c91489ef9880c3aacd453db7204809443010f7d",
+          "50ebb43d33163339bfa1832090cfa90e0081efa12b58234af238b016f6ac0f3a",
+          "6825912941171e045088829edf777e8ddafa0b7c2299d70e4035108d5e302ebb",
+          "2ee45aba83192dcf362b98597f13373d158bcf6aca319f3b7a0703282f06ab2f",
+          "870de7f99640313fb510cdc1bb947d4c2598fe33dddd070bd8e43dca601e632d",
+          "77e1695dc8a3f12e13d3c8a5c06546af2c7f0c7d73151345b534b9b57ec94786",
+          "08855a916f985fd51f73c820ba94d453eced05b9d55c1adfe671d8a2b686f175",
+          "beceb1c703063ec23f1fe90eecb60bf6c0583b3f37da3131cc1200fdbe801c6a",
+          "9e751ae47640ace383bf4ff00ccacf1f9a6950659bf99d29790110857d4db05a",
+          "6283de916d1b988bd7c2dd5b9e2c4300c22b826765fc258470a61ba846d0b487",
+          "274cab1f99b14ff507473d88e357080370df70f637d8dc3b52f02ce70ac5ea37",
+          "e13b0316cc00636ba702e770af01b2a018d79fafd7b2d55dcded03ee2a3fde2b",
+          "1077e56155fd64edb6e5db9a6abfacfaf7fe48e6f108756e97ca19dd45f598aa",
+          "522eb4ddc7eedd116868afce2c0358faa5766efd7cfbbfb9399cd89cc8225867",
+          "8078cd716c930a4aba2d773f7d19658d979713946e514c389a962b4b7438b218",
+          "bb4c6fdd6619aa372c5b2f3ac9169e3a716e552fece5d5059be54c7c9dd47b44",
+          "42c9a82ffc6ea9e15f8124a5e2096f5342b0e3c6d25df8d4e27b62f209a7493a",
+          "8402775c97cf2796d51bb66f44fd3c7624371ff1d6499f4f318aecb4a6250661",
+          "dc021818bad06ee05949318c066770b061cd61301d1895a423fa416a2c28ee9b"
+        ]
+      },
+      "grasp_box": {
+        "size_m": [
+          0.12,
+          0.035,
+          0.02
+        ],
+        "policy_scale": [
+          3.0,
+          0.8750000000000001,
+          0.5
+        ],
+        "source": "NAME_TO_OBJECT[blue_brush].scale",
+        "objects_py_sha256": "204db382893429c6afbc36b05f16d12dba3d248ba3793d8a6fa9f1c752c467e5"
+      },
+      "task_scene": {
+        "path": "assets/urdf/dextoolbench/environments/brush/blue_brush/sweep_forward.urdf",
+        "sha256": "6ae80086a41d03ae53772de75fbcce012d8e5f41be6205b4f11d68f7f24d71bb",
+        "name": "table_blue_brush_sweep_forward",
+        "collision_elements": 1
+      },
+      "official_trajectory": {
+        "goal_count": 34,
+        "sha256": "fd2ba3a366a37d3a1a7c6737a192361c65037999eaf3447bccbd9f1ff9c73bad",
+        "pose_count": 457,
+        "poses_sha256": "b79189dd7c11d38c959f20032ddb63d1f39296c3b38c7da6e7861ac2b81779d3",
+        "expected_first_goal_frame": 119,
+        "expected_goal_count": 34,
+        "shipped_start_equals_raw_frame_0_plus_world_offset": true,
+        "shipped_equals_default_processing": true,
+        "shipped_matches_default_with_uniform_start_translation": false,
+        "shipped_start_translation_from_raw_world_m": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "shipped_first_goal_frame": 119,
+        "shipped_last_goal_frame": 449,
+        "shipped_frame_steps": [
+          10
+        ],
+        "shipped_goals_without_exact_source_pose": [],
+        "shipped_goals_with_ambiguous_source_frames": []
+      },
+      "rgbd": {
+        "frame_count": 457,
+        "size_wh": [
+          960,
+          540
+        ],
+        "depth_unit": "mm",
+        "K": [
+          [
+            693.8925170898438,
+            0.0,
+            480.1058349609375
+          ],
+          [
+            0.0,
+            693.8925170898438,
+            282.7673645019531
+          ],
+          [
+            0.0,
+            0.0,
+            1.0
+          ]
+        ],
+        "empty_official_mask_frames": []
+      },
+      "status": "verified_official_input"
+    },
+    {
+      "task": "brush/blue_brush/sweep_right",
+      "official_archive": {
+        "url": "https://download.cs.stanford.edu/juno/simtoolreal/dextoolbench/data/brush/blue_brush/sweep_right.zip",
+        "bytes": 361173661,
+        "release_etag": "\"6992ee50-1587129d\"",
+        "sha256": "78d9032411ea747122bae4bcdfc385cf536c35864e8968cad4d8b7a0b503840b",
+        "files": 1422,
+        "raw_tree_sha256": "c03b34b02057314d7f4c30e1bffe0dca45adf5b608c0f1e11285a779bf97bf09"
+      },
+      "asset": {
+        "canonical_urdf_sha256": "3bec69c3dbf94ad895d115675681a81559e8f05c241cd9671496a81dae091b0d",
+        "collision_urdf_sha256": "64ef292e0f0bc46f71ae75b43d8b3eecc4d6ca2a67b3fed2dc31c876ed7179b2",
+        "visual_mesh_sha256": "2ab1d011bc1f31ee7c3807f67812a81cec0abb57f716d518b2cb5c979004ea8a",
+        "collision_meshes": [
+          "8948368e29dde4764c4394a38dafdb0c4a81e619e0c041bcfd92a7cf253ff1c1",
+          "51230f931b860e5be0ed7bf6dc578df78e25f35caeb0f576bd4612420f548800",
+          "053cf856a8d6be24f5a424813c91489ef9880c3aacd453db7204809443010f7d",
+          "50ebb43d33163339bfa1832090cfa90e0081efa12b58234af238b016f6ac0f3a",
+          "6825912941171e045088829edf777e8ddafa0b7c2299d70e4035108d5e302ebb",
+          "2ee45aba83192dcf362b98597f13373d158bcf6aca319f3b7a0703282f06ab2f",
+          "870de7f99640313fb510cdc1bb947d4c2598fe33dddd070bd8e43dca601e632d",
+          "77e1695dc8a3f12e13d3c8a5c06546af2c7f0c7d73151345b534b9b57ec94786",
+          "08855a916f985fd51f73c820ba94d453eced05b9d55c1adfe671d8a2b686f175",
+          "beceb1c703063ec23f1fe90eecb60bf6c0583b3f37da3131cc1200fdbe801c6a",
+          "9e751ae47640ace383bf4ff00ccacf1f9a6950659bf99d29790110857d4db05a",
+          "6283de916d1b988bd7c2dd5b9e2c4300c22b826765fc258470a61ba846d0b487",
+          "274cab1f99b14ff507473d88e357080370df70f637d8dc3b52f02ce70ac5ea37",
+          "e13b0316cc00636ba702e770af01b2a018d79fafd7b2d55dcded03ee2a3fde2b",
+          "1077e56155fd64edb6e5db9a6abfacfaf7fe48e6f108756e97ca19dd45f598aa",
+          "522eb4ddc7eedd116868afce2c0358faa5766efd7cfbbfb9399cd89cc8225867",
+          "8078cd716c930a4aba2d773f7d19658d979713946e514c389a962b4b7438b218",
+          "bb4c6fdd6619aa372c5b2f3ac9169e3a716e552fece5d5059be54c7c9dd47b44",
+          "42c9a82ffc6ea9e15f8124a5e2096f5342b0e3c6d25df8d4e27b62f209a7493a",
+          "8402775c97cf2796d51bb66f44fd3c7624371ff1d6499f4f318aecb4a6250661",
+          "dc021818bad06ee05949318c066770b061cd61301d1895a423fa416a2c28ee9b"
+        ]
+      },
+      "grasp_box": {
+        "size_m": [
+          0.12,
+          0.035,
+          0.02
+        ],
+        "policy_scale": [
+          3.0,
+          0.8750000000000001,
+          0.5
+        ],
+        "source": "NAME_TO_OBJECT[blue_brush].scale",
+        "objects_py_sha256": "204db382893429c6afbc36b05f16d12dba3d248ba3793d8a6fa9f1c752c467e5"
+      },
+      "task_scene": {
+        "path": "assets/urdf/dextoolbench/environments/brush/blue_brush/sweep_right.urdf",
+        "sha256": "e730f33e9a1844f985ad69cd9fafc740c097f8566289f5ff4687be3c4c972faa",
+        "name": "table_blue_brush_sweep_right",
+        "collision_elements": 1
+      },
+      "official_trajectory": {
+        "goal_count": 21,
+        "sha256": "f0a0cd74e3c3691d1722a997fba6083013b985796d7668387076ca6013f2e8c2",
+        "pose_count": 355,
+        "poses_sha256": "42afb80e8404202364087aa8ef6a651eba76368bf32ee59417e26961bd520985",
+        "expected_first_goal_frame": 146,
+        "expected_goal_count": 21,
+        "shipped_start_equals_raw_frame_0_plus_world_offset": true,
+        "shipped_equals_default_processing": true,
+        "shipped_matches_default_with_uniform_start_translation": false,
+        "shipped_start_translation_from_raw_world_m": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "shipped_first_goal_frame": 146,
+        "shipped_last_goal_frame": 346,
+        "shipped_frame_steps": [
+          10
+        ],
+        "shipped_goals_without_exact_source_pose": [],
+        "shipped_goals_with_ambiguous_source_frames": []
+      },
+      "rgbd": {
+        "frame_count": 355,
+        "size_wh": [
+          960,
+          540
+        ],
+        "depth_unit": "mm",
+        "K": [
+          [
+            693.9554443359375,
+            0.0,
+            480.1058044433594
+          ],
+          [
+            0.0,
+            693.9554443359375,
+            282.7673645019531
+          ],
+          [
+            0.0,
+            0.0,
+            1.0
+          ]
+        ],
+        "empty_official_mask_frames": []
+      },
+      "status": "verified_official_input"
+    },
+    {
+      "task": "brush/red_brush/sweep_forward",
+      "official_archive": {
+        "url": "https://download.cs.stanford.edu/juno/simtoolreal/dextoolbench/data/brush/red_brush/sweep_forward.zip",
+        "bytes": 633198621,
+        "release_etag": "\"6992ee6e-25bdd81d\"",
+        "sha256": "5e54dd8f434657be4234b6cd7b5be0fca77334485181f38dc0ce8b2917696dbb",
+        "files": 2150,
+        "raw_tree_sha256": "78f55dfc0bffcfd1beb8dbb5ac10fc21dccfb8d13f504d7ac4b73b32f1942646"
+      },
+      "asset": {
+        "canonical_urdf_sha256": "2fc113e48b5eb2be5deecf06801d3d59130213ba582a48be6bfbc8b308c72345",
+        "collision_urdf_sha256": "be4c88a70745db1d28606eadc0006007816deb84ce421a80923ca43bc4e24f38",
+        "visual_mesh_sha256": "51646c8450d2cc3b4066b2309e258b01288ebd69699cdfdb424a4545ef53bfce",
+        "collision_meshes": [
+          "46de682766c720dcd9051694bc6d3e7d777399c104e8d497afb2566b270295a4",
+          "5f653497125191d33d353a5d17c0d75a8fd225c4f918230fdb241ff78ad8cfcc",
+          "72243ae5f98f62fd74989498c3aaa81963467ccd4cff26eebd579dcaab322def",
+          "ea1b2b4072ebde088d4b8d4a3dd68125035f04f11186f10e6295b7e9c8312cf6",
+          "968524fc64e5473343974222630136baa69e8c566c5fd2e361239877d9822325",
+          "c7c493a298f6231df6b434ae42860033091f3d99ea088107fccfaca8286954f1",
+          "6cf3ec57a6b1087b2dc689dfd4bf5701e26cdc543f0e78924fdbf1ab42464801",
+          "c048402928fb2b2611c9d2a72c675123b9c161e18c503e0b5f76255042ab0db5",
+          "f114b2d2d49eb204e0909836b56feeee2b7822630538cde1c85a697e226e908f",
+          "43c9f0c61f8ea1511bf82450dda03b8725fac7ac5cd09758ddb17036fa977182",
+          "bf2b5b42c873bf166f1639be21a4f4a2e8c01f327aca4eee79afc2ca99da2f53",
+          "37497f823948e060aa08c37cb760c7d1c6cb7ba4c65e8582f1c1471493771321",
+          "9d72fdccccedab8bb7d89bfa4615f5961da2c2abae412fdd3b8fbde66c0e7a26",
+          "8d3d4dd8d11317a7c82e2a00bbbab8e1d1337761200561d5807487b0fabb56ee",
+          "3870664d2a479435b33dcdb02791cf696cf3e38a684616c9b7c6763ac947cba4",
+          "10ad44f89e59fdfaa38db12f7ee4f4d31a0e59f73a8109bbbbceb91093f49558",
+          "03ad7728ff0af3121287674c3e0bb9d0490ef2082e26404b37332adf0baa2eb8",
+          "29d1430a55c297db3dbee05ac3a4dc49f69bf3c5bc6a5df4218cadf85468bf0d",
+          "2ac9d9e9f050481f8a550f02e0f93104dae3b2bee807605401c802b3e17f95a7",
+          "ef41bb0e87853b260dc099432afd054330518211dc5d8e26c6873f7fee0fdb99",
+          "c8d285e80436e7aeae5ea0baf0691fd86720cd2235bd76ede8ae1263188d7884",
+          "d1e6a448b2a83ab8c01077fbba130c078181b40f97c783ec8c41e09a66654276",
+          "79f401ee54e288546dc942f8b1c07b375f10acfb1790f54eb687a9c7d9412cdd",
+          "a88b899b146ba804abb9139ee9ce84c57bf84f42c3efd8c3d57a75680eebc0ef",
+          "6b4f5c76907f6c6bd45da84bef4e7a64b3147bc96a866fd199b5ee4e0c30669e",
+          "5d013a41ca2c1f09cde335179b52fbe35d0c671ee572402df37a8da582ff386e",
+          "559716764709f1716691915f790f612f9d346ddd32710a22c0130d5470a74611",
+          "aa22c37147066a0168e60896043ffe72381c96a5f117fc601392a8ced3aed473",
+          "a382e0e32006e49f6a9ffb03ce2449c8b51862fd90af2c6b1a5243f2bc228e22",
+          "f8e0ba0da85c144cefb6fdd608c593120cd199390d7620cbca9c25daa727fe98",
+          "ce896cb9957dc8f5d73de4c1ff57f179bd0f0aabee43eb27f25c2e5d6ff2635b",
+          "8799629475bd3e1ccd6a5969a7185978b12ef49c89cb0df5fd59e369e2dda229",
+          "770e4b44666a246df84cb2e4148719045df59c31b06e6c9ef4d950066e624b18",
+          "25c45565407e4cb52972885814ab7b5feda94b25cdd2e2411d89c7d481cb7a55",
+          "f9ae50e55867debc2deafb538cc6bf8d927d3d5d42dcb164ce45390feb36d738",
+          "ced132c651a2bc275fc2af15707583f947b19c888698ce1a18166e152cf2104d",
+          "dee10c423d785c8624affd9627b5a3ce324bb45c0c3a39778a174c1f1b7c7ad7",
+          "15491db7b0802128f30eb4d1c340b9daa1ff8162bd6ae5cba1da183cf39eae2e",
+          "3f7b0826a7494cfe3f9f7b3ce11a9b38b8d3036bffa99ead46ce738e97122ba2",
+          "69bdc096f020a1bea33e34c6ce532000490b497c5fcad3674320633d874c2405",
+          "f6129133dafeb1af14fc8535f96e7d2b8ecf12ac06676e7391cc529587fda5cd",
+          "a222f8d4dbc7a76d7e856fbdfe9bb2c4f2d6697a9e0b4fce42f6a1e981b3fca7",
+          "e3b060b4147577e51a17d4d7b0e0df6f69cf63c7e2a7fc907e15f4f5759b703b",
+          "2745af1be4dde5587fca473d627b409a6ff5c2524317d50c5f543d4092b325cd",
+          "ee000014a59a5876fbe7982e72caf6fa6ab7691a141fac9135d3df58dc0d5b44",
+          "fcff057c4b44068d40dbbaeb5b9b470d8ac8611e117fbabe17c4203126937537",
+          "219f753cdf9f8ae6418d7697dab4b6f60018ce46317745805f9d5bf41cc42169",
+          "cf25e6885750f0affe265834c4dadb25c91d8e655c586de65a5e7e5468e7f116",
+          "e18d6b0d01a5f89c69e0b561569d08c6421c022b548cad95c1395beff7f3da64",
+          "2bf2588bb4b6d431e0f3a22861363591bfd8ec12f898d60bb405d8b3cd833cf4",
+          "d86ee8b7e25f8e9dc5eeeadaa068646bf56ac87986bce0432403acd7eeedfc64",
+          "613ef4532f88978cddaab6e6107d60c3cf3535a91dc0dd73957d2f2979900d69",
+          "ae4b849da136be6a5e07d837c8088b951caacfcdc61a99ca08331d2a2d513395",
+          "d16176aeb4f33a2c0c4f3be5fa5d68f240c5dc7b21762e6c3176b31817d31852",
+          "32e34e59d277dc2afe33ee96665433ee098323cb88138186cd5f0352832feac7",
+          "1a5fcba95b880024b5644d45ad90e562bc346a201e5b8ef7c1d0de3e0b880772",
+          "216e6be9903a943551b0bfb0d5bc78d7368acfe3bebd6124507da6a54b3ce547",
+          "067980bd2bb90d838a80696f190f0cfc8f58fea236197364ed2b6473705b6d8b",
+          "1d0e12fcef0d08d819ab7430d07f498ffb08b385f1dbbedbe03ac690c03d8b72",
+          "05f6f41ca1d357ed6c5cedf65ccda3b43668b280ccd485363c41d568f6e1ca77",
+          "3dea2ea5655738ab411ebdf6d217946a0b041ef8b5ed7bc8e438b5f61b388ea1",
+          "4019f9f54e64c0533cc7fd02617d08b6d4f56d6aaef0fac7ad8780559d9a8142",
+          "f13c7acbc90f7fd3e5281f01f722a7270c2a04b3559e78b31535849f9fb22284"
+        ]
+      },
+      "grasp_box": {
+        "size_m": [
+          0.1,
+          0.02,
+          0.015
+        ],
+        "policy_scale": [
+          2.5,
+          0.5,
+          0.375
+        ],
+        "source": "NAME_TO_OBJECT[red_brush].scale",
+        "objects_py_sha256": "204db382893429c6afbc36b05f16d12dba3d248ba3793d8a6fa9f1c752c467e5"
+      },
+      "task_scene": {
+        "path": "assets/urdf/dextoolbench/environments/brush/red_brush/sweep_forward.urdf",
+        "sha256": "eaf510d01bf7638e1106cab30979854ac6ea6411a79b590c29894964be1a7c78",
+        "name": "table_red_brush_sweep_forward",
+        "collision_elements": 1
+      },
+      "official_trajectory": {
+        "goal_count": 38,
+        "sha256": "dc95e07b40f382b32027bf8d462ae9661e5797eed6342104e9564e6b2b5c9eed",
+        "pose_count": 537,
+        "poses_sha256": "052891da8c93f49d9f11ea2d879d2db96582728a1e1603ebc58366df68ba448d",
+        "expected_first_goal_frame": 158,
+        "expected_goal_count": 38,
+        "shipped_start_equals_raw_frame_0_plus_world_offset": true,
+        "shipped_equals_default_processing": true,
+        "shipped_matches_default_with_uniform_start_translation": false,
+        "shipped_start_translation_from_raw_world_m": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "shipped_first_goal_frame": 158,
+        "shipped_last_goal_frame": 528,
+        "shipped_frame_steps": [
+          10
+        ],
+        "shipped_goals_without_exact_source_pose": [],
+        "shipped_goals_with_ambiguous_source_frames": []
+      },
+      "rgbd": {
+        "frame_count": 537,
+        "size_wh": [
+          960,
+          540
+        ],
+        "depth_unit": "mm",
+        "K": [
+          [
+            694.0307006835938,
+            0.0,
+            480.10418701171875
+          ],
+          [
+            0.0,
+            694.0307006835938,
+            282.7671813964844
+          ],
+          [
+            0.0,
+            0.0,
+            1.0
+          ]
+        ],
+        "empty_official_mask_frames": []
+      },
+      "status": "verified_official_input"
+    },
+    {
+      "task": "brush/red_brush/sweep_right",
+      "official_archive": {
+        "url": "https://download.cs.stanford.edu/juno/simtoolreal/dextoolbench/data/brush/red_brush/sweep_right.zip",
+        "bytes": 624857700,
+        "release_etag": "\"6992ee90-253e9264\"",
+        "sha256": "5787b79577e2d401c3a3289e9f8ef5eba7832c333f13f2f2a352167f4b46f7eb",
+        "files": 2110,
+        "raw_tree_sha256": "9d06a05f61f20127307f7d24b158778d3619f683df60c3aaae57a7d8fb538c37"
+      },
+      "asset": {
+        "canonical_urdf_sha256": "2fc113e48b5eb2be5deecf06801d3d59130213ba582a48be6bfbc8b308c72345",
+        "collision_urdf_sha256": "be4c88a70745db1d28606eadc0006007816deb84ce421a80923ca43bc4e24f38",
+        "visual_mesh_sha256": "51646c8450d2cc3b4066b2309e258b01288ebd69699cdfdb424a4545ef53bfce",
+        "collision_meshes": [
+          "46de682766c720dcd9051694bc6d3e7d777399c104e8d497afb2566b270295a4",
+          "5f653497125191d33d353a5d17c0d75a8fd225c4f918230fdb241ff78ad8cfcc",
+          "72243ae5f98f62fd74989498c3aaa81963467ccd4cff26eebd579dcaab322def",
+          "ea1b2b4072ebde088d4b8d4a3dd68125035f04f11186f10e6295b7e9c8312cf6",
+          "968524fc64e5473343974222630136baa69e8c566c5fd2e361239877d9822325",
+          "c7c493a298f6231df6b434ae42860033091f3d99ea088107fccfaca8286954f1",
+          "6cf3ec57a6b1087b2dc689dfd4bf5701e26cdc543f0e78924fdbf1ab42464801",
+          "c048402928fb2b2611c9d2a72c675123b9c161e18c503e0b5f76255042ab0db5",
+          "f114b2d2d49eb204e0909836b56feeee2b7822630538cde1c85a697e226e908f",
+          "43c9f0c61f8ea1511bf82450dda03b8725fac7ac5cd09758ddb17036fa977182",
+          "bf2b5b42c873bf166f1639be21a4f4a2e8c01f327aca4eee79afc2ca99da2f53",
+          "37497f823948e060aa08c37cb760c7d1c6cb7ba4c65e8582f1c1471493771321",
+          "9d72fdccccedab8bb7d89bfa4615f5961da2c2abae412fdd3b8fbde66c0e7a26",
+          "8d3d4dd8d11317a7c82e2a00bbbab8e1d1337761200561d5807487b0fabb56ee",
+          "3870664d2a479435b33dcdb02791cf696cf3e38a684616c9b7c6763ac947cba4",
+          "10ad44f89e59fdfaa38db12f7ee4f4d31a0e59f73a8109bbbbceb91093f49558",
+          "03ad7728ff0af3121287674c3e0bb9d0490ef2082e26404b37332adf0baa2eb8",
+          "29d1430a55c297db3dbee05ac3a4dc49f69bf3c5bc6a5df4218cadf85468bf0d",
+          "2ac9d9e9f050481f8a550f02e0f93104dae3b2bee807605401c802b3e17f95a7",
+          "ef41bb0e87853b260dc099432afd054330518211dc5d8e26c6873f7fee0fdb99",
+          "c8d285e80436e7aeae5ea0baf0691fd86720cd2235bd76ede8ae1263188d7884",
+          "d1e6a448b2a83ab8c01077fbba130c078181b40f97c783ec8c41e09a66654276",
+          "79f401ee54e288546dc942f8b1c07b375f10acfb1790f54eb687a9c7d9412cdd",
+          "a88b899b146ba804abb9139ee9ce84c57bf84f42c3efd8c3d57a75680eebc0ef",
+          "6b4f5c76907f6c6bd45da84bef4e7a64b3147bc96a866fd199b5ee4e0c30669e",
+          "5d013a41ca2c1f09cde335179b52fbe35d0c671ee572402df37a8da582ff386e",
+          "559716764709f1716691915f790f612f9d346ddd32710a22c0130d5470a74611",
+          "aa22c37147066a0168e60896043ffe72381c96a5f117fc601392a8ced3aed473",
+          "a382e0e32006e49f6a9ffb03ce2449c8b51862fd90af2c6b1a5243f2bc228e22",
+          "f8e0ba0da85c144cefb6fdd608c593120cd199390d7620cbca9c25daa727fe98",
+          "ce896cb9957dc8f5d73de4c1ff57f179bd0f0aabee43eb27f25c2e5d6ff2635b",
+          "8799629475bd3e1ccd6a5969a7185978b12ef49c89cb0df5fd59e369e2dda229",
+          "770e4b44666a246df84cb2e4148719045df59c31b06e6c9ef4d950066e624b18",
+          "25c45565407e4cb52972885814ab7b5feda94b25cdd2e2411d89c7d481cb7a55",
+          "f9ae50e55867debc2deafb538cc6bf8d927d3d5d42dcb164ce45390feb36d738",
+          "ced132c651a2bc275fc2af15707583f947b19c888698ce1a18166e152cf2104d",
+          "dee10c423d785c8624affd9627b5a3ce324bb45c0c3a39778a174c1f1b7c7ad7",
+          "15491db7b0802128f30eb4d1c340b9daa1ff8162bd6ae5cba1da183cf39eae2e",
+          "3f7b0826a7494cfe3f9f7b3ce11a9b38b8d3036bffa99ead46ce738e97122ba2",
+          "69bdc096f020a1bea33e34c6ce532000490b497c5fcad3674320633d874c2405",
+          "f6129133dafeb1af14fc8535f96e7d2b8ecf12ac06676e7391cc529587fda5cd",
+          "a222f8d4dbc7a76d7e856fbdfe9bb2c4f2d6697a9e0b4fce42f6a1e981b3fca7",
+          "e3b060b4147577e51a17d4d7b0e0df6f69cf63c7e2a7fc907e15f4f5759b703b",
+          "2745af1be4dde5587fca473d627b409a6ff5c2524317d50c5f543d4092b325cd",
+          "ee000014a59a5876fbe7982e72caf6fa6ab7691a141fac9135d3df58dc0d5b44",
+          "fcff057c4b44068d40dbbaeb5b9b470d8ac8611e117fbabe17c4203126937537",
+          "219f753cdf9f8ae6418d7697dab4b6f60018ce46317745805f9d5bf41cc42169",
+          "cf25e6885750f0affe265834c4dadb25c91d8e655c586de65a5e7e5468e7f116",
+          "e18d6b0d01a5f89c69e0b561569d08c6421c022b548cad95c1395beff7f3da64",
+          "2bf2588bb4b6d431e0f3a22861363591bfd8ec12f898d60bb405d8b3cd833cf4",
+          "d86ee8b7e25f8e9dc5eeeadaa068646bf56ac87986bce0432403acd7eeedfc64",
+          "613ef4532f88978cddaab6e6107d60c3cf3535a91dc0dd73957d2f2979900d69",
+          "ae4b849da136be6a5e07d837c8088b951caacfcdc61a99ca08331d2a2d513395",
+          "d16176aeb4f33a2c0c4f3be5fa5d68f240c5dc7b21762e6c3176b31817d31852",
+          "32e34e59d277dc2afe33ee96665433ee098323cb88138186cd5f0352832feac7",
+          "1a5fcba95b880024b5644d45ad90e562bc346a201e5b8ef7c1d0de3e0b880772",
+          "216e6be9903a943551b0bfb0d5bc78d7368acfe3bebd6124507da6a54b3ce547",
+          "067980bd2bb90d838a80696f190f0cfc8f58fea236197364ed2b6473705b6d8b",
+          "1d0e12fcef0d08d819ab7430d07f498ffb08b385f1dbbedbe03ac690c03d8b72",
+          "05f6f41ca1d357ed6c5cedf65ccda3b43668b280ccd485363c41d568f6e1ca77",
+          "3dea2ea5655738ab411ebdf6d217946a0b041ef8b5ed7bc8e438b5f61b388ea1",
+          "4019f9f54e64c0533cc7fd02617d08b6d4f56d6aaef0fac7ad8780559d9a8142",
+          "f13c7acbc90f7fd3e5281f01f722a7270c2a04b3559e78b31535849f9fb22284"
+        ]
+      },
+      "grasp_box": {
+        "size_m": [
+          0.1,
+          0.02,
+          0.015
+        ],
+        "policy_scale": [
+          2.5,
+          0.5,
+          0.375
+        ],
+        "source": "NAME_TO_OBJECT[red_brush].scale",
+        "objects_py_sha256": "204db382893429c6afbc36b05f16d12dba3d248ba3793d8a6fa9f1c752c467e5"
+      },
+      "task_scene": {
+        "path": "assets/urdf/dextoolbench/environments/brush/red_brush/sweep_right.urdf",
+        "sha256": "d67268547f624060d2d61b9f8c51dc7af84ac6dea9ce949084080ee37f53a6c1",
+        "name": "table_red_brush_sweep_right",
+        "collision_elements": 1
+      },
+      "official_trajectory": {
+        "goal_count": 38,
+        "sha256": "9e0e8647aeba5aa11db0e50e12319513142816a98007b72d323cc2d727fe138f",
+        "pose_count": 527,
+        "poses_sha256": "3555baf172a6dd52f107ee6dbaf8fa926e32bfc636091e7a16faa4b82b27a09b",
+        "expected_first_goal_frame": 148,
+        "expected_goal_count": 38,
+        "shipped_start_equals_raw_frame_0_plus_world_offset": false,
+        "shipped_equals_default_processing": false,
+        "shipped_matches_default_with_uniform_start_translation": true,
+        "shipped_start_translation_from_raw_world_m": [
+          0.0,
+          0.0,
+          0.010000000000000009
+        ],
+        "shipped_first_goal_frame": null,
+        "shipped_last_goal_frame": null,
+        "shipped_frame_steps": [],
+        "shipped_goals_without_exact_source_pose": [
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8,
+          9,
+          10,
+          11,
+          12,
+          13,
+          14,
+          15,
+          16,
+          17,
+          18,
+          19,
+          20,
+          21,
+          22,
+          23,
+          24,
+          25,
+          26,
+          27,
+          28,
+          29,
+          30,
+          31,
+          32,
+          33,
+          34,
+          35,
+          36,
+          37,
+          38
+        ],
+        "shipped_goals_with_ambiguous_source_frames": []
+      },
+      "rgbd": {
+        "frame_count": 527,
+        "size_wh": [
+          960,
+          540
+        ],
+        "depth_unit": "mm",
+        "K": [
+          [
+            693.9027709960938,
+            0.0,
+            480.1067199707031
+          ],
+          [
+            0.0,
+            693.9027709960938,
+            282.7674560546875
+          ],
+          [
+            0.0,
+            0.0,
+            1.0
+          ]
+        ],
+        "empty_official_mask_frames": []
+      },
+      "status": "verified_official_input"
+    },
+    {
+      "task": "spatula/flat_spatula/serve_plate",
+      "official_archive": {
+        "url": "https://download.cs.stanford.edu/juno/simtoolreal/dextoolbench/data/spatula/flat_spatula/serve_plate.zip",
+        "bytes": 516070889,
+        "release_etag": "\"6992eeae-1ec29de9\"",
+        "sha256": "5f1acfdb13bd2533da77d474d87c6fb6916bbb1d0396c79821112a0c88377f8f",
+        "files": 1822,
+        "raw_tree_sha256": "89098a00cd79a39d8f76cc6ff77c664baa075315c002db9090c88068d52c1b06"
+      },
+      "asset": {
+        "canonical_urdf_sha256": "bedd5e41721a771abe02cf70b53dc36178142d48d78b28add503112c7cdbf787",
+        "collision_urdf_sha256": "c6ef6545e19b033fa01ff1c5fc542438cf2311729a8abb5215a6faaafb58e0d9",
+        "visual_mesh_sha256": "846cbef7941cc6a3b22abeff7cf4d0aea923d69469114aba70a653887e2ed273",
+        "collision_meshes": [
+          "feb0e9950a78885035f2702b51f28fcfd94cb0517e90b81f116e0a4c22079b4e",
+          "6286b58bfccca649516bb29a25096b5e1fd65e7b3cdd7db3931a30f2db99fa60",
+          "1404d26ef9dd0d0332f1d8ee9faea8771b57c35116633ef7ebc3b2528c185c31",
+          "16027dcc2b64dc0357a97b6a17d73446950da8e024fcb20d358bf52d42b81485",
+          "3a8ed125c8499db469ba82babae8c532287fb88b9c0b549da1fb5ca9c6404ce2"
+        ]
+      },
+      "grasp_box": {
+        "size_m": [
+          0.2,
+          0.015,
+          0.0075
+        ],
+        "policy_scale": [
+          5.0,
+          0.375,
+          0.1875
+        ],
+        "source": "NAME_TO_OBJECT[flat_spatula].scale",
+        "objects_py_sha256": "204db382893429c6afbc36b05f16d12dba3d248ba3793d8a6fa9f1c752c467e5"
+      },
+      "task_scene": {
+        "path": "assets/urdf/dextoolbench/environments/spatula/flat_spatula/serve_plate.urdf",
+        "sha256": "3adeee69fc0aca4486aceb96f3176c10be7b5bbf264805dcf34af7cf6571f8c0",
+        "name": "table_spatula",
+        "collision_elements": 1
+      },
+      "official_trajectory": {
+        "goal_count": 33,
+        "sha256": "63e0647033d80a300746de5bc1804f633cac9541e1ec1100945eba0d709ea246",
+        "pose_count": 455,
+        "poses_sha256": "29446cb2169062783fbcc8eca8c46f05df1584c4e8884eb1a0332ad907daaf95",
+        "expected_first_goal_frame": 132,
+        "expected_goal_count": 33,
+        "shipped_start_equals_raw_frame_0_plus_world_offset": true,
+        "shipped_equals_default_processing": true,
+        "shipped_matches_default_with_uniform_start_translation": false,
+        "shipped_start_translation_from_raw_world_m": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "shipped_first_goal_frame": 132,
+        "shipped_last_goal_frame": 452,
+        "shipped_frame_steps": [
+          10
+        ],
+        "shipped_goals_without_exact_source_pose": [],
+        "shipped_goals_with_ambiguous_source_frames": []
+      },
+      "rgbd": {
+        "frame_count": 455,
+        "size_wh": [
+          960,
+          540
+        ],
+        "depth_unit": "mm",
+        "K": [
+          [
+            693.7565307617188,
+            0.0,
+            480.1066589355469
+          ],
+          [
+            0.0,
+            693.7565307617188,
+            282.7674255371094
+          ],
+          [
+            0.0,
+            0.0,
+            1.0
+          ]
+        ],
+        "empty_official_mask_frames": []
+      },
+      "status": "verified_official_input"
+    },
+    {
+      "task": "spatula/flat_spatula/flip_over",
+      "official_archive": {
+        "url": "https://download.cs.stanford.edu/juno/simtoolreal/dextoolbench/data/spatula/flat_spatula/flip_over.zip",
+        "bytes": 585521443,
+        "release_etag": "\"6992eece-22e65923\"",
+        "sha256": "e8d602446ddb41dbe37b4634a0813692f73244dea018d8599c821b3c11531f9e",
+        "files": 2262,
+        "raw_tree_sha256": "de9bcdd44147d02822ece8012c87d780d47f736c40f149d36ca8a1b2725f2c1c"
+      },
+      "asset": {
+        "canonical_urdf_sha256": "bedd5e41721a771abe02cf70b53dc36178142d48d78b28add503112c7cdbf787",
+        "collision_urdf_sha256": "c6ef6545e19b033fa01ff1c5fc542438cf2311729a8abb5215a6faaafb58e0d9",
+        "visual_mesh_sha256": "846cbef7941cc6a3b22abeff7cf4d0aea923d69469114aba70a653887e2ed273",
+        "collision_meshes": [
+          "feb0e9950a78885035f2702b51f28fcfd94cb0517e90b81f116e0a4c22079b4e",
+          "6286b58bfccca649516bb29a25096b5e1fd65e7b3cdd7db3931a30f2db99fa60",
+          "1404d26ef9dd0d0332f1d8ee9faea8771b57c35116633ef7ebc3b2528c185c31",
+          "16027dcc2b64dc0357a97b6a17d73446950da8e024fcb20d358bf52d42b81485",
+          "3a8ed125c8499db469ba82babae8c532287fb88b9c0b549da1fb5ca9c6404ce2"
+        ]
+      },
+      "grasp_box": {
+        "size_m": [
+          0.2,
+          0.015,
+          0.0075
+        ],
+        "policy_scale": [
+          5.0,
+          0.375,
+          0.1875
+        ],
+        "source": "NAME_TO_OBJECT[flat_spatula].scale",
+        "objects_py_sha256": "204db382893429c6afbc36b05f16d12dba3d248ba3793d8a6fa9f1c752c467e5"
+      },
+      "task_scene": {
+        "path": "assets/urdf/dextoolbench/environments/spatula/flat_spatula/flip_over.urdf",
+        "sha256": "3adeee69fc0aca4486aceb96f3176c10be7b5bbf264805dcf34af7cf6571f8c0",
+        "name": "table_spatula",
+        "collision_elements": 1
+      },
+      "official_trajectory": {
+        "goal_count": 45,
+        "sha256": "70e74b788572c080338594f4f9f3a6bae3be60ba0dfe86f5c8d6ecd8129a06df",
+        "pose_count": 565,
+        "poses_sha256": "7e775c177c0269728c5935a6bec1573c768d01d0a93fcfc5059bd333699712b1",
+        "expected_first_goal_frame": 119,
+        "expected_goal_count": 45,
+        "shipped_start_equals_raw_frame_0_plus_world_offset": true,
+        "shipped_equals_default_processing": true,
+        "shipped_matches_default_with_uniform_start_translation": false,
+        "shipped_start_translation_from_raw_world_m": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "shipped_first_goal_frame": 119,
+        "shipped_last_goal_frame": 559,
+        "shipped_frame_steps": [
+          10
+        ],
+        "shipped_goals_without_exact_source_pose": [],
+        "shipped_goals_with_ambiguous_source_frames": []
+      },
+      "rgbd": {
+        "frame_count": 565,
+        "size_wh": [
+          960,
+          540
+        ],
+        "depth_unit": "mm",
+        "K": [
+          [
+            693.9542236328125,
+            0.0,
+            480.1086120605469
+          ],
+          [
+            0.0,
+            693.9542236328125,
+            282.7677307128906
+          ],
+          [
+            0.0,
+            0.0,
+            1.0
+          ]
+        ],
+        "empty_official_mask_frames": []
+      },
+      "status": "verified_official_input"
+    },
+    {
+      "task": "spatula/spoon_spatula/serve_plate",
+      "official_archive": {
+        "url": "https://download.cs.stanford.edu/juno/simtoolreal/dextoolbench/data/spatula/spoon_spatula/serve_plate.zip",
+        "bytes": 633963910,
+        "release_etag": "\"6992eef4-25c98586\"",
+        "sha256": "62613979903c7cf7d406c92e5573a9cb173eb997403907785876e147786f8e3c",
+        "files": 2458,
+        "raw_tree_sha256": "04d4f1ac66b91547fa4f7f2c78d4b12634884afb1fea49f1ed49768a5aea9f8f"
+      },
+      "asset": {
+        "canonical_urdf_sha256": "8cf9efcd09e270a32d8bf0bb66a4524b30dc3c93fe8c317ebb295a8ce879312e",
+        "collision_urdf_sha256": "68a85fce9714fbabe7129174e7242ebaff7a6bc9771a18689b7cc8584a38ceb0",
+        "visual_mesh_sha256": "2ff16d0929d1c6a002cbf4f42f2992482367b0368fe410c3d5f9717c49180ba5",
+        "collision_meshes": [
+          "45ecdc430bc5d6d5a4a02addbbcfe50eeb8e79e9f69a16a786ec1860459c0017",
+          "c62461126c6cd2fbb5749609ceac57ef4ce04134aeda1824443d8c5b37c2c21c",
+          "01def43f88cfdb01582afe9f8ea3e9306912afb9e2e61f643084cfae5ce551d5",
+          "127aacbef944b7b3e592e4f4caafa8dfc7f73c1b456355565bf506fb03cd5603",
+          "d3345bc811625b7d757fb945a3f92891e79101280db9771f61044a308bb4ecf6",
+          "55d7629e347066d08072fbada9f390938ff693fc221e14c0587554f9e4525552",
+          "d623ccc39cba3d650d6aae109d9bea343c087a771fb7ee2b9b313136bbb78ad3",
+          "67d75861917ed4cb9f7c45135bda4c6b2b1129437313bc381a4f19acea94c2b2",
+          "08b0c60f0fc1b687c5eacbad6dc6bfe8f6ab31ee8d7e1746b14fe9073ade738c"
+        ]
+      },
+      "grasp_box": {
+        "size_m": [
+          0.12,
+          0.02,
+          0.02
+        ],
+        "policy_scale": [
+          3.0,
+          0.5,
+          0.5
+        ],
+        "source": "NAME_TO_OBJECT[spoon_spatula].scale",
+        "objects_py_sha256": "204db382893429c6afbc36b05f16d12dba3d248ba3793d8a6fa9f1c752c467e5"
+      },
+      "task_scene": {
+        "path": "assets/urdf/dextoolbench/environments/spatula/spoon_spatula/serve_plate.urdf",
+        "sha256": "3adeee69fc0aca4486aceb96f3176c10be7b5bbf264805dcf34af7cf6571f8c0",
+        "name": "table_spatula",
+        "collision_elements": 1
+      },
+      "official_trajectory": {
+        "goal_count": 48,
+        "sha256": "35e1ddbad51e735151ad636bf8dfebe4d94723735031bcffa4c8f1f71a41aefb",
+        "pose_count": 614,
+        "poses_sha256": "e4899cde3485b7f4c1c43e36dfb9f8415dc6af8ac731d544ea1d89e124c6183d",
+        "expected_first_goal_frame": 140,
+        "expected_goal_count": 48,
+        "shipped_start_equals_raw_frame_0_plus_world_offset": true,
+        "shipped_equals_default_processing": true,
+        "shipped_matches_default_with_uniform_start_translation": false,
+        "shipped_start_translation_from_raw_world_m": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "shipped_first_goal_frame": 140,
+        "shipped_last_goal_frame": 610,
+        "shipped_frame_steps": [
+          10
+        ],
+        "shipped_goals_without_exact_source_pose": [],
+        "shipped_goals_with_ambiguous_source_frames": []
+      },
+      "rgbd": {
+        "frame_count": 614,
+        "size_wh": [
+          960,
+          540
+        ],
+        "depth_unit": "mm",
+        "K": [
+          [
+            693.9027709960938,
+            0.0,
+            480.1092834472656
+          ],
+          [
+            0.0,
+            693.9027709960938,
+            282.7677917480469
+          ],
+          [
+            0.0,
+            0.0,
+            1.0
+          ]
+        ],
+        "empty_official_mask_frames": []
+      },
+      "status": "verified_official_input"
+    },
+    {
+      "task": "spatula/spoon_spatula/flip_over",
+      "official_archive": {
+        "url": "https://download.cs.stanford.edu/juno/simtoolreal/dextoolbench/data/spatula/spoon_spatula/flip_over.zip",
+        "bytes": 660625692,
+        "release_etag": "\"6992ef16-2760591c\"",
+        "sha256": "bc2ede945c3f6e1600bc8274220f0113cb83992a0538cc194eacc1a240eafdd2",
+        "files": 2114,
+        "raw_tree_sha256": "8d969edeb9a8e92e7bf451da82c2f5c71f49e064f7d01ca124419b083b827f45"
+      },
+      "asset": {
+        "canonical_urdf_sha256": "8cf9efcd09e270a32d8bf0bb66a4524b30dc3c93fe8c317ebb295a8ce879312e",
+        "collision_urdf_sha256": "68a85fce9714fbabe7129174e7242ebaff7a6bc9771a18689b7cc8584a38ceb0",
+        "visual_mesh_sha256": "2ff16d0929d1c6a002cbf4f42f2992482367b0368fe410c3d5f9717c49180ba5",
+        "collision_meshes": [
+          "45ecdc430bc5d6d5a4a02addbbcfe50eeb8e79e9f69a16a786ec1860459c0017",
+          "c62461126c6cd2fbb5749609ceac57ef4ce04134aeda1824443d8c5b37c2c21c",
+          "01def43f88cfdb01582afe9f8ea3e9306912afb9e2e61f643084cfae5ce551d5",
+          "127aacbef944b7b3e592e4f4caafa8dfc7f73c1b456355565bf506fb03cd5603",
+          "d3345bc811625b7d757fb945a3f92891e79101280db9771f61044a308bb4ecf6",
+          "55d7629e347066d08072fbada9f390938ff693fc221e14c0587554f9e4525552",
+          "d623ccc39cba3d650d6aae109d9bea343c087a771fb7ee2b9b313136bbb78ad3",
+          "67d75861917ed4cb9f7c45135bda4c6b2b1129437313bc381a4f19acea94c2b2",
+          "08b0c60f0fc1b687c5eacbad6dc6bfe8f6ab31ee8d7e1746b14fe9073ade738c"
+        ]
+      },
+      "grasp_box": {
+        "size_m": [
+          0.12,
+          0.02,
+          0.02
+        ],
+        "policy_scale": [
+          3.0,
+          0.5,
+          0.5
+        ],
+        "source": "NAME_TO_OBJECT[spoon_spatula].scale",
+        "objects_py_sha256": "204db382893429c6afbc36b05f16d12dba3d248ba3793d8a6fa9f1c752c467e5"
+      },
+      "task_scene": {
+        "path": "assets/urdf/dextoolbench/environments/spatula/spoon_spatula/flip_over.urdf",
+        "sha256": "3adeee69fc0aca4486aceb96f3176c10be7b5bbf264805dcf34af7cf6571f8c0",
+        "name": "table_spatula",
+        "collision_elements": 1
+      },
+      "official_trajectory": {
+        "goal_count": 40,
+        "sha256": "0c87a01db9f0aa2bff77a52cd72f3a7308bf4a927378f74ffbc51bf525a82f7f",
+        "pose_count": 528,
+        "poses_sha256": "ba0c41e8d127a4750ee3a61cfa120004fd4353576e151e99e5a8bf3d450b057f",
+        "expected_first_goal_frame": 132,
+        "expected_goal_count": 40,
+        "shipped_start_equals_raw_frame_0_plus_world_offset": true,
+        "shipped_equals_default_processing": true,
+        "shipped_matches_default_with_uniform_start_translation": false,
+        "shipped_start_translation_from_raw_world_m": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "shipped_first_goal_frame": 132,
+        "shipped_last_goal_frame": 522,
+        "shipped_frame_steps": [
+          10
+        ],
+        "shipped_goals_without_exact_source_pose": [],
+        "shipped_goals_with_ambiguous_source_frames": []
+      },
+      "rgbd": {
+        "frame_count": 528,
+        "size_wh": [
+          960,
+          540
+        ],
+        "depth_unit": "mm",
+        "K": [
+          [
+            693.982177734375,
+            0.0,
+            480.1058349609375
+          ],
+          [
+            0.0,
+            693.982177734375,
+            282.76739501953125
+          ],
+          [
+            0.0,
+            0.0,
+            1.0
+          ]
+        ],
+        "empty_official_mask_frames": []
+      },
+      "status": "verified_official_input"
+    },
+    {
+      "task": "screwdriver/long_screwdriver/spin_vertical",
+      "official_archive": {
+        "url": "https://download.cs.stanford.edu/juno/simtoolreal/dextoolbench/data/screwdriver/long_screwdriver/spin_vertical.zip",
+        "bytes": 1162192637,
+        "release_etag": "\"6992ef51-4545a6fd\"",
+        "sha256": "766286de72cb7a52e99c77e19e6385cf1a7899e62ac7861f96e8a671cf558f30",
+        "files": 4710,
+        "raw_tree_sha256": "b830a6783877d3a94133a7df660dc2ce221ec6289aefc8a696b5fdc993f9b0cf"
+      },
+      "asset": {
+        "canonical_urdf_sha256": "d02305b65ce0ab88463dc0a32aa7f0fdc6c50d0080b92df102856e12acd98266",
+        "collision_urdf_sha256": "da29c9438d86a558fff56412a4c2f8d9ddee1806108292c23f8ec4527960e4d3",
+        "visual_mesh_sha256": "cb64930cd8f9a4c5045cddf0013f8dde9cfc1e6968e7b8be3c7a0e7404f21967",
+        "collision_meshes": [
+          "eedb1938c7cdf80459500344c7b4b7f66b9b753a1e1e0eedec6bdd2238cefd86",
+          "3fb6453c5f0ce8fdcab0b83b875e9d78aeb179ef1174a2b1487b9b19cbcb473e"
+        ]
+      },
+      "grasp_box": {
+        "size_m": [
+          0.1,
+          0.03,
+          0.03
+        ],
+        "policy_scale": [
+          2.5,
+          0.75,
+          0.75
+        ],
+        "source": "NAME_TO_OBJECT[long_screwdriver].scale",
+        "objects_py_sha256": "204db382893429c6afbc36b05f16d12dba3d248ba3793d8a6fa9f1c752c467e5"
+      },
+      "task_scene": {
+        "path": "assets/urdf/dextoolbench/environments/screwdriver/long_screwdriver/spin_vertical.urdf",
+        "sha256": "179adb7faae6d55986f4ff11de964dcefa6dbf4632d99301478090ca09344614",
+        "name": "table_long_screwdriver_spin_vertical",
+        "collision_elements": 1
+      },
+      "official_trajectory": {
+        "goal_count": 100,
+        "sha256": "ddf58f3b4aabcc8b6722a3e8738bb9f76374931415873c76f1507726a16847f6",
+        "pose_count": 1177,
+        "poses_sha256": "4dd4ed1717b79ffe0e94da7b90f355bbe7d496d3fc44b46c842ed9a6f53f7c44",
+        "expected_first_goal_frame": 182,
+        "expected_goal_count": 100,
+        "shipped_start_equals_raw_frame_0_plus_world_offset": false,
+        "shipped_equals_default_processing": false,
+        "shipped_matches_default_with_uniform_start_translation": true,
+        "shipped_start_translation_from_raw_world_m": [
+          0.0,
+          0.0,
+          0.020000000000000018
+        ],
+        "shipped_first_goal_frame": null,
+        "shipped_last_goal_frame": null,
+        "shipped_frame_steps": [],
+        "shipped_goals_without_exact_source_pose": [
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8,
+          9,
+          10,
+          11,
+          12,
+          13,
+          14,
+          15,
+          16,
+          17,
+          18,
+          19,
+          20,
+          21,
+          22,
+          23,
+          24,
+          25,
+          26,
+          27,
+          28,
+          29,
+          30,
+          31,
+          32,
+          33,
+          34,
+          35,
+          36,
+          37,
+          38,
+          39,
+          40,
+          41,
+          42,
+          43,
+          44,
+          45,
+          46,
+          47,
+          48,
+          49,
+          50,
+          51,
+          52,
+          53,
+          54,
+          55,
+          56,
+          57,
+          58,
+          59,
+          60,
+          61,
+          62,
+          63,
+          64,
+          65,
+          66,
+          67,
+          68,
+          69,
+          70,
+          71,
+          72,
+          73,
+          74,
+          75,
+          76,
+          77,
+          78,
+          79,
+          80,
+          81,
+          82,
+          83,
+          84,
+          85,
+          86,
+          87,
+          88,
+          89,
+          90,
+          91,
+          92,
+          93,
+          94,
+          95,
+          96,
+          97,
+          98,
+          99,
+          100
+        ],
+        "shipped_goals_with_ambiguous_source_frames": []
+      },
+      "rgbd": {
+        "frame_count": 1177,
+        "size_wh": [
+          960,
+          540
+        ],
+        "depth_unit": "mm",
+        "K": [
+          [
+            693.9861450195312,
+            0.0,
+            480.1056213378906
+          ],
+          [
+            0.0,
+            693.9861450195312,
+            282.7673645019531
+          ],
+          [
+            0.0,
+            0.0,
+            1.0
+          ]
+        ],
+        "empty_official_mask_frames": []
+      },
+      "status": "verified_official_input"
+    },
+    {
+      "task": "screwdriver/long_screwdriver/spin_horizontal",
+      "official_archive": {
+        "url": "https://download.cs.stanford.edu/juno/simtoolreal/dextoolbench/data/screwdriver/long_screwdriver/spin_horizontal.zip",
+        "bytes": 495357147,
+        "release_etag": "\"6992ef77-1d868cdb\"",
+        "sha256": "45da805e701f1ff0a727085a26f88bdede30a4a12247f13d1d9cc52f9c254b20",
+        "files": 1678,
+        "raw_tree_sha256": "5c4812bf33883e9babed17763acc777e9022b0b1bfd0802072c76b6f8d2e4e85"
+      },
+      "asset": {
+        "canonical_urdf_sha256": "d02305b65ce0ab88463dc0a32aa7f0fdc6c50d0080b92df102856e12acd98266",
+        "collision_urdf_sha256": "da29c9438d86a558fff56412a4c2f8d9ddee1806108292c23f8ec4527960e4d3",
+        "visual_mesh_sha256": "cb64930cd8f9a4c5045cddf0013f8dde9cfc1e6968e7b8be3c7a0e7404f21967",
+        "collision_meshes": [
+          "eedb1938c7cdf80459500344c7b4b7f66b9b753a1e1e0eedec6bdd2238cefd86",
+          "3fb6453c5f0ce8fdcab0b83b875e9d78aeb179ef1174a2b1487b9b19cbcb473e"
+        ]
+      },
+      "grasp_box": {
+        "size_m": [
+          0.1,
+          0.03,
+          0.03
+        ],
+        "policy_scale": [
+          2.5,
+          0.75,
+          0.75
+        ],
+        "source": "NAME_TO_OBJECT[long_screwdriver].scale",
+        "objects_py_sha256": "204db382893429c6afbc36b05f16d12dba3d248ba3793d8a6fa9f1c752c467e5"
+      },
+      "task_scene": {
+        "path": "assets/urdf/dextoolbench/environments/screwdriver/long_screwdriver/spin_horizontal.urdf",
+        "sha256": "e0e3804bb848e25bd321a31e12ecd4624c6371bccb3009ba673190da292f35ce",
+        "name": "table_long_screwdriver_spin_horizontal",
+        "collision_elements": 1
+      },
+      "official_trajectory": {
+        "goal_count": 31,
+        "sha256": "321aa8eca4f608fcccdf0dd84c99398f536ac43e881e1116ae3b2e99319216e3",
+        "pose_count": 419,
+        "poses_sha256": "bd00df803a37ac8c3541a6698e52d3f5753ca8f196cb5abc5261d867df192a48",
+        "expected_first_goal_frame": 117,
+        "expected_goal_count": 31,
+        "shipped_start_equals_raw_frame_0_plus_world_offset": true,
+        "shipped_equals_default_processing": true,
+        "shipped_matches_default_with_uniform_start_translation": false,
+        "shipped_start_translation_from_raw_world_m": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "shipped_first_goal_frame": 117,
+        "shipped_last_goal_frame": 417,
+        "shipped_frame_steps": [
+          10
+        ],
+        "shipped_goals_without_exact_source_pose": [],
+        "shipped_goals_with_ambiguous_source_frames": []
+      },
+      "rgbd": {
+        "frame_count": 419,
+        "size_wh": [
+          960,
+          540
+        ],
+        "depth_unit": "mm",
+        "K": [
+          [
+            693.935546875,
+            0.0,
+            480.10675048828125
+          ],
+          [
+            0.0,
+            693.935546875,
+            282.7674865722656
+          ],
+          [
+            0.0,
+            0.0,
+            1.0
+          ]
+        ],
+        "empty_official_mask_frames": []
+      },
+      "status": "verified_official_input"
+    },
+    {
+      "task": "screwdriver/short_screwdriver/spin_vertical",
+      "official_archive": {
+        "url": "https://download.cs.stanford.edu/juno/simtoolreal/dextoolbench/data/screwdriver/short_screwdriver/spin_vertical.zip",
+        "bytes": 859620266,
+        "release_etag": "\"6992efa2-333cc3aa\"",
+        "sha256": "09c381966e95c2e0b4664383d59186783e4885ff5391d90319f7a7bd917de97c",
+        "files": 3446,
+        "raw_tree_sha256": "80e8959cdfae4c7f77089f28c2be95547dd6eebf75d51b7125e753061eb860fe"
+      },
+      "asset": {
+        "canonical_urdf_sha256": "2112e09a8e010603f143ae000a14387b0e2860903161cd54d26971c556dc43a3",
+        "collision_urdf_sha256": "b63d16a998d9f8c853b4a6da78eb938bc98ba7752c5ae57010f0fe09d05452a3",
+        "visual_mesh_sha256": "1d23e1a2172e5eeda5913c48b0d179722e86d5025baee6f9367e9b0c2a40419e",
+        "collision_meshes": [
+          "ebd425029a7b8eb8df5d81a0907936224a10e0e0b2e88b7243636c79c2bfcb76",
+          "716aa244e3524b8a5486f84bdef5af539b19e0866799ec58048c68d48c17bb2e",
+          "e67cdabaf18f9834815720abfe1bbb2fbcd8b3ebf6f55a86bef4fc8ea08a24b8"
+        ]
+      },
+      "grasp_box": {
+        "size_m": [
+          0.07,
+          0.035,
+          0.035
+        ],
+        "policy_scale": [
+          1.7500000000000002,
+          0.8750000000000001,
+          0.8750000000000001
+        ],
+        "source": "NAME_TO_OBJECT[short_screwdriver].scale",
+        "objects_py_sha256": "204db382893429c6afbc36b05f16d12dba3d248ba3793d8a6fa9f1c752c467e5"
+      },
+      "task_scene": {
+        "path": "assets/urdf/dextoolbench/environments/screwdriver/short_screwdriver/spin_vertical.urdf",
+        "sha256": "79da96cde68a3d473f35167f0b40f0e25eb15cc06db0f6583f9cd1b4f5060cc6",
+        "name": "table_short_screwdriver_spin_vertical",
+        "collision_elements": 1
+      },
+      "official_trajectory": {
+        "goal_count": 76,
+        "sha256": "42bab6d2f043162c69689281b675cc740fb383ad624af8a11fd7196ca28348c8",
+        "pose_count": 861,
+        "poses_sha256": "6f6c02626f47d2a348ad450c5f4fc6c07772262ffe5cde5b8a1212c12db0fe5d",
+        "expected_first_goal_frame": 106,
+        "expected_goal_count": 76,
+        "shipped_start_equals_raw_frame_0_plus_world_offset": true,
+        "shipped_equals_default_processing": true,
+        "shipped_matches_default_with_uniform_start_translation": false,
+        "shipped_start_translation_from_raw_world_m": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "shipped_first_goal_frame": 106,
+        "shipped_last_goal_frame": 856,
+        "shipped_frame_steps": [
+          10
+        ],
+        "shipped_goals_without_exact_source_pose": [],
+        "shipped_goals_with_ambiguous_source_frames": []
+      },
+      "rgbd": {
+        "frame_count": 861,
+        "size_wh": [
+          960,
+          540
+        ],
+        "depth_unit": "mm",
+        "K": [
+          [
+            694.0220947265625,
+            0.0,
+            480.1054382324219
+          ],
+          [
+            0.0,
+            694.0220947265625,
+            282.767333984375
+          ],
+          [
+            0.0,
+            0.0,
+            1.0
+          ]
+        ],
+        "empty_official_mask_frames": []
+      },
+      "status": "verified_official_input"
+    },
+    {
+      "task": "screwdriver/short_screwdriver/spin_horizontal",
+      "official_archive": {
+        "url": "https://download.cs.stanford.edu/juno/simtoolreal/dextoolbench/data/screwdriver/short_screwdriver/spin_horizontal.zip",
+        "bytes": 565364237,
+        "release_etag": "\"6992efc6-21b2c60d\"",
+        "sha256": "e94dc4cf3d63279cfcdc4fcce78b855b8e8d904e89d43bf0e19e8ba287ea25d2",
+        "files": 1970,
+        "raw_tree_sha256": "96878202e8fe918e9854b2b3fe60c93c288624053fb5687e79266e1cec5a6acb"
+      },
+      "asset": {
+        "canonical_urdf_sha256": "2112e09a8e010603f143ae000a14387b0e2860903161cd54d26971c556dc43a3",
+        "collision_urdf_sha256": "b63d16a998d9f8c853b4a6da78eb938bc98ba7752c5ae57010f0fe09d05452a3",
+        "visual_mesh_sha256": "1d23e1a2172e5eeda5913c48b0d179722e86d5025baee6f9367e9b0c2a40419e",
+        "collision_meshes": [
+          "ebd425029a7b8eb8df5d81a0907936224a10e0e0b2e88b7243636c79c2bfcb76",
+          "716aa244e3524b8a5486f84bdef5af539b19e0866799ec58048c68d48c17bb2e",
+          "e67cdabaf18f9834815720abfe1bbb2fbcd8b3ebf6f55a86bef4fc8ea08a24b8"
+        ]
+      },
+      "grasp_box": {
+        "size_m": [
+          0.07,
+          0.035,
+          0.035
+        ],
+        "policy_scale": [
+          1.7500000000000002,
+          0.8750000000000001,
+          0.8750000000000001
+        ],
+        "source": "NAME_TO_OBJECT[short_screwdriver].scale",
+        "objects_py_sha256": "204db382893429c6afbc36b05f16d12dba3d248ba3793d8a6fa9f1c752c467e5"
+      },
+      "task_scene": {
+        "path": "assets/urdf/dextoolbench/environments/screwdriver/short_screwdriver/spin_horizontal.urdf",
+        "sha256": "1df1f8b0a30237a1ac88b443e086aa88bf0389cee914956aede6e0aee1422f92",
+        "name": "table_short_screwdriver_spin_horizontal",
+        "collision_elements": 1
+      },
+      "official_trajectory": {
+        "goal_count": 38,
+        "sha256": "b95f1d0a82ffe677d6c181659e1f141cf6e5e39c5188f9728ee8a86d4579c9c1",
+        "pose_count": 492,
+        "poses_sha256": "02e137f38fb4536504699b6deccb8e36a7d184323828c8dc8ba131e84bf072e9",
+        "expected_first_goal_frame": 120,
+        "expected_goal_count": 38,
+        "shipped_start_equals_raw_frame_0_plus_world_offset": true,
+        "shipped_equals_default_processing": true,
+        "shipped_matches_default_with_uniform_start_translation": false,
+        "shipped_start_translation_from_raw_world_m": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "shipped_first_goal_frame": 120,
+        "shipped_last_goal_frame": 490,
+        "shipped_frame_steps": [
+          10
+        ],
+        "shipped_goals_without_exact_source_pose": [],
+        "shipped_goals_with_ambiguous_source_frames": []
+      },
+      "rgbd": {
+        "frame_count": 492,
+        "size_wh": [
+          960,
+          540
+        ],
+        "depth_unit": "mm",
+        "K": [
+          [
+            693.9375,
+            0.0,
+            480.10516357421875
+          ],
+          [
+            0.0,
+            693.9375,
+            282.76727294921875
+          ],
+          [
+            0.0,
+            0.0,
+            1.0
+          ]
+        ],
+        "empty_official_mask_frames": []
+      },
+      "status": "verified_official_input"
+    }
+  ]
+}

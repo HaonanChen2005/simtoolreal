@@ -20,3 +20,4 @@ Blocked by: 08
 - 2026-12-17 已核对 [08 的闭环结果](08-hammer-loop.md)。[B 阶段处理和审计入口](../../../docs/reproduction_b.md)复用首例的分割、重建、跟踪和轨迹导出。每件工具保留一套重建资产，每段演示独立分割和跟踪，跨演示引用须匹配同一实例及源文件散列。
 - 羊角锤向下和横挥均通过 B 数据审计。横挥原件有 518 对 RGB-D 帧，重算序列给出全部 518 帧位姿和 40 个目标。第 121 帧开始取样，官方从第 125 帧取样。横挥 B 回放的掩码交并比中位数为 0.666，与有效重叠深度的绝对误差中位数为 $3.91\,\mathrm{mm}$。[横挥位姿回放](../../../outputs/reproduction/B/derived/hammer/claw_hammer/swing_side/b09-v1/tracking/fp-01/reprojection.mp4) · [横挥目标位姿](../../../outputs/reproduction/B/derived/hammer/claw_hammer/swing_side/b09-v1/trajectories/world-01.json)
 - 24 条官方序列已逐条对照。22 条与原版处理规则逐值一致。红刷向右扫与长螺丝刀竖直旋转的官方序列分别对起始位姿和每个目标增加了 $10\,\mathrm{mm}$ 和 $20\,\mathrm{mm}$ 的世界系高度。该对照使用官方位姿或验证过的归档范围，完整 RGB-D 核对另行记录。[逐任务官方位姿对照](../evidence/09-reference.md)
+- 24 个官方压缩包均已下载并通过完整审计。51,004 个文件与解压件的散列一致，共有 12,739 对 RGB-D 帧和 954 个官方目标。完整归档再次确认上述两处高度偏移。[官方输入完整审计](../evidence/09-official.json)
