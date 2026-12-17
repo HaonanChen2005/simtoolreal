@@ -1,0 +1,19 @@
+{
+  "batch_id": null,
+  "tool_id": null,
+  "task_ids": null,
+  "device_inventory": null,
+  "deployment_version": null,
+  "checkpoint": null,
+  "sim2sim_report": null,
+  "tracking_report": null,
+  "c_release": null,
+  "safety_record": null,
+  "fault_record": null,
+  "timing_record": null,
+  "command_feedback_log": null,
+  "vision_log": null,
+  "contact_log": null,
+  "site_signoff": null,
+  "open_items": []
+}
