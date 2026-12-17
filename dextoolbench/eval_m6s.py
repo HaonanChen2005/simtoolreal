@@ -159,7 +159,7 @@ def _check_motion(stream, row: dict, trace: list, goals: list) -> None:
         raise ValueError(f"Inconsistent goal count in trial {row['trial']}")
 
 
-def _check_formal_trace(data: dict, motion: Path) -> None:
+def _check_simulation_trace(data: dict, motion: Path) -> None:
     inputs = data["inputs"]
     for source in (inputs["object_urdf"], inputs["visual_mesh"], inputs["grasp_box"],
                    inputs["table_urdf"], *inputs["collision_meshes"]):
@@ -212,19 +212,18 @@ def _verified_result(plan: dict, task: str) -> Path:
     ):
         raise ValueError(f"{path}: evaluation conditions differ from the original plan")
     motion = InputFile.verify(run["motion"])
-    if plan["scope"] == "formal_sim":
-        if run.get("trace_goals") is not True or not data.get("goal_trace"):
-            raise ValueError(f"{path}: missing goal trace")
-        folder = Path(plan["output_dir"]) / task
-        if (
-            run["output_dir"] != str(folder) or path.resolve() != folder / "eval.json"
-            or motion.resolve() != folder / "motion.jsonl.gz"
-        ):
-            raise ValueError(f"{path}: expected a separate formal task and motion file")
-        try:
-            _check_formal_trace(data, motion)
-        except (EOFError, OSError, KeyError, IndexError, TypeError, ValueError) as error:
-            raise ValueError(f"{motion}: {error}") from error
+    if run.get("trace_goals") is not True or not data.get("goal_trace"):
+        raise ValueError(f"{path}: missing goal trace")
+    folder = Path(plan["output_dir"]) / task
+    if (
+        run["output_dir"] != str(folder) or path.resolve() != folder / "eval.json"
+        or motion.resolve() != folder / "motion.jsonl.gz"
+    ):
+        raise ValueError(f"{path}: expected a separate task and motion file")
+    try:
+        _check_simulation_trace(data, motion)
+    except (EOFError, OSError, KeyError, IndexError, TypeError, ValueError) as error:
+        raise ValueError(f"{motion}: {error}") from error
     return path
 
 

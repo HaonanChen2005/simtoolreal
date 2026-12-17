@@ -342,15 +342,14 @@ def campaign_files(controlled_attempt, tmp_path):
                     termination_reason="max_successes" if success else "timeout",
                 )
                 rows.append({**row, "policy_steps": 120})
-            trace = directory / "test-only.trace"
-            trace.write_text("fixture-only")
             report = dict(
                 run=dict(scope="checkpoint", run_id=campaign.name, num_episodes=2, eval_seed=42,
                          group_id=0, control_hz=60, policy=policy, diagnostic_only=False,
-                         motion=descriptor(trace), code_sha256={"controlled.py": "f" * 64}),
+                         code_sha256={"controlled.py": "f" * 64}),
                 resets=[dict(trial=1, seed=42), dict(trial=2, seed=43)], inputs=source, trials=rows,
             )
             path = directory / "eval.json"
+            simulation_trace(report, path)
             path.write_text(json.dumps(report))
             plan["tasks"][key] = dict(path=str(path), goal_count=n, trajectory_sha256=files["trajectory"]["sha256"])
         campaign_path = campaign / "plan.json"
@@ -472,8 +471,7 @@ def test_small_progress_is_marked_as_warmup_only_when_recorded_at_step_zero(repo
         k = int(task == "hammer/claw_hammer/swing_down")
         data["trials"][0].update(goals_reached=k, progress_pct=100 * k / 37,
                                  status="failed", termination_reason="timeout")
-        if k:
-            data["goal_trace"] = [dict(trial=1, goal_index=1, arrival_policy_step=arrival)]
+        simulation_trace(data, path, first_arrival=arrival)
         path.write_text(json.dumps(data))
     reports[0].write_text(json.dumps(campaign_report(plan)))
     output = tmp_path / "early-test-only"
@@ -511,13 +509,18 @@ def test_plot_refuses_incomplete_or_incomparable_points(reports, tmp_path, fault
             if fault == "seeds":
                 plan["trial_seeds"] = [90, 91]
                 report["run"]["eval_seed"] = 90
-                report["resets"] = [dict(trial=1, seed=90), dict(trial=2, seed=91)]
+                for reset, seed in zip(report["resets"], plan["trial_seeds"], strict=True):
+                    reset["seed"] = seed
             elif fault == "code":
                 report["run"]["code_sha256"] = {"controlled.py": "0" * 64}
             else:
                 report["inputs"]["z_offset_m"] = 0.04
             source.write_text(json.dumps(report))
         path.write_text(json.dumps(plan))
+        if fault == "offset":
+            with pytest.raises(ValueError):
+                campaign_report(plan)
+            return
         first.write_text(json.dumps(campaign_report(plan)))
     with pytest.raises(ValueError):
         plot(reports, output)
@@ -686,7 +689,7 @@ def frozen_files(directory, record):
     return manifest
 
 
-def formal_trace(raw, path):
+def simulation_trace(raw, path, *, first_arrival=None):
     """Use released goals in a temporary controlled replay, without running a policy."""
     import gzip
 
@@ -694,7 +697,8 @@ def formal_trace(raw, path):
     root = Path(inputs["dataset"]["path"]).parents[2]
     for ref in (inputs["trajectory"], inputs["visual_mesh"], inputs["object_urdf"],
                 inputs["grasp_box"], *inputs["collision_meshes"]):
-        ref["path"] = str(root / ref.pop("work_path"))
+        if "work_path" in ref:
+            ref["path"] = str(root / ref.pop("work_path"))
     data = json.loads(Path(inputs["trajectory"]["path"]).read_text())
     goals = data["goals"]
     start = data["start_pose"]
@@ -706,44 +710,39 @@ def formal_trace(raw, path):
                      collision_shapes=len(inputs["collision_meshes"]), object_urdf=inputs["object_urdf"]["path"])
     raw["goal_trace"] = []
     raw["run"].update(trace_goals=True, output_dir=str(path.parent))
-    for trial in raw["trials"]:
-        hit = trial["status"] == "completed"
-        steps = 60 if hit else 2
-        trial.update(policy_steps=steps, elapsed_sec=steps / 60,
-                     termination_reason="max_successes" if hit else "fall")
-        previous = None
-        for index, goal in enumerate(goals if hit else goals[:1], 1):
-            arrival = steps - len(goals) + index if hit else None
-            raw["goal_trace"].append(dict(
-                trial=trial["trial"], goal_index=index, pose=goal,
-                activated_after_policy_step=previous, minimum_distance_m=0.015 if hit else 0.02,
-                arrival_policy_step=arrival, arrival_distance_m=0.015 if hit else None,
-            ))
-            previous = arrival
-
     motion = path.with_name("motion.jsonl.gz")
     with gzip.open(motion, "wt", compresslevel=1) as stream:
         for trial in raw["trials"]:
+            reached = trial["goals_reached"]
+            complete = trial["status"] == "completed"
+            steps = max(len(goals), 60) if complete else 2
+            trial.update(policy_steps=steps, elapsed_sec=steps / 60,
+                         termination_reason="max_successes" if complete else "fall")
+            arrivals = list(range(steps - reached + 1, steps + 1)) if complete else [first_arrival] * reached
+            previous = None
+            for index, goal in enumerate(goals[:reached + 1], 1):
+                arrival = arrivals[index - 1] if index <= reached else None
+                raw["goal_trace"].append(dict(
+                    trial=trial["trial"], goal_index=index, pose=goal,
+                    activated_after_policy_step=previous, minimum_distance_m=0.015 if arrival is not None else 0.02,
+                    arrival_policy_step=arrival, arrival_distance_m=0.015 if arrival is not None else None,
+                ))
+                previous = arrival
             active = 1
-            for step in range(trial["policy_steps"]):
-                hit = trial["status"] == "completed" and step >= 61 - len(goals)
+            for step in range(steps + 1):
+                hit = step in arrivals
                 distance = 0.015 if hit else 0.02
                 pose = goals[active - 1].copy()
                 pose[0] += distance
-                frame = dict(
-                    trial=trial["trial"], step=step, object_pose=pose, distance_m=distance,
-                    goal_index=active, action_goal_index=active + int(hit),
-                    q_rad=[0] * 27, actor=[0] * 134, action=[0] * 27,
-                )
-                stream.write(json.dumps(frame) + "\n")
+                frame = dict(trial=trial["trial"], step=step, object_pose=pose, distance_m=distance,
+                             goal_index=active)
+                if step == steps:
+                    trial["terminal_frame"] = dict(frame, goal_pose=goals[active - 1])
+                else:
+                    frame.update(action_goal_index=active + int(hit), q_rad=[0] * 27,
+                                 actor=[0] * 134, action=[0] * 27)
+                    stream.write(json.dumps(frame) + "\n")
                 active += int(hit)
-            distance = 0.015 if trial["status"] == "completed" else 0.02
-            pose = goals[active - 1].copy()
-            pose[0] += distance
-            trial["terminal_frame"] = dict(
-                trial=trial["trial"], step=trial["policy_steps"], goal_index=active,
-                object_pose=pose, goal_pose=goals[active - 1], distance_m=distance,
-            )
     raw["run"]["motion"] = descriptor(motion)
 
 
@@ -771,7 +770,7 @@ def formal_plan(selection, tmp_path):
                          for i in range(1, 11)]
         path = output / key / "eval.json"
         path.parent.mkdir(parents=True)
-        formal_trace(raw, path)
+        simulation_trace(raw, path)
         path.write_text(json.dumps(raw))
         task["path"] = str(path)
     return plan
@@ -909,3 +908,26 @@ def test_old_frozen_manifest_cannot_promote_recovery_weights_to_a_candidate(form
     path.write_text(json.dumps(record))
     with pytest.raises(ValueError, match="recovery"):
         read_frozen_policy(path)
+
+
+@pytest.mark.parametrize("fault", ["goal_trace", "edited_count", "motion", "fake_minimum"])
+def test_checkpoint_progress_requires_ordered_replay_not_just_counters(campaign_files, fault):
+    from dextoolbench.eval_m6s import campaign_report
+
+    plan = json.loads(campaign_files[0].read_text())
+    path = Path(plan["tasks"]["hammer/claw_hammer/swing_down"]["path"])
+    data = json.loads(path.read_text())
+    if fault == "goal_trace":
+        data.pop("goal_trace", None)
+    elif fault == "edited_count":
+        data["trials"][1].update(goals_reached=37, progress_pct=100., status="completed",
+                                 termination_reason="max_successes")
+    elif fault == "motion":
+        trace = Path(data["run"]["motion"]["path"])
+        trace.write_text("fixture-only")
+        data["run"]["motion"] = descriptor(trace)
+    else:
+        data["goal_trace"][-1]["minimum_distance_m"] = 0.019
+    path.write_text(json.dumps(data))
+    with pytest.raises(ValueError):
+        campaign_report(plan)
