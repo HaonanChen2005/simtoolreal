@@ -1,0 +1,30 @@
+#!/usr/bin/env bash
+# Run Humble with the Isaac3 Python ABI, private loopback, IPC and shared memory.
+set -euo pipefail
+cd "$(dirname "${BASH_SOURCE[0]}")/.."
+if (( $# == 0 )); then
+    echo "Usage: scripts/ros2_offline.sh -m deployment.ros2.replay --help" >&2
+    exit 2
+fi
+python_bin="${ISAAC3_PYTHON:-$HOME/.venvs/isaac3/bin/python}"
+mapfile -t paths < <("$python_bin" -I -c 'import sysconfig
+print(sysconfig.get_path("purelib"))
+print(sysconfig.get_config_var("LIBDIR"))')
+humble="${paths[0]}/isaacsim/exts/isaacsim.ros2.core/humble"
+test -d "$humble/rclpy" && test -d "$humble/lib" || exit 1
+
+# Do not inherit discovery servers, middleware profiles, shell overlays or remaps.
+parent="$(stat -Lc '%i' /proc/self/ns/{net,ipc,mnt} | paste -sd, -),$(stat -c '%d' /dev/shm)"
+exec env -i HOME="$HOME" PATH=/usr/sbin:/usr/bin:/bin LANG=C.UTF-8 \
+    STR_OFFLINE_PARENT="$parent" ROS_LOCALHOST_ONLY=1 ROS_DISTRO=humble \
+    ROS_DOMAIN_ID="$((10 + RANDOM % 89))" RMW_IMPLEMENTATION=rmw_fastrtps_cpp \
+    ROS_HOME=/dev/shm/ros SKIP_DEFAULT_XML=1 CUDA_VISIBLE_DEVICES="" \
+    PYTHONNOUSERSITE=1 OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 \
+    ISAAC3_PYTHON="$python_bin" LD_LIBRARY_PATH="$humble/lib:${paths[1]}" \
+    PYTHONPATH="$humble/rclpy" M6S_USD="${M6S_USD:-}" M6S_URDF="${M6S_URDF:-}" \
+    unshare --user --map-root-user --net --ipc --mount --propagation private \
+    bash -euc '
+        mount -t tmpfs -o mode=1777,nosuid,nodev tmpfs /dev/shm
+        ip link set lo up
+        exec scripts/isaac3.sh "$@"
+    ' offline "$@"
