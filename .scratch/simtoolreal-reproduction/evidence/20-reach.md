@@ -6,6 +6,8 @@
 
 [复查脚本](20-reach.py) · [逐帧判据和凸包间距](20-reach-frames.py) · [原始评估的逐任务表](20-reach-legacy.csv) · [运行输出](20-reach-legacy.txt)
 
+本页记录首次评估的几何核对。新增终止帧的三轮复评另见[第 200 轮的接近、抬升和操作](20-figure7-v2.md#第-200-轮的接近抬升和操作)和[逐任务对照](20-reach-v2.csv)。
+
 ## 来源和约定
 
 - 入口为 `~/Desktop/simtoolreal-integration/outputs/spec-tickets/20/campaigns/{e000010,e000016}/plan.json`。核对计划所列 #13 模型、USD、训练配置和 b20-v1 清单的 SHA-256。沿清单核对 24 条 B 序列、官方对照和抓取框，沿评估报告核对工具 URDF、分解碰撞网格和 48 份回放。记录中的 27 轴按名称与 #13 对齐。未运行网络或重新计入评估。

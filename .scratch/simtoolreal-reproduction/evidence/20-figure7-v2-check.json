@@ -1,0 +1,103 @@
+{
+  "points": [
+    {
+      "run": "e000010-v2",
+      "epoch": 10,
+      "frame": 3932160,
+      "reward": -2.292583703994751,
+      "tasks": 24,
+      "mean_progress_pct": 0.2732974910394265,
+      "warmup_hits": 2,
+      "post_warmup_hits": 0,
+      "policy_steps": 14378,
+      "terminal_frames": 24,
+      "evaluation_commit": "cbf260fa142afd413ba2cb061117c176632318dc",
+      "cpu_replay_sha256": "56586f6c8ad50fd153142853d867bcaa30cd99cb861ca11cf33aa2c1d3ee77dd",
+      "checkpoint_sha256": "6ec31d6297f39b944e0e7fda4367a38e42c9a2c3585040095eb434fddabf1dc1",
+      "termination_reasons": {
+        "timeout": 24
+      }
+    },
+    {
+      "run": "e000016-v2",
+      "epoch": 16,
+      "frame": 6291456,
+      "reward": 0.8898290991783142,
+      "tasks": 24,
+      "mean_progress_pct": 0.2732974910394265,
+      "warmup_hits": 2,
+      "post_warmup_hits": 0,
+      "policy_steps": 14378,
+      "terminal_frames": 24,
+      "evaluation_commit": "cbf260fa142afd413ba2cb061117c176632318dc",
+      "cpu_replay_sha256": "47a3179a99ff2d22b4ee5f990f03d40880940921292f0c3c33757efcbf388f9c",
+      "checkpoint_sha256": "b071e0eeed1443c50acfb1add259ba0ca50419d53620c7a72ba5e8439f2deae8",
+      "termination_reasons": {
+        "timeout": 24
+      }
+    },
+    {
+      "run": "e000200-v2",
+      "epoch": 200,
+      "frame": 78643200,
+      "reward": -11.455716133117676,
+      "tasks": 24,
+      "mean_progress_pct": 0.2732974910394265,
+      "warmup_hits": 2,
+      "post_warmup_hits": 0,
+      "policy_steps": 14370,
+      "terminal_frames": 24,
+      "evaluation_commit": "cbf260fa142afd413ba2cb061117c176632318dc",
+      "cpu_replay_sha256": "afd5e81e091117960d543d7e671d48084316a38472f9c05aaf30c652f2df733e",
+      "checkpoint_sha256": "afcdfe00264f00bf71a3df2f223c76ddbffb43c2697dbaf2423f521dc92e5751",
+      "termination_reasons": {
+        "timeout": 23,
+        "fall": 1
+      }
+    }
+  ],
+  "figure_sha256": "583a0f3978228cc3a8ece7a0f30b1d8148fd16d3b41f4e00e035ac7ab398801f",
+  "epochs": 200,
+  "reward_points": 199,
+  "segments": [
+    {
+      "attempt": "m6s-20261218-02",
+      "epochs_used": [
+        1,
+        10
+      ],
+      "epochs_logged": 31,
+      "rewards_logged": 30,
+      "last_training_step": 3932160,
+      "events": "/home/daisy/Desktop/simtoolreal-integration/outputs/spec-tickets/17/m6s-20261218-02/0_m6s_wuji_sapg/summaries/events.out.tfevents.1797531193.daisy-System-Product-Name",
+      "events_sha256": "922fb4490c986852b4a90464e546d11aa23edfa1b96e5f48fa964a054bda42ea",
+      "epochs_sha256": "faf2b0d104bb0a4ea99bf924fe9336976eeac6089b6ff1d19fd246cb66016f0a"
+    },
+    {
+      "attempt": "m6s-20261218-03",
+      "epochs_used": [
+        11,
+        16
+      ],
+      "epochs_logged": 32,
+      "rewards_logged": 32,
+      "last_training_step": 6291456,
+      "events": "/home/daisy/Desktop/simtoolreal-integration/outputs/spec-tickets/17/m6s-20261218-03/0_m6s_wuji_sapg/summaries/events.out.tfevents.1797532522.daisy-System-Product-Name",
+      "events_sha256": "1d9c1df561ab0c0924dde5a8783ab7bfa76217a80e592d6cf7069889bfa909bb",
+      "epochs_sha256": "e79e467f6d63db739ac7f53da870617f4edb5d62637962d6a1e75ef2f22909fb"
+    },
+    {
+      "attempt": "m6s-20261218-04",
+      "epochs_used": [
+        17,
+        200
+      ],
+      "epochs_logged": 184,
+      "rewards_logged": 184,
+      "last_training_step": 78643200,
+      "events": "/home/daisy/Desktop/simtoolreal-integration/outputs/spec-tickets/17/m6s-20261218-04/0_m6s_wuji_sapg/summaries/events.out.tfevents.1797533964.daisy-System-Product-Name",
+      "events_sha256": "f0be2688cdc76c508027ed7fb11eca42985614e5ed667f3aab994881fb781bd7",
+      "epochs_sha256": "a23bb6dc4c13227cd34d97fe8e7dce97b5a49dbe869ca77f06dd0770c0c92600"
+    }
+  ]
+}
