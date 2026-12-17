@@ -57,7 +57,7 @@
 | [轨迹输入](../dextoolbench/eval_isaacsim.py#L80)、[重置](../isaacsimenvs/tasks/simtoolreal/utils/reset_utils.py#L184)、[观测](../isaacsimenvs/tasks/simtoolreal/utils/obs_utils.py#L303) | Lab 3 使用 `xyzw`，实测零角旋转返回 `[0,0,0,1]`。旧轨迹文件用 `quat_wxyz`，策略输入用 `xyzw`。读取旧文件时转换一次，核对初始姿态、目标采样、观测与[测试断言](../isaacsimenvs/tests/test_transfer_invariants.py#L153)，防止重复换序 |
 | [场景和材质](../isaacsimenvs/tasks/simtoolreal/utils/scene_utils.py#L1575) | 状态字段多为 `ProxyArray`，使用 `.torch` 获取张量视图。PhysX 材质改用 `root_view`，按 `isaaclab_physx/envs/mdp/events.py` 的实现，用 `wp.to_torch` 读取，用 `wp.from_torch` 写回材质与 CPU int32 索引。核对后端刚体顺序 |
 | [URDF 转换](../isaacsimenvs/tasks/simtoolreal/utils/scene_utils.py#L1425) | `UrdfConverter` 和 `JointDriveCfg.PDGainsCfg` 仍存在。新版导入器对 `replace_cylinders_with_capsules=True` 仅警告，不执行替换。检查生成的碰撞体、驱动及脚本假定的 `configuration/*_physics.usd` 路径 |
-| [环境回调](../isaacsimenvs/tasks/simtoolreal/simtoolreal_env.py)与[外力](../isaacsimenvs/tasks/simtoolreal/utils/action_utils.py#L126) | `DirectRLEnv` 的重置、动作、奖励和观测回调仍在。旧写入方法保留兼容层。迁移时核对 `write_root_pose_to_sim_index`、`actuators.target_command.set_position_index` 和 `permanent_wrench_composer` 的重置及施力时序 |
+| [环境回调](../isaacsimenvs/tasks/simtoolreal/simtoolreal_env.py)与[外力](../isaacsimenvs/tasks/simtoolreal/utils/action_utils.py#L112) | `DirectRLEnv` 的重置、动作、奖励和观测回调仍在。旧写入方法保留兼容层。迁移时核对 `write_root_pose_to_sim_index`、`actuators.target_command.set_position_index` 和 `permanent_wrench_composer` 的重置及施力时序 |
 | [启动和录制](../isaacsimenvs/train.py) | `AppLauncher` 已弃用，仍可见。新接口为 `add_launcher_args` 和 `launch_simulation`。`DirectRLEnv.render()` 在 `rgb_array` 模式返回 `None`。启用视频时需改用 `VideoRecorderCfg`。无视频的单步验证可独立进行 |
 
 ## 4. ROS 2 与视觉工具
