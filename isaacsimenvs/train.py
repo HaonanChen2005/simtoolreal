@@ -117,7 +117,8 @@ def main() -> None:
             args_cli.headless = True
 
     # Hand the leftover key=value tokens to Hydra via sys.argv.
-    sys.argv = [sys.argv[0]] + hydra_args
+    sys.argv = [sys.argv[0], *hydra_args,
+                "+hydra.callbacks.training_directory._target_=simtoolreal_shared.hydra_output.NewTrainingDirectory"]
 
     from isaacsimenvs.utils.hydra_utils import hydra_task_config_with_yaml
 
@@ -128,6 +129,13 @@ def main() -> None:
         env_cfg.sim.device = args_cli.device
         env_cfg.seed = int(agent_cfg["params"]["seed"])
         run_dir = Path(HydraConfig.get().runtime.output_dir)
+        if args_cli.physx_log == run_dir / "console.log":
+            # The optional external monitor already redirects both streams itself.
+            import os
+
+            with args_cli.physx_log.open("x") as log:
+                os.dup2(log.fileno(), 1)
+                os.dup2(log.fileno(), 2)
         train = agent_cfg["params"]["config"]
         train.update(train_dir=str(run_dir), device=args_cli.rl_device, device_name=args_cli.rl_device)
         tracking_run = None
@@ -136,7 +144,8 @@ def main() -> None:
 
             # The Hydra snapshot still contains interpolations and serialized spaces.
             resolved = {"env": env_cfg.to_dict(), "agent": agent_cfg}
-            (run_dir / "resolved.yaml").write_text(yaml.safe_dump(resolved, sort_keys=False))
+            with (run_dir / "resolved.yaml").open("x") as snapshot:
+                yaml.safe_dump(resolved, snapshot, sort_keys=False)
             if args_cli.wandb_metrics_only:
                 from isaacsimenvs.utils.training_run import start_metrics_run
 

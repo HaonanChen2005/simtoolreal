@@ -112,6 +112,20 @@ class M6STrainingRun(unittest.TestCase):
         self.assertFalse(list(record.parent.rglob("*.usdc")))
         self.assertFalse(list(self.output.rglob("*.pth")))
 
+    def test_direct_preflight_cannot_replace_hydra_or_run_metadata(self):
+        (self.output / ".hydra").mkdir(parents=True)
+        for name in ("resolved.yaml", "run.json", ".hydra/config.yaml", ".hydra/overrides.yaml"):
+            (self.output / name).write_text("original")
+        before = {p: p.read_bytes() for p in self.output.rglob("*") if p.is_file()}
+        result = subprocess.run([
+            "scripts/isaac3.sh", "isaacsimenvs/train.py", "--check_config", "--headless", "--viz", "none",
+            "--task", "Isaacsimenvs-SimToolReal-M6S-Direct-v0", "--agent", "rl_games_sapg_cfg_entry_point",
+            f"env.assets.m6s_usd='{self.asset}'", f"hydra.run.dir='{self.output}'",
+        ], env=dict(os.environ, CUDA_VISIBLE_DEVICES="", WANDB_MODE="offline"), capture_output=True, text=True)
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn(str(self.output), result.stderr)
+        self.assertEqual({p: p.read_bytes() for p in self.output.rglob("*") if p.is_file()}, before)
+
     def test_repeat_launch_cannot_replace_an_existing_experiment(self):
         self.output.mkdir()
         existing = self.output / "resolved.yaml"

@@ -39,7 +39,8 @@ def start_metrics_run(run_dir, args, env, agent):
         report["model_sha256"] = hashlib.sha256(asset.with_name("model.json").read_bytes()).hexdigest()
 
     manifest = run_dir / "run.json"
-    manifest.write_text(json.dumps(report, indent=2) + "\n")
+    with manifest.open("x") as stream:
+        stream.write(json.dumps(report, indent=2) + "\n")
     settings = wandb.Settings(
         console="off", disable_git=True, disable_code=True, save_code=False,
         x_disable_meta=True, x_save_requirements=False,
