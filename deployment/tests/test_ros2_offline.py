@@ -1,0 +1,491 @@
+"""Public ROS 2 deployment checks. Run inside scripts/ros2_offline.sh only."""
+
+import math
+import os
+import socket
+import tempfile
+import unittest
+from pathlib import Path
+
+import numpy as np
+
+
+@unittest.skipUnless(os.getenv("STR_OFFLINE_PARENT"), "use scripts/ros2_offline.sh")
+class TestOfflineReplay(unittest.TestCase):
+    def test_humble_can_start_only_in_a_fresh_local_domain(self):
+        from deployment.ros2.isolation import offline_session
+
+        with offline_session() as session:
+            self.assertTrue(session.context.ok())
+            self.assertEqual(socket.if_nameindex(), [(1, "lo")])
+            self.assertEqual(session.context.get_domain_id(), session.isolation["domain"])
+            self.assertEqual(session.isolation["rmw"], "rmw_fastrtps_cpp")
+            self.assertEqual(session.isolation["distro"], "humble")
+            self.assertIn("/isaacsim.ros2.core/humble/", session.isolation["rclpy"])
+            self.assertTrue(session.isolation["localhost_only"])
+            self.assertEqual(session.isolation["routes"], [])
+            self.assertRegex(session.namespace, r"^/simtoolreal_offline_[a-f0-9]{16}$")
+            for key in ("net", "ipc", "mnt", "shm"):
+                self.assertNotEqual(session.isolation["parent"][key], session.isolation["current"][key])
+        self.assertFalse(session.context.ok())
+
+
+# The task frame has a non-identity base transform. These points are on a
+# synthetic path with a 90 degree rotation about Z.
+A = [0.08, 0.02, 0.6, 0.0, 0.0, math.sqrt(0.5), math.sqrt(0.5)]
+B = [0.16, *A[1:]]
+
+
+@unittest.skipUnless(
+    os.getenv("STR_OFFLINE_PARENT") and os.getenv("M6S_USD") and os.getenv("M6S_URDF"),
+    "use scripts/ros2_offline.sh and set M6S_USD and M6S_URDF",
+)
+class TestDeployment(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        from deployment.tests.test_wuji_sapg import untrained_archive
+        from simtoolreal_shared.robot_profile import load_robot_profile
+
+        tmp = tempfile.TemporaryDirectory()
+        cls.addClassCleanup(tmp.cleanup)
+        usd = os.environ["M6S_USD"]
+        _, _, config, checkpoint = untrained_archive(Path(tmp.name), usd, 1)
+        cls.run_args = {
+            "config": config,
+            "checkpoint": checkpoint,
+            "urdf": os.environ["M6S_URDF"],
+            "group_id": 0,
+        }
+        cls.profile = load_robot_profile("m6s-wuji", m6s_usd=usd)
+        cls.q = [0.2, -0.4] + [0.0] * 24 + [0.12]
+        cls.feedback = {
+            "name": list(reversed(cls.profile.joint_names)),
+            "position": cls.q[::-1],
+            "velocity": [0.0] * 26 + [0.01],
+        }
+
+    def replay(self, *samples, goals=(A, B), tail_ms=20):
+        from deployment.ros2.replay import run_replay
+
+        return run_replay(
+            {"box_size_m": [0.1, 0.0225, 0.015], "goals": goals, "samples": samples, "tail_ms": tail_ms},
+            **self.run_args,
+        )
+
+    def test_four_humble_nodes_replay_an_ordered_task_to_labelled_joint_targets(self):
+        report = self.replay(
+            {"at_ms": 0, "tool": {"poses": [B]}, "feedback": self.feedback},
+            {"at_ms": 35, "tool": {"poses": [A]}, "feedback": self.feedback},
+            {"at_ms": 70, "tool": {"poses": [B]}, "feedback": self.feedback},
+        )
+        self.assertEqual(set(report["graph"]["nodes"]), {"perception", "goal", "policy", "robot"})
+        self.assertEqual([x["reached"] for x in report["goals"]], [0, 1, 2])
+        self.assertEqual([x["pose"] for x in report["goals"]], [A, B, None])
+        self.assertEqual(len(report["accepted"]), 2)
+        first, second = report["accepted"]
+        self.assertEqual(first["name"], list(self.profile.joint_names))
+        self.assertEqual(len(first["position"]), 27)
+        self.assertFalse(np.allclose(first["position"], self.q))
+        self.assertAlmostEqual(first["arm_deg"][0][1], math.degrees(first["position"][0]))
+        self.assertEqual(first["hand_rad"][-1], [24, first["position"][-1]])
+        self.assertEqual(second["stamp_ns"] - first["stamp_ns"], 35_000_000)
+        obs = report["actions"][0]["observation"]
+        self.assertEqual(len(obs), 134)
+        self.assertAlmostEqual(obs[27], 0.01)
+        np.testing.assert_allclose(obs[54:81], self.q, atol=1e-6)
+        np.testing.assert_allclose(obs[88:92], A[3:], atol=1e-6)
+        np.testing.assert_allclose(obs[119:131], [0.08, 0.0, 0.0] * 4, atol=1e-6)
+        np.testing.assert_allclose(obs[131:], [2.5, 0.5625, 0.375], atol=1e-6)
+        np.testing.assert_allclose(report["actions"][1]["observation"][54:81], first["position"])
+
+    def test_target_has_exactly_one_offline_recipient(self):
+        report = self.replay({"at_ms": 0, "tool": {"poses": [A]}, "feedback": self.feedback})
+        ns = report["namespace"]
+        topics = report["graph"]["topics"]
+        self.assertEqual(set(topics), {ns + "/" + name for name in ("tool", "goal", "feedback", "target")})
+        self.assertEqual(
+            topics[ns + "/target"],
+            {
+                "type": "sensor_msgs/msg/JointState",
+                "publishers": [ns + "/policy"],
+                "subscriptions": [ns + "/robot"],
+            },
+        )
+        self.assertEqual(topics[ns + "/goal"]["publishers"], [ns + "/goal"])
+        self.assertEqual(topics[ns + "/tool"]["publishers"], [ns + "/perception"])
+        self.assertEqual(topics[ns + "/feedback"]["publishers"], [ns + "/robot"])
+
+    def test_lost_tracking_clears_the_active_goal_and_restarts_from_measurement(self):
+        report = self.replay(
+            {"at_ms": 0, "tool": {"poses": [B]}, "feedback": self.feedback},
+            {"at_ms": 35, "tool": {"poses": []}, "feedback": self.feedback},
+            {"at_ms": 67, "feedback": self.feedback},
+            {"at_ms": 98, "tool": {"poses": [B]}, "feedback": self.feedback},
+        )
+        self.assertEqual([g["reached"] for g in report["goals"]], [0, 0])
+        self.assertEqual(len(report["accepted"]), 2)
+        first, last = report["accepted"]
+        self.assertEqual(last["stamp_ns"] - first["stamp_ns"], 98_000_000)
+        np.testing.assert_allclose(first["position"], last["position"])
+        self.assertIn(("policy", "tracking_lost"), {(f["node"], f["reason"]) for f in report["faults"]})
+
+    def test_rejected_tool_samples_cannot_advance_a_goal_or_refresh_the_policy(self):
+        invalid = [
+            ({"poses": [A], "frame": "zed_left"}, "frame"),
+            ({"poses": [A, A]}, "pose_count"),
+            ({"poses": [[*A[:3], 0.0, 0.0, 0.0, 2.0]]}, "quaternion"),
+            ({"poses": [[float("nan"), *A[1:]]]}, "non_finite"),
+            ({"poses": [A], "offset_ms": -500}, "stale"),
+            ({"poses": [A], "offset_ms": 500}, "future"),
+            ({"poses": [A], "offset_ms": -90}, "out_of_order"),
+        ]
+        # Resend the same first stamp after several corrupt packets.
+        report = self.replay(
+            {"at_ms": 0, "tool": {"poses": [B]}, "feedback": self.feedback},
+            *(
+                {"at_ms": 20 + i * 10, "tool": tool, "feedback": self.feedback}
+                for i, (tool, _) in enumerate(invalid, start=1)
+            ),
+            {"at_ms": 115, "tool": {"poses": [A]}, "feedback": self.feedback},
+        )
+        self.assertEqual([x["reached"] for x in report["goals"]], [0, 1])
+        self.assertEqual(len(report["accepted"]), 2)
+        for node in ("goal", "policy"):
+            self.assertEqual(
+                [f["reason"] for f in report["faults"] if f["node"] == node and f["stream"] == "tool"],
+                [reason for _, reason in invalid],
+            )
+
+    def test_both_receivers_reject_inconsistent_joint_feedback(self):
+        bad_states = [
+            ({"name": ["Joint1_L"] * 27}, "joint_names"),
+            ({"position": [0.0] * 26}, "joint_shape"),
+            ({"velocity": []}, "joint_shape"),
+            ({"velocity": [float("nan")] * 27}, "non_finite"),
+            ({"position": [0.0] * 26 + [3.02]}, "joint_limit"),
+            ({"velocity": [0.0] * 26 + [-3.5]}, "velocity"),
+            ({"offset_ms": -300}, "stale"),
+            ({"offset_ms": 300}, "future"),
+            ({"frame": "base_link"}, "frame"),
+            ({"offset_ms": -50}, "out_of_order"),
+        ]
+        report = self.replay(
+            {"at_ms": 0, "tool": {"poses": [B]}, "feedback": self.feedback},
+            *(
+                {"at_ms": 20 + i * 10, "tool": {"poses": [B]}, "feedback": dict(self.feedback, **bad)}
+                for i, (bad, _) in enumerate(bad_states, start=1)
+            ),
+            {"at_ms": 140, "tool": {"poses": [B]}, "feedback": self.feedback},
+        )
+        self.assertEqual(len(report["accepted"]), 2)
+        self.assertEqual(len(report["actions"]), 2)
+        for node in ("policy", "robot"):
+            self.assertEqual(
+                [f["reason"] for f in report["faults"] if f["node"] == node and f["stream"] == "feedback"],
+                [reason for _, reason in bad_states],
+            )
+
+    def test_silent_sources_expire_without_another_packet(self):
+        report = self.replay({"at_ms": 0, "tool": {"poses": [B]}, "feedback": self.feedback}, tail_ms=165)
+        self.assertEqual(len(report["accepted"]), 1)
+        expired = {(f["node"], f["stream"]): f for f in report["faults"] if f["reason"] == "timeout"}
+        for key in (
+            ("perception", "tool"),
+            ("goal", "tool"),
+            ("policy", "feedback"),
+            ("policy", "tool"),
+            ("policy", "goal"),
+            ("robot", "feedback"),
+            ("robot", "target"),
+        ):
+            self.assertIn(key, expired)
+        elapsed = expired["robot", "target"]["received_ns"] - report["accepted"][0]["received_ns"]
+        self.assertGreater(elapsed, 0)
+        self.assertLess(elapsed, 165_000_000)
+
+    def test_robot_rejects_invalid_command_packets_and_stays_inhibited(self):
+        def case(fault):
+            return self.replay(
+                {"at_ms": 0, "tool": {"poses": [B]}, "feedback": self.feedback},
+                {"at_ms": 25, "tool": {"poses": [B]}, "feedback": self.feedback, "target_fault": fault},
+                {"at_ms": 50, "tool": {"poses": [B]}, "feedback": self.feedback},
+            )
+
+        for fault, reason in [
+            ({"position": [3.0, *self.q[1:]]}, "joint_limit"),
+            ({"position": [float("inf"), *self.q[1:]]}, "non_finite"),
+            ({"name": self.feedback["name"]}, "joint_names"),
+            ({"position": self.q[:-1]}, "joint_shape"),
+            ({"velocity": [0.0] * 27}, "joint_shape"),
+            ({"offset_ms": -200}, "stale"),
+            ({"offset_ms": 200}, "future"),
+            ({"offset_ms": -25}, "out_of_order"),
+            ({"offset_ms": -10}, "feedback_stamp"),
+        ]:
+            with self.subTest(reason=reason):
+                report = case(fault)
+                self.assertEqual(len(report["actions"]), 3)
+                self.assertEqual(len(report["accepted"]), 1)
+                self.assertEqual(
+                    [x["reason"] for x in report["faults"] if x["node"] == "robot"], [reason, "inhibited"]
+                )
+
+    def test_robot_checks_rate_step_and_following_error_separately(self):
+        def fault(delta):
+            return {"position": [self.q[0] + delta, *self.q[1:]]}
+
+        for period_ms, offsets, expected in (
+            (35, [0.0, 0.08], "target_step"),
+            (10, [0.0, -0.04], "target_rate"),
+            (25, [0.05 * n for n in range(8)], "following_error"),
+        ):
+            with self.subTest(reason=expected):
+                # Deliver at 30 ms intervals or slower, preserving the source clock interval.
+                delay = max(0, 30 - period_ms)
+                report = self.replay(
+                    *(
+                        {
+                            "at_ms": i * (period_ms + delay),
+                            "tool": {"poses": [B], "offset_ms": -i * delay},
+                            "feedback": dict(self.feedback, offset_ms=-i * delay),
+                            "target_fault": fault(delta),
+                        }
+                        for i, delta in enumerate(offsets)
+                    )
+                )
+                self.assertEqual(len(report["accepted"]), len(offsets) - 1)
+                self.assertEqual(report["faults"][-1]["reason"], expected)
+
+    def test_policy_and_controller_require_recent_tracking_for_each_command(self):
+        report = self.replay(
+            {"at_ms": 0, "tool": {"poses": [B]}, "feedback": self.feedback},
+            {"at_ms": 32, "feedback": self.feedback},
+            {"at_ms": 63, "feedback": self.feedback},
+            {"at_ms": 95, "tool": {"poses": []}, "feedback": self.feedback},
+            {"at_ms": 130, "tool": {"poses": [B]}, "feedback": self.feedback},
+        )
+        # A 30 Hz camera can serve more than one feedback packet. A missing
+        # camera frame eventually exceeds the allowed cross-stream skew.
+        start = report["goals"][0]["stamp_ns"]
+        self.assertEqual([(x["stamp_ns"] - start) // 1_000_000 for x in report["accepted"]], [0, 32, 130])
+        for node in ("policy", "robot"):
+            reasons = [f["reason"] for f in report["faults"] if f["node"] == node]
+            self.assertIn("skew", reasons)
+            self.assertIn("tracking_lost", reasons)
+
+    def test_feedback_cannot_keep_a_disconnected_target_stream_alive(self):
+        for lose_first in (False, True):
+            with self.subTest(lose_first=lose_first):
+                data: list[dict] = [
+                    {"at_ms": i * 33, "tool": {"poses": [B]}, "feedback": self.feedback} for i in range(7)
+                ]
+                for sample in data[0 if lose_first else 1 : -1]:
+                    sample["target_fault"] = None
+                report = self.replay(*data)
+                self.assertEqual(len(report["accepted"]), 0 if lose_first else 1)
+                self.assertEqual(
+                    [x["reason"] for x in report["faults"] if x["stream"] == "target"],
+                    ["timeout", "inhibited"],
+                )
+
+    def test_perception_reports_unusable_poses_as_tracking_loss(self):
+        import time
+
+        from rclpy.executors import SingleThreadedExecutor
+
+        from deployment.ros2.isolation import offline_session
+        from deployment.ros2.nodes import GoalNode, PerceptionNode, new_report
+        from deployment.ros2.replay import spin_until
+
+        with offline_session() as session:
+            report = new_report(session)
+            executor = SingleThreadedExecutor(context=session.context)
+            perception = PerceptionNode(session, report)
+            goal = GoalNode(session, report, [A, B])
+            try:
+                executor.add_node(perception)
+                executor.add_node(goal)
+                spin_until(executor, time.monotonic_ns() + 50_000_000)
+                for pose in (B, None, [*A[:3], 0.0, 0.0, 0.0, 0.0], A):
+                    perception.publish_tracking(perception.get_clock().now().nanoseconds, pose)
+                    spin_until(executor, time.monotonic_ns() + 15_000_000)
+                self.assertEqual([g["reached"] for g in report["goals"]], [0, 1])
+                self.assertEqual(
+                    [f["reason"] for f in report["faults"] if f["node"] == "goal"],
+                    ["tracking_lost", "tracking_lost"],
+                )
+            finally:
+                executor.shutdown()
+                perception.destroy_node()
+                goal.destroy_node()
+
+    def test_simulation_replaces_only_the_sensors_and_command_receiver(self):
+        import time
+
+        from rclpy.executors import SingleThreadedExecutor
+
+        from deployment.ros2.isolation import offline_session
+        from deployment.ros2.nodes import (
+            GoalNode,
+            PolicyNode,
+            SimulationNode,
+            WujiPolicy,
+            new_report,
+        )
+        from deployment.ros2.replay import spin_until
+
+        with offline_session() as session:
+            report = new_report(session)
+            executor = SingleThreadedExecutor(context=session.context)
+            policy = WujiPolicy(**self.run_args, box_size_m=[0.1, 0.0225, 0.015])
+            goal = GoalNode(session, report, [A, B])
+            actor = PolicyNode(session, report, policy, synchronized=True)
+            simulator = SimulationNode(session, report, policy.profile, self.feedback["name"])
+            nodes = (goal, actor, simulator)
+            try:
+                for node in nodes:
+                    executor.add_node(node)
+                spin_until(executor, time.monotonic_ns() + 50_000_000)
+                self.assertEqual(set(simulator.get_node_names()), {"goal", "policy", "simulation"})
+                for pose in (B, A, B):
+                    stamp = simulator.get_clock().now().nanoseconds
+                    simulator.publish_step(
+                        stamp,
+                        self.feedback["position"],
+                        self.feedback["velocity"],
+                        [pose[0] + 3, pose[1] - 1, *pose[2:]],
+                        [3.0, -1.0, 0.0],
+                    )
+                    spin_until(executor, time.monotonic_ns() + 35_000_000)
+                    if report["goals"][-1]["pose"] is not None:
+                        target_stamp, sim_order = simulator.take_target()
+                        self.assertEqual(target_stamp, stamp)
+                        self.assertEqual(sim_order, report["accepted"][-1]["position"][::-1])
+                    self.assertIsNone(simulator.take_target())
+                self.assertEqual([g["reached"] for g in report["goals"]], [0, 1, 2])
+                self.assertEqual(len(report["accepted"]), 2)
+                self.assertFalse(report["faults"])
+            finally:
+                executor.shutdown()
+                for node in nodes:
+                    node.destroy_node()
+
+    def test_a_saved_replay_identifies_its_sources_and_refuses_to_overwrite(self):
+        import hashlib
+        import json
+
+        from deployment.ros2.replay import replay_file
+
+        with tempfile.TemporaryDirectory() as tmp:
+            source = Path(tmp) / "samples.json"
+            result = Path(tmp) / "result.json"
+            source.write_text(
+                json.dumps(
+                    {
+                        "box_size_m": [0.1, 0.0225, 0.015],
+                        "goals": [A, B],
+                        "tail_ms": 25,
+                        "samples": [{"at_ms": 0, "tool": {"poses": [B]}, "feedback": self.feedback}],
+                    }
+                )
+            )
+            replay_file(source, result, **self.run_args)
+            data = json.loads(result.read_text())
+            self.assertEqual(
+                data["sources"]["recording"]["sha256"], hashlib.sha256(source.read_bytes()).hexdigest()
+            )
+            self.assertEqual(
+                set(data["sources"]), {"recording", "config", "checkpoint", "urdf", "usd", "model"}
+            )
+            self.assertEqual(data["policy"]["group_id"], 0)
+            self.assertEqual(data["policy"]["epoch"], 0)
+            self.assertEqual(data["policy"]["frame"], 0)
+            self.assertEqual(data["policy"]["base_pose"][:3], [-0.102785696, 0.747333257, 0.0])
+            self.assertEqual(len(data["accepted"]), 1)
+            with self.assertRaises(FileExistsError):
+                replay_file(source, source, **self.run_args)
+
+    def test_a_position_jump_cannot_hide_behind_a_small_reported_velocity(self):
+        jumped = dict(self.feedback, position=[*self.feedback["position"][:-1], -0.05])
+        report = self.replay(
+            {"at_ms": 0, "tool": {"poses": [B]}, "feedback": self.feedback},
+            {"at_ms": 35, "tool": {"poses": [B]}, "feedback": jumped},
+            {"at_ms": 70, "tool": {"poses": [B]}, "feedback": self.feedback},
+        )
+        self.assertEqual(
+            [
+                f["node"]
+                for f in sorted(report["faults"], key=lambda f: f["node"])
+                if f["reason"] == "feedback_rate"
+            ],
+            ["policy", "robot"],
+        )
+        self.assertEqual(len(report["accepted"]), 2)
+
+    def test_invalid_task_inputs_stop_before_the_first_sample(self):
+        from deployment.ros2.replay import run_replay
+
+        sample = {"at_ms": 0, "tool": {"poses": [B]}, "feedback": self.feedback}
+        source = {"goals": [A, B], "box_size_m": [0.1, 0.02, 0.015], "samples": [sample], "tail_ms": 25}
+        for patch in (
+            {"goals": []},
+            {"goals": [[*A[:3], 0.0, 0.0, 0.0, 0.8]]},
+            {"box_size_m": [0.0, 0.02, 0.015]},
+            {"samples": [sample, sample]},
+            {"samples": []},
+            {"tail_ms": -10},
+        ):
+            with self.subTest(patch=patch), self.assertRaises(ValueError):
+                run_replay(dict(source, **patch), **self.run_args)
+
+    def test_no_feedback_means_no_additional_commands_even_with_live_tracking(self):
+        report = self.replay(
+            {"at_ms": 0, "tool": {"poses": [B]}, "feedback": self.feedback},
+            *({"at_ms": 32 * i, "tool": {"poses": [B]}} for i in range(1, 6)),
+        )
+        self.assertEqual(len(report["actions"]), 1)
+        self.assertEqual(len(report["accepted"]), 1)
+        self.assertEqual([g["reached"] for g in report["goals"]], [0] * 6)
+        self.assertEqual(
+            {f["node"] for f in report["faults"] if f["reason"] == "timeout" and f["stream"] == "feedback"},
+            {"policy", "robot"},
+        )
+
+    def test_a_missing_or_stale_goal_never_pairs_with_a_new_tool_frame(self):
+        data: list[dict] = [
+            {"at_ms": i * 32, "tool": {"poses": [B]}, "feedback": self.feedback} for i in range(5)
+        ]
+        data[1]["goal_fault"] = None
+        data[2]["goal_fault"] = {"offset_ms": -300}
+        data[3]["goal_fault"] = {"poses": [[*A[:3], 0.0, 0.0, 0.0, 0.5]]}
+        report = self.replay(*data)
+        start = report["epoch_ns"]
+        self.assertEqual([(x["stamp_ns"] - start) // 1_000_000 for x in report["accepted"]], [0, 128])
+        for node in ("policy", "robot"):
+            self.assertEqual(
+                [x["reason"] for x in report["faults"] if x["node"] == node], ["stale", "quaternion"]
+            )
+
+    def test_cpu_replay_preserves_the_selected_sapg_group_and_lstm_history(self):
+        import torch
+
+        from deployment.wuji_sapg import WujiSapgPlayer
+
+        before = torch.backends.mkldnn.enabled
+        report = self.replay(
+            *({"at_ms": i * 33, "tool": {"poses": [B]}, "feedback": self.feedback} for i in range(3))
+        )
+        self.assertEqual(torch.backends.mkldnn.enabled, before)
+        self.assertEqual(report["policy"]["cpu_lstm"], "native")
+        player = WujiSapgPlayer(
+            str(self.run_args["config"]), str(self.run_args["checkpoint"]), profile=self.profile, group_id=0
+        )
+        player.reset()
+        self.assertEqual(len(report["actions"]), 3)
+        for sample in report["actions"]:
+            expected = player.get_normalized_action(torch.tensor([sample["observation"]]))
+            np.testing.assert_allclose(sample["action"], expected[0].numpy(), atol=1e-6)
+
+
+if __name__ == "__main__":
+    unittest.main()
