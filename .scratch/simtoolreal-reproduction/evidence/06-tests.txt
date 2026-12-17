@@ -1,0 +1,13 @@
+Issue 06 | Verified with the existing Python 3.10 and isaac3 environments
+Red/green: timestamp-driven export initially failed before the entry point existed.
+Red/green: the evaluator initially accepted factor 2 on an already sampled sequence.
+Python 3.10: 6 trajectory export tests passed.
+Python 3.12.14, full pytest collection with existing local test dependencies:
+280 passed, 8 warnings in 12.06s
+Warnings: 5 OmegaConf deprecations and 3 rl_games collection warnings.
+ty and Ruff passed for the exporter, evaluator, test files and audit scripts.
+
+Export rerun from fp-03: world-01.json and world-02.json match byte for byte.
+SHA-256 a535436224bbf884d4f770b7e32b35d966f7fa37060b1c52e5920cbf3d53444d
+Isaac Sim entry point --check_inputs: four collision parts, 37 goals, z_offset=0, downsample_factor=1.
+Same preflight with factor 2 exited with status 2: already sampled. Use --downsample_factor 1.

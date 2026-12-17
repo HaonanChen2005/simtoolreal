@@ -14,7 +14,7 @@ B 阶段使用官方演示，C 阶段使用 ZED 2i 自录演示。两者都需�
 
 ## 2. 从原始演示提取轨迹
 
-[Issue 05 的相机位姿和重投影](reproduction_poses.md)保留了羊角锤全部 495 帧。原始包没有采集时间戳。相对时间按 $30\,\mathrm{Hz}$ 估算。外参和目标位姿序列由 Issue 06 核实。
+[Issue 05 的相机位姿和重投影](reproduction_poses.md)保留了羊角锤全部 495 帧。原始包没有采集时间戳。相对时间按 $30\,\mathrm{Hz}$ 估算。[Issue 06](reproduction_trajectory.md) 核对了外参来源，并导出 37 个世界系目标及回放。
 
 [位姿提取脚本](../../simtoolreal_FoundationPose/extract_poses.py#L84-L159) 使用原始演示跟踪工具。抓取框供策略使用。策略还需要机器人自身状态、当前工具位姿和当前目标位姿，见论文图 3。
 

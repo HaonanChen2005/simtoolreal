@@ -1,0 +1,74 @@
+{
+  "task": "hammer/claw_hammer/swing_down",
+  "sources_sha256": "5ff1fefeeb9c063ad0c24ee193d9007bedd37ecbe0cccc9458777d8c3b1c08b7",
+  "position_unit": "m",
+  "extrinsic_status": "official_comparison",
+  "extrinsic_source": "SimToolReal dextoolbench/visualize_demo.py (313d5aea1f507c6cfe097b672b62945d7b0bbff5); FoundationPose a775233edd6a213c7a6e67422d4a419da4915fec offline T_RC",
+  "T_R_C": [
+    [
+      0.9552763064728893,
+      -0.17920451516639435,
+      0.2352295050275207,
+      -0.5002050422666431
+    ],
+    [
+      -0.2889023075483251,
+      -0.3958074425064433,
+      0.8717063296487887,
+      -1.4385715691360608
+    ],
+    [
+      -0.06310812138518884,
+      -0.9006787497218348,
+      -0.42987806970668574,
+      1.0201893282998005
+    ],
+    [
+      0.0,
+      0.0,
+      0.0,
+      1.0
+    ]
+  ],
+  "T_W_R": [
+    [
+      1,
+      0,
+      0,
+      0
+    ],
+    [
+      0,
+      1,
+      0,
+      0.8
+    ],
+    [
+      0,
+      0,
+      1,
+      0
+    ],
+    [
+      0,
+      0,
+      0,
+      1
+    ]
+  ],
+  "historical_robot_offset_m": [
+    0.005,
+    0,
+    0.01
+  ],
+  "historical_offset_source": "https://github.com/kushal2000/FoundationPose/blob/a775233edd6a213c7a6e67422d4a419da4915fec/process_all_human_videos.py#L314-L322",
+  "table_source": "Median world z of first RGB-D frame on the black platform supporting the hammer. ROI is xyxy with exclusive right and bottom.",
+  "table_depth_sha256": "9e3011e20ef5f7df4685b4deaa296dfc8ec0963d1f166740ffc3cdaf6c5ee581",
+  "table_roi_xyxy_px": [
+    640,
+    390,
+    800,
+    455
+  ],
+  "table_z_world_m": 0.5258250267705249
+}

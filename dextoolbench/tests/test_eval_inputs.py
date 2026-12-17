@@ -604,3 +604,14 @@ def test_recorded_revision_is_frozen_before_the_first_trial(
     assert record["code_sha256"]["dextoolbench/eval_isaacsim.py"] == sha256(
         REPO / "dextoolbench/eval_isaacsim.py"
     )
+
+
+def test_pre_sampled_trajectory_cannot_be_downsampled_again(policy, alternate):
+    path = alternate["trajectory_path"]
+    data = json.loads(path.read_text())
+    data["sampling_hz"] = 3
+    path.write_text(json.dumps(data))
+    selected = resolve_inputs(TASK, **policy, **alternate)
+    assert len(selected.goals) == 3
+    with pytest.raises(ValueError, match="already sampled"):
+        resolve_inputs(TASK, **policy, **alternate, downsample_factor=2)

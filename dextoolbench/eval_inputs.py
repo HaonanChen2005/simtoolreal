@@ -354,6 +354,8 @@ def resolve_inputs(
         }.items():
             if data.get(key) != expected:
                 raise ValueError(f"{trajectory}: expected {key}={expected}")
+        if "sampling_hz" in data and downsample_factor != 1:
+            raise ValueError(f"{trajectory}: already sampled. Use --downsample_factor 1")
     start_pose = _pose(data.get("start_pose"), f"{trajectory}: start_pose")
     start_pose[2] += z_offset
     goals = data.get("goals")
