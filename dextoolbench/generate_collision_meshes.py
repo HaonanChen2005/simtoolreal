@@ -71,12 +71,23 @@ def _density(link: ET.Element) -> float:
 
 
 def decompose_object(object_name: str) -> int:
+    """Reuse registered assets without replacing a shipped or partial result."""
     from dextoolbench.objects import NAME_TO_OBJECT
 
-    return decompose_urdf(NAME_TO_OBJECT[object_name].urdf_path, overwrite=True)
+    tool = NAME_TO_OBJECT[object_name]
+    existing = tool.decomposed_urdf_path
+    if existing.is_file():
+        meshes = ET.parse(existing).findall("link/collision/geometry/mesh")
+        if not meshes or any(
+            not (existing.parent / mesh.attrib["filename"]).is_file() for mesh in meshes
+        ):
+            raise FileExistsError(f"Incomplete collision asset: {existing}")
+        print(f"[{object_name}] kept existing collision asset: {existing}")
+        return len(meshes)
+    return decompose_urdf(tool.urdf_path)
 
 
-def decompose_urdf(urdf_path: Path, *, overwrite: bool = False) -> int:
+def decompose_urdf(urdf_path: Path) -> int:
     """Decompose a metric single-link tool beside its input URDF."""
     object_name = urdf_path.stem
     assert urdf_path.exists(), urdf_path
@@ -100,7 +111,7 @@ def decompose_urdf(urdf_path: Path, *, overwrite: bool = False) -> int:
     collision_dir = obj_dir / f"{mesh_path.stem}_collision"
     out_path = obj_dir / f"{mesh_path.stem}_decomposed.urdf"
     for dest in (collision_dir, out_path):
-        if dest.is_symlink() or (dest.exists() and not overwrite):
+        if dest.is_symlink() or dest.exists():
             raise FileExistsError(f"Refusing to replace {dest}")
     parts = run_coacd(
         mesh_path=mesh_path, output_dir=collision_dir,

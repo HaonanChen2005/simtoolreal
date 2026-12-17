@@ -285,10 +285,9 @@ def check_orbit(orbit: Path):
     return names, K, poses
 
 
-def part_points(orbit: Path, masks: Path):
-    """Merge the visible surfaces, with the same MAD filter as process_mesh.py."""
+def _part_views(orbit: Path, masks: Path):
+    """Read each rendered depth/mask pair with its camera calibration."""
     names, K, poses = check_orbit(orbit)
-    views = []
     for name, T_W_C in zip(names, poses):
         with Image.open(orbit / "depth" / name) as image:
             depth = np.asarray(image)
@@ -296,7 +295,15 @@ def part_points(orbit: Path, masks: Path):
             mask = np.asarray(image.convert("L")) > 0
         if mask.shape != depth.shape:
             raise ValueError(f"Depth and mask sizes differ in view {name}")
-        views.append(backproject(depth, mask & (depth < 10_000), K, T_W_C))
+        yield depth, mask, K, T_W_C
+
+
+def part_points(orbit: Path, masks: Path):
+    """Merge the visible surfaces, with the same MAD filter as process_mesh.py."""
+    views = [
+        backproject(depth, mask & (depth < 10_000), K, T_W_C)
+        for depth, mask, K, T_W_C in _part_views(orbit, masks)
+    ]
     points = np.concatenate(views).astype(np.float32)
     if not len(points):
         raise ValueError(f"No valid part points in {masks}")
@@ -311,14 +318,9 @@ def part_points(orbit: Path, masks: Path):
 
 def supported_handle_points(orbit: Path, masks: Path, samples: np.ndarray):
     """Check grip membership on the metric surface, one vote per visible view."""
-    names, K, poses = check_orbit(orbit)
     seen = np.zeros(len(samples), dtype=int)
     votes = np.zeros_like(seen)
-    for name, T_W_C in zip(names, poses):
-        with Image.open(orbit / "depth" / name) as image:
-            depth = np.asarray(image)
-        with Image.open(masks / name) as image:
-            mask = np.asarray(image.convert("L")) > 0
+    for depth, mask, K, T_W_C in _part_views(orbit, masks):
         points = transform(np.linalg.inv(T_W_C), samples)
         u, v = np.floor(project(points, K)).astype(int).T
         valid = (0 <= u) & (u < depth.shape[1]) & (0 <= v) & (v < depth.shape[0])

@@ -187,11 +187,13 @@ note below). **Run it in the Python 3.11 `.venv_isaacsim`** (it needs
 
 ```bash
 .venv_isaacsim/bin/python dextoolbench/generate_collision_meshes.py \
-  --object_name <object_name>          # omit --object_name to (re)do all tools
+  --object_name <object_name>          # omit --object_name to check all tools
 ```
 
-This writes `<object_name>_collision/decomp_*.obj` plus the decomposed URDF. The
-run is idempotent — rerun it any time to regenerate.
+This writes `<object_name>_collision/decomp_*.obj` plus the decomposed URDF for a
+new tool. Repeated runs keep existing assets and report missing collision files.
+To rebuild a modified tool, use `decompose_urdf` on a copy of its URDF and
+visual mesh in a fresh output directory. Keep the official assets intact.
 
 Inspect the result — the viewer overlays the colored convex hulls on the
 translucent original mesh; confirm the hulls hug the surface without large gaps or

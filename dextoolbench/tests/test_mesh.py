@@ -329,3 +329,42 @@ def test_frame_change_preserves_grasp_region_in_camera_coordinates():
     world = (corners - [0.001, -0.002, 0.003]) * [1, -1, -1]
     np.testing.assert_allclose(world.min(0), [-0.04, -0.01, -0.006])
     np.testing.assert_allclose(world.max(0), [0.06, 0.02, 0.014])
+
+
+def test_registered_collision_entry_reuses_existing_files(tmp_path, monkeypatch):
+    trimesh = pytest.importorskip("trimesh")
+    pytest.importorskip("coacd")
+    pytest.importorskip("tyro")
+    from dextoolbench.generate_collision_meshes import decompose_object
+    from dextoolbench.objects import NAME_TO_OBJECT, Object
+
+    # Register an isolated tool so this regression never needs to regenerate an
+    # official mesh, even when run against the previous command.
+    mesh = tmp_path / "fixture.obj"
+    trimesh.creation.box([0.08, 0.02, 0.02]).export(mesh)
+    urdf = mesh.with_suffix(".urdf")
+    urdf.write_text(
+        '<robot name="fixture"><link name="tool"><visual><geometry>'
+        '<mesh filename="fixture.obj"/></geometry></visual></link></robot>'
+    )
+    tool = Object(urdf_path=urdf, scale=(2, 0.5, 0.5), need_vhacd=False)
+    monkeypatch.setitem(NAME_TO_OBJECT, "fixture", tool)
+    n = decompose_object("fixture")
+    old = {
+        p: (p.read_bytes(), p.stat().st_mtime_ns)
+        for p in tmp_path.rglob("*")
+        if p.is_file()
+    }
+    assert decompose_object("fixture") == n
+    assert all(
+        (p.read_bytes(), p.stat().st_mtime_ns) == data for p, data in old.items()
+    )
+
+
+def test_surface_check_rejects_wrong_rendered_mask_size(demo):
+    from dextoolbench.reconstruct_mesh import supported_handle_points
+
+    np.save(demo / "cam_poses.npy", np.eye(4)[None])
+    Image.new("L", (5, 4), 255).save(demo / "masks/frame_0000.png")
+    with pytest.raises(ValueError, match="sizes differ"):
+        supported_handle_points(demo, demo / "masks", np.array([[0, 0, 0.875]]))
