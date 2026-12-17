@@ -6,7 +6,7 @@
 
 ## 每个训练存档单独评估
 
-从仓库根目录运行。保持同一版代码、机器人、工具、轨迹、次数和种子。每次使用新的运行编号和输出目录。以下变量 `TRAIN`、`CHECKPOINT`、`RESULTS`、`EVAL_ID` 和 `N` 分别指定一次训练的 Hydra 目录、该运行的独立存档、评估根目录、该存档的评估编号和每项任务的试验次数。图 7 的重复次数由实验计划明确指定。正式仿真固定每项 10 次。
+从仓库根目录运行。评估入口会核对 Git 提交、代码清单和每个文件的 SHA-256。评估依赖需已提交且无本地修改。跨存档比较时保持同一提交、机器人、工具、轨迹、次数和种子。每次使用新的运行编号和输出目录。以下变量 `TRAIN`、`CHECKPOINT`、`RESULTS`、`EVAL_ID` 和 `N` 分别指定一次训练的 Hydra 目录、该运行的独立存档、评估根目录、该存档的评估编号和每项任务的试验次数。图 7 的重复次数由实验计划明确指定。正式仿真固定每项 10 次。
 
 ```bash
 T="$HOME/Desktop/simtoolreal-integration/outputs/spec-tickets"
@@ -22,28 +22,40 @@ flock /tmp/simtoolreal-spec-gpu.lock "${BATCH[@]}" "${CANDIDATE[@]}"
 ```
 
 - `--check-inputs` 在 CPU 上预检，不启动 Kit，也不创建结果目录。输入为 [B 评估版 b20-v1](../.scratch/simtoolreal-reproduction/evidence/20-input.md) 的 24 项、958 个目标及 [13 的 USD](../.scratch/simtoolreal-reproduction/evidence/13-robot-validation.md) 和同目录 `model.json`。B 清单的 SHA-256 为 `83907479f7239bdb9c16ebb61a0849fccf300b233e05d0b07666291e8cb99e92`。保留清单相对于复现目录的文件布局。
-- 用 [WujiSapgPlayer](../deployment/wuji_sapg.py) 读取训练配置和选定的存档。按条件值 `group_id=0` 推理。存档须有 Actor 和 Critic 的 Adam 更新记录。拒绝测试或诊断标记。核对 [18 的逐轮及存档日志](../.scratch/simtoolreal-reproduction/evidence/18-checkpoints.md)、运行编号和文件散列。优先使用 `history`。滚动存档先复制到独立文件并核对 SHA-256。禁止把改名的旧版本当成当前存档。
+- 用 [WujiSapgPlayer](../deployment/wuji_sapg.py) 读取训练配置和选定的存档。按条件值 `group_id=0` 推理。存档须有 Actor 和 Critic 的 Adam 更新记录。拒绝测试或诊断标记。逐段核对续训来源，排除固定工具、固定目标位姿和固定轨迹。核对 [18 的逐轮及存档日志](../.scratch/simtoolreal-reproduction/evidence/18-checkpoints.md)、运行编号和文件散列。优先使用 `history`。滚动存档先复制到独立文件并核对 SHA-256。禁止把改名的旧版本当成当前存档。
 - 每项任务在独立进程里执行。复位 LSTM 和仿真环境。第 $i$ 次试验的种子为 $42+i-1$，从 1 开始编号。保持起始工具高度偏移 $0.03\,\mathrm m$，完整目标顺序和 $60\,\mathrm{Hz}$ 控制频率。用固定尺寸的四对关键点，以 $d\leq 0.015\,\mathrm m$ 推进目标。预热的零动作单独执行一次，不计入策略步。
-- `plan.json` 保存运行编号、评估范围、输入、存档和种子。单任务记录位于 `类别/工具/任务/eval.json`。保留 `run.run_id`、`run.group_id`、`run.policy`、`resets`、`trials`、`goal_trace` 和旁边的 `console.log`。每份 `motion.jsonl.gz` 按决策记录回合、策略步、实际关节位置、工具位姿、到达距离、Actor 观测和动作。切换时 `goal_index` 是刚判定的目标，`action_goal_index` 是下一次决策使用的目标。终止后环境自动复位，末次判据和原因从复位前的记录读取。复位后的姿态不追加到上回合动作序列。
+- `plan.json` 保存运行编号、评估范围、输入、存档和种子。单任务记录位于 `类别/工具/任务/eval.json`。保留 `run.run_id`、`run.group_id`、`run.policy`、`resets`、`trials`、`goal_trace` 和旁边的 `console.log`。每份 `motion.jsonl.gz` 按决策记录回合、策略步、实际关节位置、工具位姿、到达距离、Actor 观测和动作。切换时 `goal_index` 是刚判定的目标，`action_goal_index` 是下一次决策使用的目标。每次终止还在 `trials[].terminal_frame` 中保存自动复位前的步号、目标编号、工具位姿、目标位姿、27 个关节位置和关键点距离。终止帧没有动作。执行 $N$ 个策略动作时共有 $N+1$ 个判定状态，含预热后第 0 步。
 - 全量完成后生成 `campaign.json`，内容与 [trial_report.summarize](../dextoolbench/trial_report.py) 相同。用 `dextoolbench.eval_m6s.campaign_report` 读取 `plan.json` 解析后的字典，可以核对回放、种子和策略来源并重算汇总。缺项不填零。中断后保留已完成文件，使用 `trial_report` 清点缺项。首次结果和复测原因各自保留。
 
 单任务共用入口为 `scripts/isaac3.sh -m dextoolbench.eval_isaacsim`。选项使用下划线。给出 `--platform m6s-wuji --scope checkpoint --run_id ... --m6s_usd ... --dataset ... --config_path ... --checkpoint_path ... --object_category hammer --object_name claw_hammer --task_name swing_down --num_episodes ... --eval_seed 42 --output_dir ...`。仿真加 `--viz none`，只预检时改用 `--check_inputs`。KUKA 与 Sharpa 保持原有的 `regression` 入口和条件值 50。
 
-## 复用第 10 轮的评估条件
+## 固定评估版本和复跑
 
-本机的[第 10 轮记录](../.scratch/simtoolreal-reproduction/evidence/21-e10.md)使用提交 `1f69a04493fdf0c8e881622107d860bcfc0ebcc3`。后续同组比较用[复跑脚本](../.scratch/simtoolreal-reproduction/evidence/20-campaign.py)读取[原命令](/home/daisy/Desktop/simtoolreal-integration/outputs/spec-tickets/20/campaigns/e000010.launch)。脚本核对命令、原评估报告、干净工作区和代码散列。保留每项一次、种子 42 和条件值 0。正式评估使用独立入口。
+第 10、16 轮[首次评估](../.scratch/simtoolreal-reproduction/evidence/20-figure7.md)使用提交 `1f69a04493fdf0c8e881622107d860bcfc0ebcc3`，缺少终止位姿。保留当时的结果。新比较统一使用 `cbf260fa142afd413ba2cb061117c176632318dc`，目录和运行编号增加 `-v2`，旧记录不能进入新版图 7 或正式验收。
 
-从集成工作区执行。将 `V` 设为[任务 17 的只读存档](../.scratch/simtoolreal-reproduction/evidence/17-save.py)中的 `verified.json`。以下两条命令可复查已有的第 10 轮结果。CPU 预检不创建试验目录。复算只读取已有文件，输出包含逐任务统计及最大动作误差。
+[复跑脚本](../.scratch/simtoolreal-reproduction/evidence/20-campaign.py)读取[原命令](/home/daisy/Desktop/simtoolreal-integration/outputs/spec-tickets/20/campaigns/e000010.launch)，核对散列，沿用每项一次、种子 42 和条件值 0。原工作树可移除。从集成仓库可在任意新目录重建干净工作树。以下命令用本机已备好的只读输入和运行依赖。
 
 ```bash
 T="$HOME/Desktop/simtoolreal-integration/outputs/spec-tickets"
-E=.scratch/simtoolreal-reproduction/evidence
+E="$PWD/.scratch/simtoolreal-reproduction/evidence"
 V="$T/17/m6s-20261218-02/verified/epoch-000010-best/m6s-20261218-02/verified.json"
-scripts/isaac3.sh "$E/20-campaign.py" preflight "$V"
-scripts/isaac3.sh "$E/20-campaign.py" audit "$V"
+EV=$(mktemp -d)/evaluation
+git worktree add --detach "$EV" cbf260fa142afd413ba2cb061117c176632318dc
+mkdir -p "$EV/.cache" "$EV/dextoolbench/data" "$EV/pretrained_policy"
+for name in isaac3-deps isaac3-video; do
+    ln -s "$PWD/.cache/$name" "$EV/.cache/"
+done
+for name in dextoolbench/data pretrained_policy; do
+    ln -s "$PWD/$name/"* "$EV/$name/"
+done
+RUN=("$EV/scripts/isaac3.sh" "$E/20-campaign.py")
+OPTS=(--evaluator "$EV" --root "$T/20/campaigns-v2")
+"${RUN[@]}" preflight "$V" "${OPTS[@]}"
 ```
 
-需要评估新存档时，先更换 `V`，再运行 `scripts/isaac3.sh "$E/20-campaign.py" run "$V"`。该命令自动预检，在原 GPU 锁内运行全部 24 项，并核对计划和代码。已有目录会被拒绝。完成后对同一份 `V` 运行 `audit`。评估过程中保留 `wt-20` 的原始版本。脚本所在工作区另行复查训练来源。
+预检使用 CPU，不会创建试验目录。对未运行的存档，确认 GPU 可用后执行 `"${RUN[@]}" run "$V" "${OPTS[@]}"`。脚本自行取得共享 GPU 锁，已有结果会被拒绝。用 `"${RUN[@]}" audit "$V" "${OPTS[@]}"` 独立复算动作和位姿。正式仿真使用下文的单独入口。
+
+旧协议只支持预检和复查。按上面的工作树准备步骤把提交切换为旧版，用另一新目录 `LEGACY`。从集成仓库执行 `scripts/isaac3.sh "$E/20-campaign.py" audit "$V" --legacy --evaluator "$LEGACY"`。旧版复查不能证明末次位姿，不能代替新版重跑。
 
 续训时，`run.json` 必须指定 `resume`，其父存档路径和 SHA-256 须与 `resume.jsonl` 及父文件一致。核对 `restore-state.jsonl` 中两张网络、优化器、课程和计数等 11 项恢复前后的散列。沿父存档取截至该轮的记录。保留父存档、启动记录、解析配置和各段日志的原路径，供绘图、冻结及正式评估复查。
 
@@ -122,5 +134,5 @@ source, digest = trial["source"], report["sources"][trial["source"]]
 
 - 正式运行编号须区别于图 7 的候选。各任务均需本次运行的 10 次独立复位、逐次记录和动作回放。用 `identity` 中的 `checkpoint_sha256`、`config_sha256` 和 `group_id` 核对真机策略。每个任务按 `trial` 从 1 编号。上例的 `source` 和 `digest` 对应羊角锤向下挥动第 5 次试验所在的原文件及其 SHA-256。
 - 逐次检查工具、起始位姿、抓取框、首个目标和目标顺序。核对每一步的当前目标、下一次动作对应的目标和四对固定关键点的最大距离。仿真用原始记录的 $d\leq0.015\,\mathrm m$ 判定到达。用回放中的位姿重算该距离时，允许 $10^{-5}\,\mathrm m$ 数值差。这个误差限不加到到达阈值上。
-- 第 0 步是零动作预热。若此时达到目标，进度按原判据保留，不能归因于随后的动作。终止时仿真已自动复位，判据取自复位前的 `goal_trace`，没有末步动作。核对进度、完整轨迹成功率、策略用时及终止原因的[逐任务和总体统计](../.scratch/simtoolreal-reproduction/evidence/30-report.md)。
+- 第 0 步是零动作预热。若此时达到目标，进度按原判据保留，不能归因于随后的动作。存档评估和正式仿真都使用复位前的 `terminal_frame` 核对最后一次判定。每个目标的最小距离须等于实际样本中的最小值。核对进度、完整轨迹成功率、策略用时及终止原因的[逐任务和总体统计](../.scratch/simtoolreal-reproduction/evidence/30-report.md)。
 - 试验中断时，使用 `dextoolbench.trial_report` 清点已测、失败、中止及待测项。保留首次运行和复测原因。缺项、存档评估或回归记录均不能通过本入口的完整验收。见[任务 21 核对记录](../.scratch/simtoolreal-reproduction/evidence/21-formal.md)。
