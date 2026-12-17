@@ -290,6 +290,32 @@ class TestSapgCheckpoints(unittest.TestCase):
         self.assertEqual((row["epoch"], row["log_frame"], row["frame"]), (201, 78643200, 79036416))
         self.assertFalse((Path(resumed.experiment_dir) / "pause.jsonl").exists())
 
+    def test_absent_physics_counters_are_not_recorded_as_zero(self):
+        agent, _ = self.agent("control")
+        self.assertIsNone(agent.vec_env.physics_usage())
+
+    def test_opt_in_recovery_copy_preserves_prior_state_and_the_original_cadence(self):
+        agent, scene = self.agent("guarded")
+        directory = Path(agent.experiment_dir)
+        agent.config["recovery_interval"] = 25
+        control_epochs(agent, scene, 24, [5, 6, 5])
+        copy = directory / "recovery/model.pth"
+        digest = file_hash(copy)
+        self.assertTrue(read_state(copy)["recovery_only"])
+        self.assertNotIn("recovery_only", read_state(directory / "best/model.pth"))
+        self.assertNotEqual(file_hash(directory / "best/model.pth"), digest)
+        control_epochs(agent, scene, 50, [4])
+        self.assertEqual(file_hash(directory / "recovery/model.pth.old"), digest)
+        control_epochs(agent, scene, 200, [4])
+        self.assertEqual(read_state(copy)["epoch"], 50)
+        self.assertEqual(read_state(directory / "last/model.pth")["epoch"], 200)
+        self.assertEqual([(r["epoch"], r["kind"]) for r in read_rows(directory, "checkpoints")],
+                         [(24, "best"), (25, "best"), (25, "recovery"), (50, "recovery"), (200, "last")])
+        resumed, _ = self.agent("next")
+        resumed.restore(str(copy))
+        self.assertEqual((resumed.epoch_num, resumed.frame), (50, 19660800))
+        self.assertEqual(read_rows(Path(resumed.experiment_dir), "resume")[0]["parent"]["sha256"], file_hash(copy))
+
     def test_recent_and_backup_capture_the_best_reward_from_their_own_epoch(self):
         agent, scene = self.agent("output with spaces")
         directory = Path(agent.experiment_dir)

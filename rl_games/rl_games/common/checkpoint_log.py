@@ -25,11 +25,11 @@ class CheckpointLog:
         self._append("epochs.jsonl", epoch=epoch, log_frame=log_frame, frame=frame,
                      mean_reward=mean_reward, success_tolerance=success_tolerance)
 
-    def gpu_usage(self, epoch, phase, device):
+    def gpu_usage(self, epoch, phase, device, *, physics=None):
         """Record PyTorch allocation and whole-device headroom in bytes."""
         free, total = torch.cuda.mem_get_info(device)
         stats = torch.cuda.memory_stats(device)
-        self._append("cuda.jsonl", epoch=epoch, phase=phase, free=free, total=total,
+        self._append("cuda.jsonl", epoch=epoch, phase=phase, free=free, total=total, physics=physics,
                      allocated=stats["allocated_bytes.all.current"], reserved=stats["reserved_bytes.all.current"],
                      peak_allocated=stats["allocated_bytes.all.peak"], peak_reserved=stats["reserved_bytes.all.peak"],
                      inactive_split=stats["inactive_split_bytes.all.current"])

@@ -56,6 +56,7 @@ class M6STrainingRun(unittest.TestCase):
         self.assertEqual(train["minibatch_size"], 98304)
         self.assertEqual(critic["minibatch_size"], 98304)
         self.assertEqual(train["max_epochs"], 1_000_000)
+        self.assertNotIn("recovery_interval", train)
         self.assertIsNone(env["termination"]["eval_success_tolerance"])
         self.assertEqual(train["train_dir"], str(self.output))
         self.assertEqual(train["full_experiment_name"], "0_m6s_wuji_sapg")
@@ -84,7 +85,7 @@ class M6STrainingRun(unittest.TestCase):
     @unittest.skipUnless(os.getenv("M6S_RESUME"), "set M6S_RESUME to the verified e10 archive")
     def test_resume_preflight_keeps_the_cap_and_identifies_the_exact_parent(self):
         parent = Path(os.environ["M6S_RESUME"]).resolve()
-        self.launch("--resume", str(parent))
+        self.launch("--resume", str(parent), "--recovery-copies")
         manifest = json.loads((self.output / "run.json").read_text())
         self.assertEqual(manifest["checkpoint"], str(parent))
         self.assertEqual(manifest["checkpoint_load_mode"], "resume")
@@ -92,6 +93,7 @@ class M6STrainingRun(unittest.TestCase):
             self.assertEqual(manifest["checkpoint_sha256"], hashlib.file_digest(stream, "sha256").hexdigest())
         cfg = yaml.safe_load((self.output / "resolved.yaml").read_text())
         self.assertEqual(cfg["agent"]["params"]["config"]["max_epochs"], 1_000_000)
+        self.assertEqual(cfg["agent"]["params"]["config"]["recovery_interval"], 25)
 
     def test_offline_check_links_the_sdk_record_to_the_exact_config_without_source_or_weights(self):
         self.launch()

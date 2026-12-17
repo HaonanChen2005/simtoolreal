@@ -55,7 +55,7 @@
 
 ### 已验证的第 10 轮存档
 
-[第 10 轮核对结果](17-epoch10.json)使用[独立副本](/home/daisy/Desktop/simtoolreal-integration/outputs/spec-tickets/17/m6s-20261218-02/verified/epoch-000010-best/m6s-20261218-02/0_m6s_wuji_sapg/nn/0_m6s_wuji_sapg.pth)。存档 SHA-256 为 `6ec31d6297f39b944e0e7fda4367a38e42c9a2c3585040095eb434fddabf1dc1`。[只读目录](/home/daisy/Desktop/simtoolreal-integration/outputs/spec-tickets/17/m6s-20261218-02/verified/epoch-000010-best/m6s-20261218-02)保存了原始配置、实际解析参数、启动清单、逐轮及存档记录的对应前缀。9 项文件散列全部相同。使用组号 0 的部署播放器，两张网络读入后返回有限的 $(1,27)$ 动作和 $(1,1)$ 价值。存档中的原始输入分别为 $(24{,}576,135)$ 和 $(24{,}576,157)$，包含组号。
+从 02:06:35 启动到首次写出存档约 $464.33\,\mathrm s$。02:14:19 首次成功写入，02:14:20 完成首次独立读回。[第 10 轮核对结果](17-epoch10.json)使用[独立副本](/home/daisy/Desktop/simtoolreal-integration/outputs/spec-tickets/17/m6s-20261218-02/verified/epoch-000010-best/m6s-20261218-02/0_m6s_wuji_sapg/nn/0_m6s_wuji_sapg.pth)。存档 SHA-256 为 `6ec31d6297f39b944e0e7fda4367a38e42c9a2c3585040095eb434fddabf1dc1`。[只读目录](/home/daisy/Desktop/simtoolreal-integration/outputs/spec-tickets/17/m6s-20261218-02/verified/epoch-000010-best/m6s-20261218-02)保存了原始配置、实际解析参数、启动清单、逐轮及存档记录的对应前缀。9 项文件散列全部相同。使用组号 0 的部署播放器，两张网络读入后返回有限的 $(1,27)$ 动作和 $(1,1)$ 价值。存档中的原始输入分别为 $(24{,}576,135)$ 和 $(24{,}576,157)$，包含组号。
 
 - 第 10 轮平均训练奖励为 $-2.29258$。轮初日志横轴为 $3{,}538{,}944$。权重和记录中的轮末步数均为 $3{,}932{,}160$。课程计数为 160 步，已完成回合的上次到达数总和为 0，容差仍为 $0.075\,\mathrm m$。
 - [状态检查](17-tensorboard.txt)中，Actor 的 20 组 Adam 参数都执行了 79 次更新。Critic 的 11 组都执行了 80 次。Actor 的混合精度缩放值为 $32{,}768$，增长计数为 63。这与第 3 轮跳过一次非有限梯度更新的情形一致。原始日志没有直接记录跳过指令。
@@ -73,6 +73,14 @@
 ![首次启动和第二次启动的主机内存及整卡与进程显存](17-resources.png)
 
 由[绘图程序](17-resources.py)读取两次各自的 `resources.csv`。横轴起点和量程按各次启动计算。图中常驻内存和作用域内存按不同口径统计。虚线是整个作用域上限。
+
+## 第三次启动与第 43 轮故障
+
+2026-12-18 02:28:17 从提交 `b53d465` 启动 [m6s-20261218-03](/home/daisy/Desktop/simtoolreal-integration/outputs/spec-tickets/17/m6s-20261218-03/run.json)。按[第 18 项的真实恢复记录](18-checkpoints.md#真实存档恢复通过)从第 10 轮继续训练。逐一核对存档和新进程的 11 项状态，包括优化器、归一化及课程。第 11 轮起沿用原实验标识 `m6s-20261218-02`。第 13、16 轮的最佳版本另存为只读副本。第三次运行共完成 32 个轮次，第 42 轮结束时计数 $16{,}515{,}072$，平均奖励 $-17.39765$。第 43 轮没有完成，未计入下一次恢复的训练曲线。原始[运行审计](17-attempt03.json)、[指标对照](17-attempt03-metrics.json)和[错误摘录](17-attempt03.txt)分别保留。
+
+- 这次在采样前和更新 Actor 前把 PyTorch 未用的保留显存还给驱动。每轮用 [cuda.jsonl](/home/daisy/Desktop/simtoolreal-integration/outputs/spec-tickets/17/m6s-20261218-03/0_m6s_wuji_sapg/cuda.jsonl)核对。采样前归还量的中位数为 $4{,}410\,\mathrm{MiB}$，最大为 $5{,}566\,\mathrm{MiB}$。第 43 轮采样前，可用显存从 $81$ 升至 $4{,}393\,\mathrm{MiB}$。PhysX 没有报告分配失败。第 43 轮已完成 Critic 更新，在 Actor 反向传播的 LSTM 重算中失败。PyTorch 报告还需 $102\,\mathrm{MiB}$，当时空闲 $145.06\,\mathrm{MiB}$，已分配 $4.71\,\mathrm{GiB}$，已保留但未分配 $108.59\,\mathrm{MiB}$。不能仅凭空闲量断定失败原因。
+- 对同一时点的 CUDA 总量减去空闲量和 PyTorch 保留量。所得剩余部分在第 33 轮更新 Actor 前为 $17{,}383\,\mathrm{MiB}$，到第 43 轮升至 $19{,}009\,\mathrm{MiB}$。增长发生在采样期间，该差值还包含桌面、驱动和其他库的用量，不能全归因于 PhysX。第 43 轮更新 Actor 前，PyTorch 保留量与空闲量合计 $5{,}081\,\mathrm{MiB}$。第 42 轮 Actor 的保留峰值为 $5{,}102\,\mathrm{MiB}$。
+- 本次没有执行第 200 轮前的手动暂停请求。程序因显存不足退出，保留之前的存档和全部记录。[第 16 轮副本](/home/daisy/Desktop/simtoolreal-integration/outputs/spec-tickets/17/m6s-20261218-03/verified/epoch-000016-best/m6s-20261218-03/verified.json)的权重 SHA-256 为 `b071e0eeed1443c50acfb1add259ba0ca50419d53620c7a72ba5e8439f2deae8`。两套 Adam 的参数更新计数分别为 126 和 128。下一轮日志从 $6{,}291{,}456$ 开始，课程计数为 256。
 
 ## 运行和复查
 

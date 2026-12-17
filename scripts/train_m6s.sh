@@ -2,7 +2,7 @@
 # Start a fresh M6S/Wuji attempt, optionally resuming one verified checkpoint. See issue 17 for the GPU lock and host guard.
 set -euo pipefail
 usage() {
-    echo "Usage: $0 M6S_USD NEW_RUN_DIR [--check-config] [--resume CHECKPOINT]" >&2
+    echo "Usage: $0 M6S_USD NEW_RUN_DIR [--check-config] [--resume CHECKPOINT] [--recovery-copies]" >&2
     exit 2
 }
 (( $# >= 2 )) || usage
@@ -14,6 +14,7 @@ check_only=false
 while (( $# )); do
     case "$1" in
         --check-config) flags+=(--check_config); check_only=true ;;
+        --recovery-copies) flags+=(+agent.params.config.recovery_interval=25) ;;
         --resume)
             (( $# >= 2 )) || usage
             parent=$(realpath -e -- "$2")

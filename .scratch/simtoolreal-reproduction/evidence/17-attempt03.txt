@@ -1,0 +1,87 @@
+[scene_utils][+0.00s] setup start num_envs=24576 num_assets_per_type=100
+[scene_utils][+0.03s] generated 1200 object URDFs
+[scene_utils][+3.03s] verified and loaded 1200 baked tool/goal pairs
+[scene_utils][+3.59s] resolved baked USDs
+[scene_utils][+31.46s] spawned robot/table/object/goalviz
+[scene_utils][+97.76s] registered assets with scene
+	Number of environments: 24576
+[INFO]: Time taken for simulation start Last: 311.955673 s, Mean: 311.955673 s, Std: 0.000000 s, N: 1
+[scene_utils][+3.95s] applied PhysX material properties
+Started to train
+Policy 0: [2026-12-18 02:35:32,322][tensorboardX.x2num][WARNING] - NaN or Inf found in input tensor.
+2026-12-17T18:35:32Z [426,844ms] [Warning] [tensorboardX.x2num] NaN or Inf found in input tensor.
+Policy 0: 
+Timing:
+  Play time               : 3.688 s
+  Update time             : 2.803 s
+  Time to train epoch     : 6.491 s
+
+
+Statistics:
+  fps step                    : 128,072
+  fps step + policy inference : 106,629
+  fps total                   : 60,581
+  epoch                       : 42 / 1,000,000
+  frames                      : 16,121,856
+
+
+Policy 0: Traceback (most recent call last):
+  File "/home/daisy/.cache/simtoolreal-spec/wt-17/isaacsimenvs/train.py", line 157, in run
+    run_agent(env_cfg, agent_cfg, guard)
+  File "/home/daisy/.cache/simtoolreal-spec/wt-17/isaacsimenvs/train.py", line 239, in run_agent
+    runner.run(
+  File "/home/daisy/.cache/simtoolreal-spec/wt-17/rl_games/rl_games/torch_runner.py", line 160, in run
+    return self.run_train(args)
+           ^^^^^^^^^^^^^^^^^^^^
+  File "/home/daisy/.cache/simtoolreal-spec/wt-17/rl_games/rl_games/torch_runner.py", line 143, in run_train
+    return agent.train()
+           ^^^^^^^^^^^^^
+  File "/home/daisy/.cache/simtoolreal-spec/wt-17/rl_games/rl_games/common/a2c_common.py", line 1667, in train
+    ret_val = self.train_epoch()
+              ^^^^^^^^^^^^^^^^^^
+  File "/home/daisy/.cache/simtoolreal-spec/wt-17/rl_games/rl_games/common/a2c_common.py", line 1524, in train_epoch
+    a_loss, c_loss, entropy, kl, last_lr, lr_mul, cmu, csigma, b_loss, extras = self.train_actor_critic(self.dataset[i])
+                                                                                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/daisy/.cache/simtoolreal-spec/wt-17/rl_games/rl_games/algos_torch/a2c_continuous.py", line 242, in train_actor_critic
+    self.calc_gradients(input_dict)
+  File "/home/daisy/.cache/simtoolreal-spec/wt-17/rl_games/rl_games/algos_torch/a2c_continuous.py", line 192, in calc_gradients
+    self.scaler.scale(loss).backward()
+  File "/home/daisy/.venvs/isaac3/lib/python3.12/site-packages/torch/_tensor.py", line 631, in backward
+    torch.autograd.backward(
+  File "/home/daisy/.venvs/isaac3/lib/python3.12/site-packages/torch/autograd/__init__.py", line 381, in backward
+    _engine_run_backward(
+  File "/home/daisy/.venvs/isaac3/lib/python3.12/site-packages/torch/autograd/graph.py", line 869, in _engine_run_backward
+    return Variable._execution_engine.run_backward(  # Calls into the C++ engine to run the backward pass
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/daisy/.venvs/isaac3/lib/python3.12/site-packages/torch/utils/checkpoint.py", line 1173, in unpack_hook
+    _run_fn_with_dynamo_disabled(frame.recompute_fn, *args)
+  File "/home/daisy/.venvs/isaac3/lib/python3.12/site-packages/torch/_compile.py", line 54, in inner
+    return disable_fn(*args, **kwargs)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/daisy/.venvs/isaac3/lib/python3.12/site-packages/torch/_dynamo/eval_frame.py", line 1263, in _fn
+    return fn(*args, **kwargs)
+           ^^^^^^^^^^^^^^^^^^^
+  File "/home/daisy/.venvs/isaac3/lib/python3.12/site-packages/torch/utils/checkpoint.py", line 1139, in _run_fn_with_dynamo_disabled
+    return fn(*args, **kwargs)
+           ^^^^^^^^^^^^^^^^^^^
+  File "/home/daisy/.venvs/isaac3/lib/python3.12/site-packages/torch/utils/checkpoint.py", line 1607, in recompute_fn
+    fn(*args, **kwargs)
+  File "/home/daisy/.venvs/isaac3/lib/python3.12/site-packages/torch/nn/modules/module.py", line 1779, in _wrapped_call_impl
+    return self._call_impl(*args, **kwargs)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/daisy/.venvs/isaac3/lib/python3.12/site-packages/torch/nn/modules/module.py", line 1790, in _call_impl
+    return forward_call(*args, **kwargs)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/daisy/.cache/simtoolreal-spec/wt-17/rl_games/rl_games/common/layers/recurrent.py", line 54, in forward
+    out, states = self.rnn(input[start_idx:end_idx], states)
+                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/daisy/.venvs/isaac3/lib/python3.12/site-packages/torch/nn/modules/module.py", line 1779, in _wrapped_call_impl
+    return self._call_impl(*args, **kwargs)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/daisy/.venvs/isaac3/lib/python3.12/site-packages/torch/nn/modules/module.py", line 1790, in _call_impl
+    return forward_call(*args, **kwargs)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/daisy/.venvs/isaac3/lib/python3.12/site-packages/torch/nn/modules/rnn.py", line 1169, in forward
+    result = _VF.lstm(
+             ^^^^^^^^^
+torch.OutOfMemoryError: CUDA out of memory. Tried to allocate 102.00 MiB. GPU 0 has a total capacity of 23.53 GiB of which 145.06 MiB is free. Process 34914 has 18.66 MiB memory in use. Including non-PyTorch memory, this process has 21.35 GiB memory in use. Of the allocated memory 4.71 GiB is allocated by PyTorch, and 108.59 MiB is reserved by PyTorch but unallocated. If reserved but unallocated memory is large try setting PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True to avoid fragmentation.  See documentation for Memory Management  (https://docs.pytorch.org/docs/stable/notes/cuda.html#optimizing-memory-usage-with-pytorch-cuda-alloc-conf)

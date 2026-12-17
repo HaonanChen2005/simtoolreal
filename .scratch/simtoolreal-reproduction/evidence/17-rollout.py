@@ -22,6 +22,7 @@ from isaacsimenvs.utils.rlgames_utils import EnvStatsAlgoObserver, register_rlga
 
 class ProbeScene(ResetOnlyScene):
     """Exercise RNN resets and continued episodes at a deterministic Gym boundary."""
+    mask = "sparse"
 
     def step(self, actions):
         self._frame_counter += 1
@@ -34,6 +35,10 @@ class ProbeScene(ResetOnlyScene):
         reward = actions[:, 0].clone()
         terminal = (row % 11 == 2) & (n == 6)
         timeout = (row % 7 == 1) & (n == 11)
+        if self.mask == "dense":
+            terminal = row % 17 == n % 17
+        elif self.mask == "none":
+            timeout = terminal = row < 0
         return obs, reward, terminal, timeout, {}
 
 
@@ -46,6 +51,7 @@ def gradients(agent, batch):
     shuffle_batch(batch, agent.seq_length)
     agent.set_train()
     agent.prepare_dataset(batch)
+    torch.cuda.empty_cache()
     peaks = {}
     for name, network, work in (
         ("critic", agent.central_value_net, agent.central_value_net.train_critic),
@@ -68,6 +74,11 @@ def gradients(agent, batch):
         peaks[name + "_grads"] = {k: digest(v.grad) for k, v in network.model.named_parameters() if v.grad is not None}
         peaks[name + "_stats"] = {k: digest(v) for k, v in network.model.named_buffers()}
         print(name, "peak MiB", peak / 2**20, "reserved", reserved / 2**20)
+        if name == "critic" and agent.config.get("release_rollout_storage"):
+            network.dataset.update_values_dict(None)
+            batch.pop("states")
+            del data
+            torch.cuda.empty_cache()
     return peaks
 
 
@@ -103,7 +114,7 @@ def repeat_sampling(agent):
     return {"retained": retained, "sha256": checks, "cuda": records}
 
 
-def sample(directory, check_gradients, repeat):
+def sample(directory, check_gradients, repeat, mask):
     cfg = load_config()
     params = OmegaConf.to_container(cfg.agent, resolve=True)
     assert isinstance(params, dict)
@@ -112,6 +123,7 @@ def sample(directory, check_gradients, repeat):
     assert train["minibatch_size"] == train["central_value_config"]["minibatch_size"] == 98304
     train.update(train_dir=str(directory))
     scene = ProbeScene(cfg)  # ty: ignore[abstract-class-instantiation]  # Lab allows reset/step overrides.
+    scene.mask = mask
     register_rlgames_env(scene, "cuda:0", 10, 1, name="probe")
     runner = Runner(StopBeforeUpdate())
     runner.load(params)
@@ -146,6 +158,10 @@ def sample(directory, check_gradients, repeat):
     result = {"retained_bytes": sampled, "peak_bytes": peak, "sha256": checks}
     del batch
     if check_gradients:
+        if train.get("release_rollout_storage"):
+            del extra
+            agent.experience_buffer = None
+            agent.mb_rnn_states = None
         result["backward"] = gradients(agent, replay)
     agent.writer.close()
     return result
@@ -158,9 +174,10 @@ if __name__ == "__main__":
     parser.add_argument("--gradients", action="store_true")
     parser.add_argument("--gradient-reference", type=Path)
     parser.add_argument("--repeat", action="store_true")
+    parser.add_argument("--mask", choices=["sparse", "dense", "none"], default="sparse")
     args = parser.parse_args()
     with TemporaryDirectory(dir=args.output.parent) as tmp:
-        result = sample(tmp, args.gradients, args.repeat)
+        result = sample(tmp, args.gradients, args.repeat, args.mask)
     args.output.write_text(json.dumps(result, indent=2) + "\n")
     if args.repeat:
         print("Two full data windows retained", result["retained"], "digests", len(result["sha256"]))
@@ -182,5 +199,7 @@ if __name__ == "__main__":
         for key in ("actor_grads", "critic_grads", "actor_stats", "critic_stats"):
             assert result["backward"][key] == baseline[key], f"changed {key}"
         print("Matched gradients and normalization buffers before the optimizer step")
+    if args.gradients and args.mask == "dense":
+        assert result["backward"]["actor"] < 4.7 * 1024**3, "failed hardware headroom at e43"
     if args.gradients:
         assert max(result["backward"][x] for x in ("actor", "critic")) < 7 * 1024**3, "over the GPU budget"
