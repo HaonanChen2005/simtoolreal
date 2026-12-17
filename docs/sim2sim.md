@@ -21,7 +21,7 @@ scripts/ros2_offline.sh .scratch/simtoolreal-reproduction/evidence/23-audit.py \
     "$WORK/deployment" > "$WORK/audit.json"
 ```
 
-- 启动器只传递调用方已有的 `OMNI_KIT_ACCEPT_EULA`。不继承系统 Humble 和其他 ROS 工作区的路径。离线资产根目录默认为 `/tmp/https/omniverse-content-production.s3-us-west-2.amazonaws.com/Assets/Isaac/6.2`。也可用 `ISAACSIM_ASSET_ROOT` 指向本机完整的 6.2 资产目录。需要其中的 `Isaac/IsaacLab/Environments/Grid/default_ground_plane_checker_v1` 和两个材质文件。CPU 预检核对文件并记录散列，不启动 Kit。
+- 启动器沿用调用方的 `OMNI_KIT_ACCEPT_EULA`。本机使用任务 13 已确认的许可，在运行前设置 `export OMNI_KIT_ACCEPT_EULA=YES`。不继承系统 Humble 和其他 ROS 工作区的路径。离线资产根目录默认为 `/tmp/https/omniverse-content-production.s3-us-west-2.amazonaws.com/Assets/Isaac/6.2`。也可用 `ISAACSIM_ASSET_ROOT` 指向本机完整的 6.2 资产目录。需要其中的 `Isaac/IsaacLab/Environments/Grid/default_ground_plane_checker_v1` 和两个材质文件。CPU 预检核对文件并记录散列，不启动 Kit。
 - 正常部署用 `read_frozen_policy` 核对选模记录、训练身份、机器人、数据集、配置和权重。只能使用冻结副本。若只做训练阶段诊断，将上面的 `SOURCE` 改为下方数组，使用独立的新目录。`TRAIN` 指向原训练运行，`CHECKPOINT` 指向与训练日志散列一致的存档。保留原件。
 
 ```bash
