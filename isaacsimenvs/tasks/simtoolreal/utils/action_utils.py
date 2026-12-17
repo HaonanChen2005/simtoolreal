@@ -6,6 +6,8 @@ import math
 
 import torch
 
+from simtoolreal_shared.joint_control import joint_targets
+
 
 def sample_log_uniform(lo_hi: tuple[float, float], n: int) -> torch.Tensor:
     """Log-uniform sample on CPU (caller moves to device)."""
@@ -28,12 +30,11 @@ def apply_action_pipeline(env, actions: torch.Tensor) -> None:
     act_cfg = env.cfg.action
     dt = env.step_dt  # policy step (= decimation * sim.dt = 1/60 s)
 
-    actions = actions.clone().to(env.device)
+    if actions.shape != env._cur_targets.shape:
+        raise ValueError(f"Expected action shape {env._cur_targets.shape}, got {actions.shape}")
+    actions = actions.to(env.device)
 
-    # Canonical policy order -> Lab parser order.
-    actions = actions[:, env._perm_canon_to_lab]
-
-    # Action delay.
+    # Keep the delay queue in policy order.
     if dr.use_action_delay and dr.action_delay_max > 0:
         episode_start = (env.episode_length_buf == 0) & (env._successes == 0)
         if episode_start.any():
@@ -47,32 +48,16 @@ def apply_action_pipeline(env, actions: torch.Tensor) -> None:
             torch.arange(env.num_envs, device=env.device), delay_idx
         ]
 
-    # Arm: velocity-delta accumulator.
-    arm_action = actions[:, env._arm_joint_ids]
-    prev_arm = env._prev_targets[:, env._arm_joint_ids]
-    arm_raw = prev_arm + act_cfg.dof_speed_scale * dt * arm_action
-    arm_raw = torch.clamp(arm_raw, env._arm_lower, env._arm_upper)
-    arm_smoothed = (
-        act_cfg.arm_moving_average * arm_raw
-        + (1.0 - act_cfg.arm_moving_average) * prev_arm
+    targets = joint_targets(
+        actions, env._prev_targets[:, env._perm_lab_to_canon],
+        lower=env._joint_lower_canon, upper=env._joint_upper_canon,
+        arm_count=len(env.robot_profile.arm_names), dt=dt,
+        dof_speed_scale=act_cfg.dof_speed_scale,
+        arm_moving_average=act_cfg.arm_moving_average,
+        hand_moving_average=act_cfg.hand_moving_average,
     )
-    arm_smoothed = torch.clamp(arm_smoothed, env._arm_lower, env._arm_upper)
-
-    # Hand: absolute [-1, 1] scale.
-    hand_action = actions[:, env._hand_joint_ids]
-    hand_raw = env._hand_lower + 0.5 * (hand_action + 1.0) * (
-        env._hand_upper - env._hand_lower
-    )
-    hand_smoothed = (
-        act_cfg.hand_moving_average * hand_raw
-        + (1.0 - act_cfg.hand_moving_average) * env._prev_targets[:, env._hand_joint_ids]
-    )
-    hand_smoothed = torch.clamp(hand_smoothed, env._hand_lower, env._hand_upper)
-
-    # Write Lab-order targets and cache them for the next step.
-    env._cur_targets[:, env._arm_joint_ids] = arm_smoothed
-    env._cur_targets[:, env._hand_joint_ids] = hand_smoothed
-    env._prev_targets = env._cur_targets.clone()
+    env._cur_targets[:] = targets[:, env._perm_canon_to_lab]
+    env._prev_targets.copy_(env._cur_targets)
 
 
 def apply_wrench_dr(env) -> None:

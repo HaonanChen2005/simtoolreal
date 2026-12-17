@@ -3,7 +3,7 @@
 # -----------------------------------------------------------------------------
 decimation: 2
 episode_length_s: 10.0
-action_space: 29
+action_space: 29  # derived from assets.robot_profile at environment construction
 # observation_space / state_space are computed in SimToolRealEnv.__init__ from
 # obs.obs_list / obs.state_list (see Phase D). Configclass defaults (140/162)
 # act only as transient placeholders before __init__ overwrites them.
@@ -39,6 +39,9 @@ scene:
 # 3) assets — URDFs, procedural-generation knobs, static per-material frictions
 # -----------------------------------------------------------------------------
 assets:
+  robot_profile: "kuka-sharpa"  # or m6s-wuji with the issue 11 USD and adjacent model.json
+  m6s_usd: ""
+  m6s_base_pos: [-0.6, 0.0, 0.0]
   robot_urdf: "assets/urdf/kuka_sharpa_description/iiwa14_left_sharpa_adjusted_restricted.urdf"
   table_urdf: "assets/urdf/table_narrow.urdf"
 

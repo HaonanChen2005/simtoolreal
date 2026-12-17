@@ -36,6 +36,8 @@ from isaaclab.utils import configclass
 from isaaclab_physx.physics import PhysxCfg
 from isaaclab_visualizers.kit import KitVisualizerCfg
 
+from simtoolreal_shared.robot_profile import KUKA_URDF
+
 # ----------------------------------------------------------------------------
 # scene — kept as plain InteractiveSceneCfg (num_envs + layout knobs only).
 # Isaac Lab's InteractiveScene._add_entities_from_cfg iterates every field
@@ -52,9 +54,11 @@ from isaaclab_visualizers.kit import KitVisualizerCfg
 
 @configclass
 class AssetsCfg:
-    robot_urdf: str = (
-        "assets/urdf/kuka_sharpa_description/iiwa14_left_sharpa_adjusted_restricted.urdf"
-    )
+    robot_profile: str = "kuka-sharpa"
+    robot_urdf: str = KUKA_URDF
+    m6s_usd: str = ""
+    # Temporary assembly placement for the control check. Keep the base clear of the table.
+    m6s_base_pos: tuple[float, float, float] = (-0.6, 0.0, 0.0)
     table_urdf: str = "assets/urdf/table_narrow.urdf"
     # Per-env scale ranges applied to the table mesh at scene-build time.
     # Sampled independently per env: sx ~ U(table_scale_range_x), sy ~ U(table_scale_range_y).
