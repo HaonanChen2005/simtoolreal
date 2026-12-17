@@ -44,7 +44,7 @@
 1. [原采样循环](../../../rl_games/rl_games/common/a2c_common.py)在每个策略步额外复制 Actor 的两个 LSTM 状态，仅在非独立价值网络计算重用样本时才需要这份副本。非对称 Critic 的 `get_values` 直接使用仿真状态。保留 Actor 的实时状态和每段序列起点，去掉未使用的副本。对照 $24{,}576$ 行、16 步和一次 Leader 重用，原始与重用行、回报、动作及首末 LSTM 状态共 25 个摘要逐一相同。采样结束后的附加常驻分配由 $3{,}849{,}879{,}552$ 降至 $628{,}654{,}080$ 字节，恰好节省 $2\times16\times24{,}576\times1{,}024\times4=3\,\mathrm{GiB}$。
 2. 数据重排后释放不再用的展平数组。两张网络启用[激活重算](../../../rl_games/rl_games/algos_torch/network_builder.py)。反向传播时按原有序列边界重算 LSTM 和 MLP 所需的中间量。输入归一化留在重算范围外。仅在此进程为 PyTorch 分配器设置 `expandable_segments:True`。使用 $163{,}840$ 行的真实末批大小执行前向和反向，拦截优化器写入。对照组已经去掉第 1 项副本。Critic 的 PyTorch 峰值由 $6{,}921$ 降至 $4{,}710\,\mathrm{MiB}$，Actor 由 $8{,}428$ 降至 $5{,}593\,\mathrm{MiB}$。31 个参数梯度和 12 个归一化缓冲区的内容逐一相同。此检查不包含物理场景或后续 Adam 状态。
 3. 每轮重用结束后释放采样工作区，下一轮只重建工作区，不复位真实回合或 LSTM。保留用于日志的奖励。Critic 更新完成后释放独占的状态行。用两轮连续采样在更新前核对全部小批量和 LSTM 终态，共 148 项摘要相同。此前每轮采样结束后占用 $2{,}033{,}406{,}464$ 和 $2{,}134{,}528{,}512$ 字节。调整后为 $1{,}238{,}716{,}928$ 和 $1{,}339{,}838{,}976$ 字节。两轮各减少约 $758\,\mathrm{MiB}$。没有拆分小批量、更改梯度归约或减少 Adam 更新次数。
-4. [训练错误检查](../../../isaacsimenvs/utils/training_run.py)订阅 Kit 的 PhysX 错误。创建场景后、每个策略步返回后和参数更新前都会检查。初次出错即拒绝相关采样。通过 [Kit 的日志入口](../../../isaacsimenvs/tests/test_physx_training_guard.py)重放首个错误，普通警告没有中止，分配失败则在更新前抛出异常。错误一旦出现就不能继续使用本次回合状态。
+4. 第二次启动的 [训练错误检查](../../../isaacsimenvs/utils/training_run.py)采用 Python 回调订阅 Kit 的 PhysX 错误。创建场景后、每个策略步返回后和参数更新前都会检查。初次出错即拒绝相关采样。通过 [当时的 Kit 诊断日志](/home/daisy/Desktop/simtoolreal-integration/outputs/spec-tickets/17/physics-guard-final.log)核对首个重放错误，普通警告没有中止，分配失败则在更新前抛出异常。错误一旦出现就不能继续使用本次回合状态。
 5. [首轮 USD 归档](/home/daisy/Desktop/simtoolreal-integration/outputs/spec-tickets/17/m6s-20261218-01-monitor/baked-tools.tar)含工具、目标和桌面共 14,406 个 USD 文件。[逐字节检查](/home/daisy/Desktop/simtoolreal-integration/outputs/spec-tickets/17/m6s-20261218-01-monitor/baked-verified.txt)未见缺失或差异，11,804 个引用均在包内解析。[重试入口](../../../isaacsimenvs/tasks/simtoolreal/m6s/training_tools.py)先用原种子重建全部程序化 URDF，用排好序的名称及源文件散列清单和归档字节计算联合 SHA-256。通过后按当前生成器的打乱顺序装载工具和目标。桌面仍走原版转换。[检查](../../../isaacsimenvs/tests/test_m6s_training_pool.py)覆盖全部 1,200 对工具和目标。一份 URDF 改变即拒绝复用。
 
 ## 第二次启动
@@ -52,6 +52,27 @@
 2026-12-18 02:06:35（台北时间），从 `efdd18b1a217f68a3970354bc4f338592dc009f4` 启动 [m6s-20261218-02](/home/daisy/Desktop/simtoolreal-integration/outputs/spec-tickets/17/m6s-20261218-02/run.json)。使用新的离线 W&B 标识和输出目录，从零初始化，没有恢复失败运行的权重。对照[第二次配置](/home/daisy/Desktop/simtoolreal-integration/outputs/spec-tickets/17/m6s-20261218-02/resolved.yaml)，除缓存路径及其校验值、两个激活重算开关、工作区释放开关和输出路径外，各项与首轮一致。保留原来的 125 个机器人碰撞体、目标刚体、PhysX 接触缓冲区和所有初始随机化配置。
 
 [第二次场景日志](/home/daisy/Desktop/simtoolreal-integration/outputs/spec-tickets/17/m6s-20261218-02-monitor/console.log)显示全部 1,200 对工具与目标的验证和读取在场景启动后 $3.01\,\mathrm s$ 完成。实际创建 24,576 个环境用时 $99.21\,\mathrm s$。用本次 Hydra 快照复查 18 的 12 项 CPU 控制测试，另有 6 项 Wuji 部署测试和原版 KUKA 推理通过。
+
+### 已验证的第 10 轮存档
+
+[第 10 轮核对结果](17-epoch10.json)使用[独立副本](/home/daisy/Desktop/simtoolreal-integration/outputs/spec-tickets/17/m6s-20261218-02/verified/epoch-000010-best/m6s-20261218-02/0_m6s_wuji_sapg/nn/0_m6s_wuji_sapg.pth)。存档 SHA-256 为 `6ec31d6297f39b944e0e7fda4367a38e42c9a2c3585040095eb434fddabf1dc1`。[只读目录](/home/daisy/Desktop/simtoolreal-integration/outputs/spec-tickets/17/m6s-20261218-02/verified/epoch-000010-best/m6s-20261218-02)保存了原始配置、实际解析参数、启动清单、逐轮及存档记录的对应前缀。9 项文件散列全部相同。使用组号 0 的部署播放器，两张网络读入后返回有限的 $(1,27)$ 动作和 $(1,1)$ 价值。存档中的原始输入分别为 $(24{,}576,135)$ 和 $(24{,}576,157)$，包含组号。
+
+- 第 10 轮平均训练奖励为 $-2.29258$。轮初日志横轴为 $3{,}538{,}944$。权重和记录中的轮末步数均为 $3{,}932{,}160$。课程计数为 160 步，已完成回合的上次到达数总和为 0，容差仍为 $0.075\,\mathrm m$。
+- [状态检查](17-tensorboard.txt)中，Actor 的 20 组 Adam 参数都执行了 79 次更新。Critic 的 11 组都执行了 80 次。Actor 的混合精度缩放值为 $32{,}768$，增长计数为 63。这与第 3 轮跳过一次非有限梯度更新的情形一致。原始日志没有直接记录跳过指令。
+- 第 3 轮，TensorBoard 在 `auxiliary_stats/off_on_grad_similarity` 中报告一次非有限值。该辅助统计使用梯度日志计算，没有作为奖励或损失输入。其余记录的标量有限。原始警告保留，没有用零替换。
+
+### 第 32 轮物理求解失败
+
+[按轮记录](17-attempt02-epochs.jsonl)有 31 个完整轮次，共 $12{,}189{,}696$ 次交互。第 1 轮尚无已结束回合，奖励为空。第 31 轮平均奖励为 $-20.94691$，容差仍为 $0.075\,\mathrm m$。[故障摘录](17-attempt02.txt)显示该轮记录完成后，在下一轮采样期间，PhysX 申请 $48\,\mathrm{MiB}$ 失败。未记录第 32 轮。第 11 至 31 轮的原始记录保留供复查。可恢复的最后一次写盘是第 10 轮。
+
+- [资源审计](17-attempt02.json)显示显存采样峰值为整卡 $24{,}020\,\mathrm{MiB}$、训练进程 $21{,}932\,\mathrm{MiB}$，最低可用 $72\,\mathrm{MiB}$。主进程常驻内存峰值约 $43.47\,\mathrm{GiB}$，主机最低可用 $6.91\,\mathrm{GiB}$。作用域峰值 $43.05\,\mathrm{GiB}$，低于该次 $44.90\,\mathrm{GiB}$ 上限。没有发生主机内存耗尽事件。
+- 第二次启动使用的 Kit 日志回调在受控错误重放中通过。实测失败时，主线程停在 `futex_wait_queue`，没有再返回策略步。无法从日志区分驱动等待与回调等待。先核对用户名下的进程号、工作目录、解释器、进程组、运行标识和第 31 轮记录。超过 60 秒仍无进展，只向这个失效进程发送 SIGINT。13 秒后没有退出，再向同一进程发送 SIGTERM。退出状态 143。[处置日志](/home/daisy/Desktop/simtoolreal-integration/outputs/spec-tickets/17/m6s-20261218-02-monitor/failed-teardown.log)
+- [TensorBoard 对照](17-tensorboard.txt)的 31 条轮次和 30 条回合奖励均与逐轮记录相符。离线 W&B 中有 2,451 条历史记录和 39 条系统统计，训练标识及散列一致。程序被终止后，W&B 没有正常退出记录。其 31 个轮次的三项损失和 KL 都与 TensorBoard 相符，回合奖励只保留到第 30 轮。第 31 轮以本地记录为准。
+- 此后，[错误检查](../../../isaacsimenvs/utils/training_run.py)直接读取当前作业的控制台输出，不再从物理工作线程回调 Python。警告允许通过。初始化、每一步结束和更新前都检查 PhysX 错误。用两次原始错误中的片段检查跨写入边界的读取和错误锁存。
+
+![首次启动和第二次启动的主机内存及整卡与进程显存](17-resources.png)
+
+由[绘图程序](17-resources.py)读取两次各自的 `resources.csv`。横轴起点和量程按各次启动计算。图中常驻内存和作用域内存按不同口径统计。虚线是整个作用域上限。
 
 ## 运行和复查
 
@@ -116,4 +137,31 @@ flock /tmp/simtoolreal-spec-gpu.lock scripts/isaac3.sh "$evidence/17-rollout.py"
   --gradients --gradient-reference "$out/gradient-initial.json"
 flock /tmp/simtoolreal-spec-gpu.lock scripts/isaac3.sh "$evidence/17-rollout.py" \
   --output "$check_dir/two-windows.json" --repeat --reference "$out/live-original.json"
+```
+
+### 完整恢复与显式暂停
+
+[独立核验命令](17-save.py)从训练日志选择写出过的指定版本。若该版本的文件已被后续最佳或最近存档替换，须提供同一 SHA-256 的 `--source` 副本。核验程序禁止覆盖原有只读副本。以下选用第二次启动的第 10 轮。已保存该目录时，只需运行校验。
+
+```bash
+parent_run="$out/m6s-20261218-02"
+parent="$parent_run/verified/epoch-000010-best/m6s-20261218-02"
+checkpoint="$parent/0_m6s_wuji_sapg/nn/0_m6s_wuji_sapg.pth"
+(cd "$parent" && sha256sum -c SHA256SUMS)
+```
+
+恢复使用原项目的 `--checkpoint_load_mode resume`，不会只载入 Actor。训练器比较存档和新进程中模型、归一化状态、两个优化器、课程、混合精度缩放器和计数器的 SHA-256。配置仍以原上限为准。重新构建的场景从新回合开始，初始观测重新获取，LSTM 和未结束的回合奖励清零。保留已经结束的回合统计与课程进度。没有恢复故障前的物理场景、部分动作序列或随机数状态。
+
+```bash
+run="$out/m6s-20261218-03"
+mkdir -m700 -- "$run-tmp"
+export TMPDIR="$run-tmp"
+flock /tmp/simtoolreal-spec-gpu.lock python3 "$evidence/17-monitor.py" "$asset" "$run" --resume "$checkpoint"
+```
+
+单卡评估需要交出显卡时，在另一终端手动请求当前运行于下一次计划中的最近存档后暂停。文件内容必须与运行目录名相同。没有请求时不会暂停。该轮所有常规存档写完后，训练器读回本轮 `last/model.pth`，核对散列、运行标识、轮次、交互数和课程状态。核对通过才写 `pause.jsonl` 并将请求移到 `pause-accepted`。失败则延后，不改变训练上限。
+
+```bash
+run="$HOME/Desktop/simtoolreal-integration/outputs/spec-tickets/17/m6s-20261218-03"
+printf '%s\n' "$(basename "$run")" > "$run/pause-after-rolling"
 ```
