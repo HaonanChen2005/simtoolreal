@@ -6,6 +6,9 @@
   "lift_frame": 300,
   "first_rgb_file": "frame_0000.png",
   "first_rgb_sha256": "0b2a402f2ddf8ef2627433a0334e5a62aaf7755e8c53044bf4d32974c5adf282",
+  "parts_method": "grasp_band",
+  "grip_band_xy": [[268, 192], [282, 408]],
+  "parts_annotation": "The first orbit view grip anchors map into the fingers around the black arc in B reprojections of raw frames 100, 130 and 160. Clip the SAM 2 grip to their metric interval; the endpoints are approximate under hand occlusion.",
   "handle": [[269, 268, 1], [317, 131, 0]],
   "head": [[383, 286, 1], [269, 268, 0]],
   "orbit_first_rgb_sha256": "fe249a4dd45dff8da9c1960fcf61f65e0087ed9779470495690c2e9597e9da51"

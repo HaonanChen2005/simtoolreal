@@ -312,8 +312,18 @@ def render(tools: Path, reconstruction: Path, out: Path):
             "radius_scale": config.orbit_radius_scale,
             "depth_unit": "mm",
             "poses": "T_W_C",
+            "inputs_sha256": orbit_input_digests(out, names),
         },
     )
+
+
+def orbit_input_digests(orbit: Path, names: list[str]) -> dict[str, str]:
+    files = [
+        "cam_K.txt",
+        "cam_poses.npy",
+        *(f"{folder}/{name}" for name in names for folder in ("rgb", "depth")),
+    ]
+    return {name: sha256(orbit / name) for name in files}
 
 
 def check_orbit(orbit: Path):
@@ -334,6 +344,11 @@ def check_orbit(orbit: Path):
         )
     ):
         raise ValueError(f"Inconsistent orbit camera or frame IDs in {orbit}")
+    record = orbit / "orbit.json"
+    if record.is_file():
+        hashes = json.loads(record.read_text()).get("inputs_sha256")
+        if hashes is not None and hashes != orbit_input_digests(orbit, names):
+            raise ValueError(f"Changed orbit RGB-D or camera inputs: {orbit}")
     return names, K, poses
 
 
@@ -390,26 +405,42 @@ def supported_handle_points(orbit: Path, masks: Path, samples: np.ndarray):
     return samples[supported]
 
 
+def orbit_anchor_points(
+    seed_depth: Path, mask_path: Path, K: np.ndarray, pose: np.ndarray, points_xy
+) -> np.ndarray:
+    """Backproject two annotated pixels supported by the first-view mask."""
+    with Image.open(seed_depth) as image:
+        depth = np.asarray(image)
+    with Image.open(mask_path) as image:
+        mask = np.asarray(image.convert("L")) > 0
+    if len(points_xy) != 2 or depth.shape != mask.shape:
+        raise ValueError("Expected two anchors on the first orbit mask")
+    seeds = np.zeros_like(mask)
+    centers = []
+    for x, y in points_xy:
+        if not (0 <= x < depth.shape[1] and 0 <= y < depth.shape[0]):
+            raise ValueError(f"Anchor outside the first orbit frame: {(x, y)}")
+        if not mask[y, x] or not 0 < depth[y, x] < 10_000:
+            raise ValueError(f"Anchor lacks foreground depth: {(x, y)}")
+        seeds[y, x] = True
+        centers.append(backproject(depth, seeds, K, pose)[0])
+        seeds[y, x] = False
+    return np.asarray(centers)
+
+
 def split_orbit_parts(orbit: Path, foreground: Path, out: Path, prompts: dict) -> None:
     """Split a continuous tool into two regions using an annotated metric plane."""
     names, K, poses = check_orbit(orbit)
     frame = names[0]
     seed_depth = orbit / "depth" / frame
-    with Image.open(seed_depth) as image:
-        depth = np.asarray(image)
-    with Image.open(foreground / frame) as image:
-        mask = np.asarray(image.convert("L")) > 0
-
     part_names = ("handle", "head")
-    seeds = np.zeros_like(mask)
-    centers = []
-    for part in part_names:
-        x, y, label = prompts[part][0]
-        if label != 1 or not mask[y, x] or not 0 < depth[y, x] < 10_000:
-            raise ValueError(f"No valid foreground depth for the {part} seed")
-        seeds[y, x] = True
-        centers.append(backproject(depth, seeds, K, poses[0])[0])
-        seeds[y, x] = False
+    centers = orbit_anchor_points(
+        seed_depth,
+        foreground / frame,
+        K,
+        poses[0],
+        [prompts[p][0][:2] for p in part_names],
+    )
     handle, head = centers
     axis = head - handle
     length = np.linalg.norm(axis)
@@ -454,6 +485,63 @@ def split_orbit_parts(orbit: Path, foreground: Path, out: Path, prompts: dict) -
         )
 
 
+def trim_grip_band(
+    orbit: Path, raw_handle: Path, raw_head: Path, out: Path, prompts: dict
+):
+    """Keep the observed grip interval and remove raw grip leakage from the head."""
+    names, K, poses = check_orbit(orbit)
+    frame = names[0]
+    seed_depth = orbit / "depth" / frame
+    limits_xy = prompts["grip_band_xy"]
+    first, last = orbit_anchor_points(
+        seed_depth, raw_handle / frame, K, poses[0], limits_xy
+    )
+    span = float(np.linalg.norm(last - first))
+    if span < 1e-3:
+        raise ValueError("Grip limits must define a distinct interval")
+    along_grip = (last - first) / span
+
+    handle_dir, head_dir = out / "handle_masks", out / "head_masks"
+    for folder in (handle_dir, head_dir):
+        folder.mkdir()
+    for name, (depth, grip, K, pose) in zip(names, _part_views(orbit, raw_handle)):
+        with Image.open(raw_head / name) as image:
+            head = np.asarray(image.convert("L")) > 0
+        valid = (0 < depth) & (depth < 10_000)
+        in_grip = grip & valid
+        distance = (backproject(depth, in_grip, K, pose) - first) @ along_grip
+        selected = np.zeros(depth.shape, dtype=bool)
+        selected[in_grip] = (0 <= distance) & (distance <= span)
+        Image.fromarray(selected.astype(np.uint8) * 255).save(handle_dir / name)
+        Image.fromarray(((head & valid) & ~grip).astype(np.uint8) * 255).save(
+            head_dir / name
+        )
+
+    record = {
+        "method": "grasp_band",
+        "frame": frame,
+        "position_unit": "m",
+        "orbit_sha256": sha256(orbit / "orbit.json"),
+        "seed_depth_sha256": sha256(seed_depth),
+        "raw_handle_segment_sha256": sha256(raw_handle / "segment.json"),
+        "raw_head_segment_sha256": sha256(raw_head / "segment.json"),
+        "grip_band_xy": limits_xy,
+        "limit_points_W_m": [first.tolist(), last.tolist()],
+        "normal_W_from_first_limit": along_grip.tolist(),
+        "limit_distance_m": span,
+        "annotation": prompts["parts_annotation"],
+    }
+    for part, folder in (("handle", handle_dir), ("head", head_dir)):
+        _write_json(
+            folder / "segment.json",
+            {
+                **record,
+                "points_xy_label": prompts[part],
+                "sha256": check_masks(orbit, folder),
+            },
+        )
+
+
 def process_parts(tools: Path, work: Path, out: Path, prompts: dict):
     """Compute the handle frame without the interactive Viser display loop."""
     import trimesh
@@ -477,6 +565,11 @@ def process_parts(tools: Path, work: Path, out: Path, prompts: dict):
         foreground_points = [prompts[part][0] for part in ("handle", "head")]
         segment(tools, orbit, foreground, foreground_points)
         split_orbit_parts(orbit, foreground, out, prompts)
+    elif parts_method == "grasp_band":
+        raw_handle, raw_head = out / "raw_handle_masks", out / "raw_head_masks"
+        segment(tools, orbit, raw_handle, prompts["handle"])
+        segment(tools, orbit, raw_head, prompts["head"])
+        trim_grip_band(orbit, raw_handle, raw_head, out, prompts)
     elif parts_method == "sam2":
         segment(tools, orbit, handle_dir, prompts["handle"])
         segment(tools, orbit, head_dir, prompts["head"])
@@ -547,6 +640,8 @@ def process_parts(tools: Path, work: Path, out: Path, prompts: dict):
             "handle_points": len(handle),
             "head_points": len(head),
             "parts_method": parts_method,
+            "orbit_record_sha256": sha256(orbit / "orbit.json"),
+            "orbit_inputs_sha256": orbit_input_digests(orbit, names),
             "head_center_W_m": tip.tolist(),
             "mesh_sha256": sha256(exported),
             "collision_parts": parts,

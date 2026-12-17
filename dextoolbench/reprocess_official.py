@@ -15,7 +15,11 @@ from PIL import Image
 
 from dextoolbench.data_paths import OFFICIAL_DATA, REPO, WORK_ROOT, check_output
 from dextoolbench.prepare_sources import TASKS, prepare_demo, sha256
-from dextoolbench.reconstruct_mesh import verify_object
+from dextoolbench.reconstruct_mesh import (
+    check_orbit,
+    orbit_input_digests,
+    verify_object,
+)
 from dextoolbench.target_trajectory import export_trajectory
 from dextoolbench.track_poses import (
     mesh_source_record,
@@ -96,15 +100,11 @@ def reuse_visual_steps(
     if not (root / "B/derived" / task / previous_version / "sources.json").is_file():
         raise FileNotFoundError(f"Missing prior version of {task}: {previous_version}")
     previous = prepare_demo(OFFICIAL_DATA, root, task, previous_version)
-    work = prepare_demo(OFFICIAL_DATA, root, task, version)
-    manifest = work / "sources.json"
+    work = previous.with_name(version)
     previous_manifest = previous / "sources.json"
-    if read_json(manifest)["sha256"] != read_json(previous_manifest)["sha256"]:
-        raise ValueError(f"RGB-D sources differ between {previous} and {work}")
-    if any(
-        (work / stage).exists() for stage in ("demo/masks", "reconstruction", "orbit")
-    ):
-        raise FileExistsError(f"Visual results already exist in {work}")
+    check_output(work, OFFICIAL_DATA)
+    if work.exists() or work.resolve() != work:
+        raise FileExistsError(f"Existing or linked visual results: {work}")
     segmentation = verify_object(previous / "demo")
     old_segmentation = previous / "demo/masks/segment.json"
     reconstruction = previous / "reconstruction/reconstruction.json"
@@ -126,10 +126,18 @@ def reuse_visual_steps(
             raise ValueError(
                 f"Orbit does not reference the earlier reconstruction: {previous}"
             )
+        names, _, _ = check_orbit(previous / "orbit")
+        orbit_hashes = orbit_input_digests(previous / "orbit", names)
         stages.append("orbit")
 
-    with TemporaryDirectory(dir=work) as temporary:
-        staged = Path(temporary)
+    with TemporaryDirectory(dir=work.parent) as temporary:
+        staged = prepare_demo(OFFICIAL_DATA, Path(temporary), task, version)
+        manifest = staged / "sources.json"
+        source = read_json(manifest)
+        if source["sha256"] != read_json(previous_manifest)["sha256"]:
+            raise ValueError(f"RGB-D sources differ between {previous} and {work}")
+        source["output"] = str(work)
+        manifest.write_text(json.dumps(source, indent=2, allow_nan=False) + "\n")
         for name in stages:
             original = previous / name
             if any(path.is_symlink() for path in (original, *original.rglob("*"))):
@@ -162,8 +170,21 @@ def reuse_visual_steps(
                 )
                 + "\n"
             )
-        for name in stages:
-            (staged / name).rename(work / name)
+        if "orbit" in stages:
+            if orbit_input_digests(staged / "orbit", names) != orbit_hashes:
+                raise ValueError(f"Orbit changed while copying: {previous}")
+            (staged / "orbit/orbit.json").write_text(
+                json.dumps(
+                    {
+                        **orbit,
+                        "inputs_sha256": orbit_hashes,
+                        "previous_orbit_sha256": sha256(previous / "orbit/orbit.json"),
+                    },
+                    indent=2,
+                )
+                + "\n"
+            )
+        staged.rename(work)
     return work
 
 

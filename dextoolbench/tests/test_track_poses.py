@@ -152,6 +152,16 @@ def test_two_demo_tracks_can_use_one_versioned_asset(reconstructed, tmp_path):
         tracking_inputs(other)
 
 
+def test_camera_tracking_accepts_an_independent_handle_frame(reconstructed):
+    from dextoolbench.track_poses import tracking_inputs
+
+    path = reconstructed / "mesh/grasp_box.json"
+    box = json.loads(path.read_text())
+    del box["reference_urdf"]
+    path.write_text(json.dumps(box))
+    assert tracking_inputs(reconstructed)["tool_frame"] == "H"
+
+
 @pytest.mark.parametrize(
     ("relative", "key", "wrong"),
     [

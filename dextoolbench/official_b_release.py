@@ -7,9 +7,8 @@ import hashlib
 import json
 import subprocess
 import xml.etree.ElementTree as ET
-import zlib
 from pathlib import Path
-from zipfile import BadZipFile, ZipFile
+from zipfile import ZipFile
 
 import numpy as np
 from scipy.spatial.transform import Rotation
@@ -22,7 +21,9 @@ from dextoolbench.data_paths import (
     check_output,
 )
 from dextoolbench.eval_inputs import resolve_inputs
+from dextoolbench.official_archive import ARCHIVE_ERRORS, official_members
 from dextoolbench.prepare_sources import TASKS, sha256
+from dextoolbench.reconstruct_mesh import check_orbit, orbit_input_digests
 from dextoolbench.reprocess_official import (
     DEFAULT_VERSION,
     HAMMER,
@@ -155,15 +156,14 @@ def verify_official_raw(task: str, source: dict) -> tuple[Path, bytes]:
     official_poses = official_data / "poses.json"
     archive = OFFICIAL_ARCHIVES / "dextoolbench/data" / f"{task}.zip"
     with ZipFile(archive) as zipped:
+        members = official_members(zipped, official_data.name)
         for name, digest in source["sha256"].items():
-            archived = hashlib.sha256(
-                zipped.read(f"{official_data.name}/{name}")
-            ).hexdigest()
+            archived = hashlib.sha256(zipped.read(members[name])).hexdigest()
             if archived != digest or sha256(official_data / name) != digest:
                 raise ValueError(
                     f"Official archive or extracted source changed: {task}/{name}"
                 )
-        reference_bytes = zipped.read(f"{official_data.name}/poses.json")
+        reference_bytes = zipped.read(members["poses.json"])
         if official_poses.read_bytes() != reference_bytes:
             raise ValueError(
                 f"Official reference poses differ from archive: {official_poses}"
@@ -255,10 +255,14 @@ def verify_task(root: Path, work: Path, task: str, track: Path, path: Path) -> d
     if replay_hashes is None:
         replay_check = work / "tracking_checks" / f"{track.name}.json"
         proof = read_json(replay_check)
-        if proof["poses_sha256"] != run["poses_sha256"]:
-            raise ValueError(
-                f"Replay attestation references other poses: {replay_check}"
-            )
+        renderer_digest = proof["renderer_sha256"]
+        if (
+            proof["method"] != "re-rendered_and_compared"
+            or proof["poses_sha256"] != run["poses_sha256"]
+            or len(renderer_digest) != 64
+            or any(char not in "0123456789abcdef" for char in renderer_digest)
+        ):
+            raise ValueError(f"Inconsistent replay attestation: {replay_check}")
         replay_hashes = proof["replay_sha256"]
     if replay_digests(track, camera) != replay_hashes:
         raise ValueError(f"Replay differs from its recorded hashes: {track}")
@@ -281,6 +285,17 @@ def verify_task(root: Path, work: Path, task: str, track: Path, path: Path) -> d
         task, object_urdf=tool, grasp_box=grasp, trajectory_path=path, z_offset=0
     )
     box = read_json(grasp)
+    orbit = asset / "orbit"
+    orbit_record = orbit / "orbit.json"
+    if "orbit_inputs_sha256" in box:
+        names, _, _ = check_orbit(orbit)
+        if (
+            sha256(orbit_record) != box["orbit_record_sha256"]
+            or orbit_input_digests(orbit, names) != box["orbit_inputs_sha256"]
+        ):
+            raise ValueError(
+                f"Part geometry references different orbit inputs: {grasp}"
+            )
     reconstruction = asset / "reconstruction/reconstruction.json"
     official = resolve_inputs(task, z_offset=0)
     reference = np.asarray(json.loads(reference_bytes))
@@ -373,6 +388,7 @@ def verify_task(root: Path, work: Path, task: str, track: Path, path: Path) -> d
                 record(Path(part.path)) for part in evaluation.collision_meshes
             ],
             "grasp_box": record(grasp),
+            "orbit": record(orbit_record),
             "tracking_run": record(run_path),
             "tracking": record(poses_path),
             **({"replay_attestation": record(replay_check)} if replay_check else {}),
@@ -440,9 +456,7 @@ def audit(root: Path, tasks: list[str], version: str, versions: dict) -> dict:
             results[task] = verify_task(root, work, task, track, path)
         except (
             AssertionError,
-            BadZipFile,
-            zlib.error,
-            ValueError,
+            *ARCHIVE_ERRORS,
             OSError,
             KeyError,
             TypeError,

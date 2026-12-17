@@ -8,8 +8,7 @@ import hashlib
 import json
 import xml.etree.ElementTree as ET
 from pathlib import Path
-from zipfile import BadZipFile, ZipFile
-from zlib import error as ZlibError
+from zipfile import ZipFile
 
 import numpy as np
 from PIL import Image
@@ -22,6 +21,7 @@ from dextoolbench.data_paths import (
 )
 from dextoolbench.eval_inputs import InputFile, _pose, _tool_meshes, _vector
 from dextoolbench.mesh_geometry import OBJECT_BASE_SIZE_M
+from dextoolbench.official_archive import ARCHIVE_ERRORS, official_members
 from dextoolbench.prepare_sources import TASKS, inspect_demo, sha256
 
 ASSETS = REPO / "assets/urdf/dextoolbench"
@@ -33,20 +33,7 @@ def archive_digest(archive: Path, source: Path, expected_size: int) -> dict:
         raise ValueError(f"Unexpected ZIP size: {archive}")
     digests = {}
     with ZipFile(archive) as zipped:
-        for info in zipped.infolist():
-            if info.is_dir():
-                continue
-            parts = info.filename.split("/")
-            if (
-                len(parts) < 2
-                or parts[0] != source.name
-                or any(part in ("", ".", "..") for part in parts)
-                or "\\" in info.filename
-            ):
-                raise ValueError(f"Unexpected archive member: {info.filename}")
-            name = "/".join(parts[1:])
-            if name in digests:
-                raise ValueError(f"Duplicate archive member: {info.filename}")
+        for name, info in official_members(zipped, source.name).items():
             target = source / name
             if (
                 not target.is_file()
@@ -229,7 +216,7 @@ def audit_task(task: str, origin: dict[str, str]) -> dict:
             source, demo["frame_count"], demo["size_wh"]
         )
         comparison = compare_trajectory(source, task, demo["frame_count"])
-    except (OSError, ValueError, BadZipFile, ZlibError) as error:
+    except (*ARCHIVE_ERRORS, OSError) as error:
         return {**report, "status": "invalid_official_input", "error": str(error)}
     return {
         **report,

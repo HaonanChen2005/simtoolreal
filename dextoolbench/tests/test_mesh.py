@@ -1,5 +1,7 @@
 """Checks for the RGB-D, mesh and grasp-box files used in reproduction."""
 
+import json
+
 import numpy as np
 import pytest
 from PIL import Image
@@ -146,6 +148,26 @@ def test_orbit_requires_one_pose_and_depth_for_each_rgb_frame(demo):
     np.save(demo / "cam_poses.npy", np.eye(4)[None])
     (demo / "depth/frame_0000.png").unlink()
     with pytest.raises(ValueError, match="orbit"):
+        check_orbit(demo)
+
+
+@pytest.mark.parametrize("changed", ["camera_pose", "depth"])
+def test_orbit_rejects_changed_inputs_with_the_same_frame_ids(demo, changed):
+    from dextoolbench.reconstruct_mesh import check_orbit, orbit_input_digests
+
+    np.save(demo / "cam_poses.npy", np.eye(4)[None])
+    names, _, _ = check_orbit(demo)
+    (demo / "orbit.json").write_text(
+        json.dumps({"inputs_sha256": orbit_input_digests(demo, names)})
+    )
+    check_orbit(demo)
+    if changed == "camera_pose":
+        pose = np.eye(4)
+        pose[2, 3] = 0.01
+        np.save(demo / "cam_poses.npy", pose[None])
+    else:
+        Image.new("I;16", (3, 2), 1000).save(demo / "depth/frame_0000.png")
+    with pytest.raises(ValueError, match="Changed orbit"):
         check_orbit(demo)
 
 

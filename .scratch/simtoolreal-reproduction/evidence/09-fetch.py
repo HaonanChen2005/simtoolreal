@@ -5,95 +5,74 @@ from __future__ import annotations
 import argparse
 import csv
 import fcntl
-import stat
 import subprocess
 import time
 from concurrent.futures import ThreadPoolExecutor
 from ipaddress import IPv4Address
 from pathlib import Path, PurePosixPath
 from tempfile import TemporaryDirectory, mkdtemp
-from zipfile import BadZipFile, ZipFile
-from zlib import error as ZlibError
+from zipfile import BadZipFile, ZipFile, ZipInfo
 
 from dextoolbench.data_paths import OFFICIAL_ARCHIVES, OFFICIAL_DATA
+from dextoolbench.official_archive import ARCHIVE_ERRORS, official_members
 from dextoolbench.prepare_sources import TASKS
 
 DOWNLOADS = Path(__file__).with_name("09-sources.tsv")
 REQUIRED = ("cam_K.txt", "rgb/*.png", "depth/*.png", "masks/*.png", "poses.json")
-INVALID_ARCHIVE = (BadZipFile, ZlibError, ValueError, NotImplementedError)
 
 
-def verify_members(zipped: ZipFile, task_name: str) -> None:
-    membership: set[PurePosixPath] = set()
-    files: set[PurePosixPath] = set()
-    nonempty: set[PurePosixPath] = set()
-    for entry in zipped.infolist():
-        name = entry.filename.removesuffix("/")
-        parts = name.split("/")
-        path = PurePosixPath(name)
-        mode = stat.S_IFMT(entry.external_attr >> 16)
-        if (
-            parts[0] != task_name
-            or any(part in ("", ".", "..") for part in parts)
-            or (len(parts) == 1 and not entry.is_dir())
-            or "\\" in name
-            or path in membership
-            or mode not in (0, stat.S_IFDIR if entry.is_dir() else stat.S_IFREG)
-            or entry.flag_bits & 1
-        ):
-            raise ValueError(f"Unexpected ZIP member: {entry.filename}")
-        membership.add(path)
-        if not entry.is_dir():
-            files.add(path)
-            if entry.file_size:
-                nonempty.add(path)
-    if any(parent in files for path in membership for parent in path.parents):
-        raise ValueError(f"ZIP uses a file as a directory: {zipped.filename}")
+def required_members(zipped: ZipFile, task_name: str) -> dict[str, ZipInfo]:
+    members = official_members(zipped, task_name)
+    nonempty = [PurePosixPath(name) for name, info in members.items() if info.file_size]
     for pattern in REQUIRED:
-        requested = PurePosixPath(task_name) / pattern
-        requested_pattern = requested.as_posix()
+        depth = len(PurePosixPath(pattern).parts)
         if not any(
-            len(path.parts) == len(requested.parts) and path.match(requested_pattern)
-            for path in nonempty
+            len(path.parts) == depth and path.match(pattern) for path in nonempty
         ):
             raise ValueError(f"Missing or empty {pattern} in {zipped.filename}")
+    return members
 
 
 def verify_archive(archive: Path, task_name: str, expected_size: int) -> None:
     if archive.stat().st_size != expected_size:
         raise ValueError(f"Expected {expected_size} bytes: {archive}")
     with ZipFile(archive) as zipped:
-        verify_members(zipped, task_name)
+        required_members(zipped, task_name)
         bad = zipped.testzip()
         if bad is not None:
             raise BadZipFile(f"Corrupt ZIP member: {bad} in {archive}")
 
 
-def install_archive(archive: Path, source: Path) -> None:
-    def check_inputs(directory: Path) -> None:
-        for pattern in REQUIRED:
-            if not any(
-                p.is_file() and p.stat().st_size for p in directory.glob(pattern)
-            ):
-                raise ValueError(f"Missing or empty {pattern} in {directory}")
+def check_installed(source: Path, members: dict[str, ZipInfo]) -> None:
+    for name, info in members.items():
+        target = source / name
+        if (
+            target.resolve() != target
+            or not target.is_file()
+            or target.stat().st_size != info.file_size
+        ):
+            raise ValueError(f"Missing, linked, or truncated raw file: {target}")
 
+
+def install_archive(archive: Path, source: Path) -> None:
     if source.resolve() != source or (source.exists() and not source.is_dir()):
         raise FileExistsError(f"Keeping existing path: {source}")
-    if source.is_dir():
-        check_inputs(source)
-        print(f"Keeping existing {source}", flush=True)
-        return
+    with ZipFile(archive) as zipped:
+        members = required_members(zipped, source.name)
+        if source.is_dir():
+            check_installed(source, members)
+            print(f"Keeping existing {source}", flush=True)
+            return
 
-    source.parent.mkdir(parents=True, exist_ok=True)
-    with TemporaryDirectory(dir=source.parent) as temporary, ZipFile(archive) as zipped:
-        stage = Path(temporary) / source.name
-        verify_members(zipped, source.name)
-        # zipfile validates each file's CRC while extracting into the staging directory.
-        zipped.extractall(temporary)
-        check_inputs(stage)
-        if source.exists() or source.is_symlink():
-            raise FileExistsError(f"Keeping existing path: {source}")
-        stage.rename(source)
+        source.parent.mkdir(parents=True, exist_ok=True)
+        with TemporaryDirectory(dir=source.parent) as temporary:
+            stage = Path(temporary) / source.name
+            # zipfile validates each file's CRC while extracting into staging.
+            zipped.extractall(temporary)
+            check_installed(stage, members)
+            if source.exists() or source.is_symlink():
+                raise FileExistsError(f"Keeping existing path: {source}")
+            stage.rename(source)
 
 
 def fetch(origin: dict[str, str], address: IPv4Address | None) -> bool:
@@ -116,7 +95,7 @@ def fetch(origin: dict[str, str], address: IPv4Address | None) -> bool:
                 archive.hardlink_to(partial)
                 partial.unlink()
             install_archive(archive, source)
-    except (*INVALID_ARCHIVE, OSError, subprocess.CalledProcessError) as error:
+    except (*ARCHIVE_ERRORS, OSError, subprocess.CalledProcessError) as error:
         print(f"UNAVAILABLE {task}: {error}", flush=True)
         return False
     print(f"READY {task}", flush=True)
@@ -159,7 +138,7 @@ def receive_archive(
             if not partial.is_file() or partial.stat().st_size < expected_size:
                 subprocess.run(command, check=True)
             verify_archive(partial, origin["task"].rsplit("/", 1)[-1], expected_size)
-        except INVALID_ARCHIVE as error:
+        except ARCHIVE_ERRORS as error:
             if partial.is_file() and partial.stat().st_size >= expected_size:
                 rejected = (
                     Path(mkdtemp(prefix=f"{partial.name}.invalid-", dir=partial.parent))
