@@ -10,27 +10,66 @@ import subprocess
 import time
 from concurrent.futures import ThreadPoolExecutor
 from ipaddress import IPv4Address
-from pathlib import Path
-from tempfile import TemporaryDirectory
+from pathlib import Path, PurePosixPath
+from tempfile import TemporaryDirectory, mkdtemp
 from zipfile import BadZipFile, ZipFile
+from zlib import error as ZlibError
 
 from dextoolbench.data_paths import OFFICIAL_ARCHIVES, OFFICIAL_DATA
 from dextoolbench.prepare_sources import TASKS
 
 DOWNLOADS = Path(__file__).with_name("09-sources.tsv")
 REQUIRED = ("cam_K.txt", "rgb/*.png", "depth/*.png", "masks/*.png", "poses.json")
+INVALID_ARCHIVE = (BadZipFile, ZlibError, ValueError, NotImplementedError)
+
+
+def verify_members(zipped: ZipFile, task_name: str) -> None:
+    membership: set[PurePosixPath] = set()
+    files: set[PurePosixPath] = set()
+    nonempty: set[PurePosixPath] = set()
+    for entry in zipped.infolist():
+        name = entry.filename.removesuffix("/")
+        parts = name.split("/")
+        path = PurePosixPath(name)
+        mode = stat.S_IFMT(entry.external_attr >> 16)
+        if (
+            parts[0] != task_name
+            or any(part in ("", ".", "..") for part in parts)
+            or (len(parts) == 1 and not entry.is_dir())
+            or "\\" in name
+            or path in membership
+            or mode not in (0, stat.S_IFDIR if entry.is_dir() else stat.S_IFREG)
+            or entry.flag_bits & 1
+        ):
+            raise ValueError(f"Unexpected ZIP member: {entry.filename}")
+        membership.add(path)
+        if not entry.is_dir():
+            files.add(path)
+            if entry.file_size:
+                nonempty.add(path)
+    if any(parent in files for path in membership for parent in path.parents):
+        raise ValueError(f"ZIP uses a file as a directory: {zipped.filename}")
+    for pattern in REQUIRED:
+        requested = PurePosixPath(task_name) / pattern
+        requested_pattern = requested.as_posix()
+        if not any(
+            len(path.parts) == len(requested.parts) and path.match(requested_pattern)
+            for path in nonempty
+        ):
+            raise ValueError(f"Missing or empty {pattern} in {zipped.filename}")
+
+
+def verify_archive(archive: Path, task_name: str, expected_size: int) -> None:
+    if archive.stat().st_size != expected_size:
+        raise ValueError(f"Expected {expected_size} bytes: {archive}")
+    with ZipFile(archive) as zipped:
+        verify_members(zipped, task_name)
+        bad = zipped.testzip()
+        if bad is not None:
+            raise BadZipFile(f"Corrupt ZIP member: {bad} in {archive}")
 
 
 def install_archive(archive: Path, source: Path) -> None:
-    try:
-        from dextoolbench.download import download_and_extract_zip
-    except ModuleNotFoundError as error:
-        if error.name != "dextoolbench.download":
-            raise
-    else:
-        download_and_extract_zip(archive.as_uri(), source.parent, required=REQUIRED)
-        return
-
     def check_inputs(directory: Path) -> None:
         for pattern in REQUIRED:
             if not any(
@@ -48,22 +87,7 @@ def install_archive(archive: Path, source: Path) -> None:
     source.parent.mkdir(parents=True, exist_ok=True)
     with TemporaryDirectory(dir=source.parent) as temporary, ZipFile(archive) as zipped:
         stage = Path(temporary) / source.name
-        membership = set()
-        for entry in zipped.infolist():
-            name = entry.filename.rstrip("/")
-            parts = name.split("/")
-            mode = stat.S_IFMT(entry.external_attr >> 16)
-            if (
-                parts[0] != source.name
-                or any(part in ("", ".", "..") for part in parts)
-                or (len(parts) == 1 and not entry.is_dir())
-                or "\\" in name
-                or name in membership
-                or mode not in (0, stat.S_IFDIR if entry.is_dir() else stat.S_IFREG)
-                or entry.flag_bits & 1
-            ):
-                raise ValueError(f"Unexpected ZIP member: {entry.filename}")
-            membership.add(name)
+        verify_members(zipped, source.name)
         # zipfile validates each file's CRC while extracting into the staging directory.
         zipped.extractall(temporary)
         check_inputs(stage)
@@ -85,14 +109,14 @@ def fetch(origin: dict[str, str], address: IPv4Address | None) -> bool:
             raise ValueError(f"Unexpected archive symlink: {archive}")
         with lock.open("a") as stream:
             fcntl.flock(stream, fcntl.LOCK_EX)
-            if not archive.exists():
+            if archive.exists():
+                verify_archive(archive, source.name, expected_size)
+            else:
                 receive_archive(partial, origin, expected_size, address)
                 archive.hardlink_to(partial)
                 partial.unlink()
-            if archive.stat().st_size != expected_size:
-                raise ValueError(f"Expected {expected_size} bytes: {archive}")
             install_archive(archive, source)
-    except (OSError, ValueError, BadZipFile, subprocess.CalledProcessError) as error:
+    except (*INVALID_ARCHIVE, OSError, subprocess.CalledProcessError) as error:
         print(f"UNAVAILABLE {task}: {error}", flush=True)
         return False
     print(f"READY {task}", flush=True)
@@ -131,20 +155,26 @@ def receive_archive(
         command.extend(["--resolve", f"download.cs.stanford.edu:443:{address}"])
     command.append(origin["url"])
     for attempt in range(6):
-        if partial.is_file() and partial.stat().st_size >= expected_size:
-            break
         try:
-            subprocess.run(command, check=True)
+            if not partial.is_file() or partial.stat().st_size < expected_size:
+                subprocess.run(command, check=True)
+            verify_archive(partial, origin["task"].rsplit("/", 1)[-1], expected_size)
+        except INVALID_ARCHIVE as error:
+            if partial.is_file() and partial.stat().st_size >= expected_size:
+                rejected = (
+                    Path(mkdtemp(prefix=f"{partial.name}.invalid-", dir=partial.parent))
+                    / partial.name
+                )
+                partial.rename(rejected)
+                print(f"Retained invalid partial at {rejected}: {error}", flush=True)
+            if attempt == 5:
+                raise
         except subprocess.CalledProcessError:
             if attempt == 5:
                 raise
-            time.sleep(2**attempt)
-    if partial.stat().st_size != expected_size:
-        raise ValueError(f"Expected {expected_size} bytes: {partial}")
-    with ZipFile(partial) as zipped:
-        bad = zipped.testzip()
-        if bad is not None:
-            raise ValueError(f"Corrupt ZIP member: {bad} in {partial}")
+        else:
+            return
+        time.sleep(2**attempt)
 
 
 def main() -> None:

@@ -9,6 +9,7 @@ import json
 import xml.etree.ElementTree as ET
 from pathlib import Path
 from zipfile import BadZipFile, ZipFile
+from zlib import error as ZlibError
 
 import numpy as np
 from PIL import Image
@@ -19,7 +20,7 @@ from dextoolbench.data_paths import (
     OFFICIAL_TRAJECTORIES,
     REPO,
 )
-from dextoolbench.eval_inputs import resolve_inputs
+from dextoolbench.eval_inputs import InputFile, _pose, _tool_meshes, _vector
 from dextoolbench.mesh_geometry import OBJECT_BASE_SIZE_M
 from dextoolbench.prepare_sources import TASKS, inspect_demo, sha256
 
@@ -151,10 +152,30 @@ def inspect_mask_sequence(
 
 
 def audit_task(task: str, origin: dict[str, str]) -> dict:
+    from dextoolbench import objects
+
     category, instance, _ = task.split("/")
     archive = OFFICIAL_ARCHIVES / "dextoolbench/data" / f"{task}.zip"
     source = OFFICIAL_DATA / task
-    inputs = resolve_inputs(task, z_offset=0.0, downsample_factor=1)
+    obj = objects.NAME_TO_OBJECT[instance]
+    collision_urdf = InputFile.read(obj.decomposed_urdf_path)
+    visual_mesh, collision_meshes = _tool_meshes(obj.decomposed_urdf_path, instance)
+    box_path = Path(objects.__file__)
+    policy_scale = _vector(list(obj.scale), 3, f"{box_path}: {instance} scale")
+    if any(value <= 0 for value in policy_scale):
+        raise ValueError(
+            f"{box_path}: expected positive grasp box scales for {instance}"
+        )
+
+    sequence = InputFile.read(OFFICIAL_TRAJECTORIES / f"{task}.json")
+    data = sequence.json_object()
+    _pose(data.get("start_pose"), f"{sequence.path}: start_pose")
+    goals = data.get("goals")
+    if not isinstance(goals, list) or not goals:
+        raise ValueError(f"{sequence.path}: expected nonempty goals")
+    for i, goal in enumerate(goals):
+        _pose(goal, f"{sequence.path}: goals[{i}]")
+
     canonical = ASSETS / category / instance / f"{instance}.urdf"
     task_scene = ASSETS / "environments" / f"{task}.urdf"
     if ET.parse(canonical).getroot().get("name") != instance:
@@ -170,23 +191,23 @@ def audit_task(task: str, origin: dict[str, str]) -> dict:
         "release_etag": origin["etag"],
     }
     official_trajectory = {
-        "goal_count": len(inputs.goals),
-        "sha256": inputs.trajectory.sha256,
+        "goal_count": len(goals),
+        "sha256": sequence.sha256,
     }
     report = {
         "task": task,
         "official_archive": official_archive,
         "asset": {
             "canonical_urdf_sha256": sha256(canonical),
-            "collision_urdf_sha256": inputs.object_urdf.sha256,
-            "visual_mesh_sha256": inputs.visual_mesh.sha256,
-            "collision_meshes": [part.sha256 for part in inputs.collision_meshes],
+            "collision_urdf_sha256": collision_urdf.sha256,
+            "visual_mesh_sha256": visual_mesh.sha256,
+            "collision_meshes": [part.sha256 for part in collision_meshes],
         },
         "grasp_box": {
-            "size_m": [round(x * OBJECT_BASE_SIZE_M, 9) for x in inputs.policy_scale],
-            "policy_scale": inputs.policy_scale,
-            "source": inputs.scale_source,
-            "objects_py_sha256": inputs.grasp_box.sha256,
+            "size_m": [round(x * OBJECT_BASE_SIZE_M, 9) for x in policy_scale],
+            "policy_scale": policy_scale,
+            "source": f"NAME_TO_OBJECT[{instance}].scale",
+            "objects_py_sha256": sha256(box_path),
         },
         "task_scene": {
             "path": task_scene.relative_to(REPO).as_posix(),
@@ -208,7 +229,7 @@ def audit_task(task: str, origin: dict[str, str]) -> dict:
             source, demo["frame_count"], demo["size_wh"]
         )
         comparison = compare_trajectory(source, task, demo["frame_count"])
-    except (OSError, ValueError, BadZipFile) as error:
+    except (OSError, ValueError, BadZipFile, ZlibError) as error:
         return {**report, "status": "invalid_official_input", "error": str(error)}
     return {
         **report,
