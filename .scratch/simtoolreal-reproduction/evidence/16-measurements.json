@@ -1,0 +1,360 @@
+{
+  "seed": 16,
+  "num_envs": 48,
+  "task": "Isaacsimenvs-SimToolReal-M6S-Direct-v0",
+  "reset": {
+    "tool_pose_attempts": 64,
+    "reset_position_noise_x": 0.1,
+    "reset_position_noise_y": 0.1,
+    "reset_position_noise_z": 0.0,
+    "fixed_start_pose": null,
+    "reset_dof_pos_in_radians": true,
+    "reset_dof_pos_random_interval_arm": 0.1,
+    "reset_dof_pos_random_interval_fingers": 0.1,
+    "reset_dof_vel_random_interval": 0.5,
+    "start_arm_higher": false,
+    "table_reset_z": 0.38,
+    "table_reset_z_range": 0.01,
+    "table_object_z_offset": 0.25,
+    "table_reset_xy_range_m": [
+      0.0,
+      0.0
+    ],
+    "table_reset_yaw_range_deg": 0.0,
+    "goal_sampling_type": "delta",
+    "move_goals_with_table": true,
+    "delta_goal_radial": true,
+    "delta_goal_distance": 0.1,
+    "delta_rotation_degrees": 90.0,
+    "target_volume_mins": [
+      -0.35,
+      -0.1,
+      0.68
+    ],
+    "target_volume_maxs": [
+      0.35,
+      0.2,
+      1.05
+    ],
+    "target_volume_region_scale": 1.0,
+    "fixed_goal_pose": null,
+    "fixed_trajectory_file": "",
+    "fixed_trajectory_count": 0
+  },
+  "domain_randomization": {
+    "delay_max_inclusive": true,
+    "use_obs_delay": true,
+    "obs_delay_max": 3,
+    "use_action_delay": true,
+    "action_delay_max": 3,
+    "use_object_state_delay_noise": true,
+    "object_state_delay_max": 10,
+    "object_state_xyz_noise_std": 0.01,
+    "rotation_noise_gaussian": true,
+    "object_state_rotation_noise_degrees": 5.0,
+    "object_scale_noise_multiplier_range": [
+      0.9,
+      1.1
+    ],
+    "joint_velocity_obs_noise_std": 0.1,
+    "wrench_scale_by_mass": false,
+    "force_scale": 5.0,
+    "force_prob_range": [
+      0.001,
+      0.1
+    ],
+    "force_decay": 0.0,
+    "force_decay_interval": 0.08,
+    "force_only_when_lifted": true,
+    "torque_scale": 0.5,
+    "torque_prob_range": [
+      0.001,
+      0.1
+    ],
+    "torque_decay": 0.0,
+    "torque_decay_interval": 0.08,
+    "torque_only_when_lifted": true,
+    "object_friction_scale_range": [
+      1.0,
+      1.0
+    ],
+    "fingertip_friction_scale_range": [
+      1.0,
+      1.0
+    ],
+    "friction_n_buckets": 16
+  },
+  "tool_masses_kg": [
+    0.10532920062541962,
+    0.21245506405830383,
+    0.0521361380815506,
+    0.09456348419189453,
+    0.07141945511102676,
+    0.03277146443724632,
+    0.06166674941778183,
+    0.20986391603946686,
+    0.06911136209964752,
+    0.03744560852646828,
+    0.2716744840145111,
+    0.04857739433646202
+  ],
+  "resets": {
+    "samples": 3072,
+    "joint_delta_rad": {
+      "min": -0.09999537467956543,
+      "max": 0.09999918937683105,
+      "mean": -0.0001292869881716022,
+      "std": 0.057799193378154014
+    },
+    "joint_speed_rad_s": {
+      "min": -0.49999386072158813,
+      "max": 0.4999837875366211,
+      "mean": -0.00012674439377956275,
+      "std": 0.2880117497017696
+    },
+    "tool_x_m": {
+      "min": -0.09958744049072266,
+      "max": 0.09987663477659225,
+      "mean": -0.0018888916044469775,
+      "std": 0.05719036250280336
+    },
+    "tool_y_m": {
+      "min": -0.09998583793640137,
+      "max": 0.09982514381408691,
+      "mean": -0.0018938956558779787,
+      "std": 0.05842693831565232
+    },
+    "tool_z_m": {
+      "min": 0.6200069189071655,
+      "max": 0.639980673789978,
+      "mean": 0.6301469266957913,
+      "std": 0.0057547960573719305
+    },
+    "tabletop_z_m": {
+      "min": 0.5200069546699524,
+      "max": 0.5399806499481201,
+      "mean": 0.5301469317249332,
+      "std": 0.005754795649873665
+    },
+    "goal_min_m": [
+      -0.34972429275512695,
+      -0.09974455833435059,
+      0.1500365138053894
+    ],
+    "goal_max_m": [
+      0.34997236728668213,
+      0.1999824047088623,
+      0.5199964046478271
+    ],
+    "velocity_error_rad_s": {
+      "min": -0.41404321789741516,
+      "max": 0.40995168685913086,
+      "mean": 0.0002507652830755477,
+      "std": 0.10019954869033772
+    },
+    "position_error_m": [
+      {
+        "min": -0.03392370045185089,
+        "max": 0.03209696710109711,
+        "mean": -0.0001918045380383167,
+        "std": 0.009830071571385521
+      },
+      {
+        "min": -0.033481791615486145,
+        "max": 0.03528311103582382,
+        "mean": 0.00016371994449097352,
+        "std": 0.010011305296550053
+      },
+      {
+        "min": -0.03862571716308594,
+        "max": 0.03443753719329834,
+        "mean": 0.0001052730173493425,
+        "std": 0.01006595218594291
+      }
+    ],
+    "angle_abs_deg": {
+      "min": 0.0004280831669650533,
+      "max": 17.695312855373455,
+      "mean": 4.043195404202519,
+      "std": 3.058103292535353
+    },
+    "angle_rms_deg": 5.069159748413025,
+    "box_ratio": [
+      {
+        "min": 0.9000400900840759,
+        "max": 1.0999062061309814,
+        "mean": 1.0013364551123232,
+        "std": 0.05739994601837657
+      },
+      {
+        "min": 0.9000162482261658,
+        "max": 1.0999259948730469,
+        "mean": 1.0000175412666672,
+        "std": 0.058048039806555214
+      },
+      {
+        "min": 0.9000009894371033,
+        "max": 1.099951148033142,
+        "mean": 0.9995769467786886,
+        "std": 0.05712225362307147
+      }
+    ]
+  },
+  "goals": {
+    "distance_m": {
+      "min": 0.017080634832382202,
+      "max": 0.09971107542514801,
+      "mean": 0.0715117302024737,
+      "std": 0.022667759230754543
+    },
+    "angle_deg": {
+      "min": 0.8793711066246033,
+      "max": 89.47774505615234,
+      "mean": 53.32951294258237,
+      "std": 25.281602763484205
+    }
+  },
+  "disabled_delays": {
+    "action": [
+      2832
+    ],
+    "actor": [
+      2832
+    ],
+    "tool": [
+      2832
+    ],
+    "combined_tool": [
+      2832
+    ]
+  },
+  "delays": {
+    "action": [
+      719,
+      702,
+      708,
+      703
+    ],
+    "actor": [
+      694,
+      720,
+      700,
+      718
+    ],
+    "tool": [
+      258,
+      237,
+      285,
+      279,
+      254,
+      257,
+      254,
+      255,
+      255,
+      242,
+      256
+    ],
+    "combined_tool": [
+      63,
+      126,
+      188,
+      248,
+      264,
+      277,
+      278,
+      258,
+      249,
+      266,
+      246,
+      189,
+      120,
+      60
+    ]
+  },
+  "wrench": {
+    "event_rates": [
+      0.01611328125,
+      0.0260416679084301
+    ],
+    "mass_min_max_kg": [
+      0.03277146443724632,
+      0.2716744840145111
+    ],
+    "paper": {
+      "light": {
+        "force_N": {
+          "min": -17.145973205566406,
+          "max": 15.645593643188477,
+          "mean": 0.10005072947978988,
+          "std": 4.991648986001306
+        },
+        "torque_Nm": {
+          "min": -1.8698346614837646,
+          "max": 1.768531084060669,
+          "mean": 0.013789786799047002,
+          "std": 0.4991449128143118
+        }
+      },
+      "heavy": {
+        "force_N": {
+          "min": -15.48254108428955,
+          "max": 17.34579849243164,
+          "mean": -0.149952137049695,
+          "std": 5.03550539779033
+        },
+        "torque_Nm": {
+          "min": -1.7573567628860474,
+          "max": 1.4257088899612427,
+          "mean": -0.001620389464458564,
+          "std": 0.48512990441299575
+        }
+      }
+    },
+    "source": {
+      "light": {
+        "force_N": {
+          "min": -2.3132481575012207,
+          "max": 2.254561424255371,
+          "mean": -0.015799838559519053,
+          "std": 0.6727495850751464
+        },
+        "torque_Nm": {
+          "min": -0.22826583683490753,
+          "max": 0.23083309829235077,
+          "mean": 0.0019302381868418668,
+          "std": 0.06584923307316044
+        }
+      },
+      "heavy": {
+        "force_N": {
+          "min": -18.387954711914062,
+          "max": 15.90241527557373,
+          "mean": -0.10527691299262187,
+          "std": 5.422983725171294
+        },
+        "torque_Nm": {
+          "min": -1.7294914722442627,
+          "max": 1.9964251518249512,
+          "mean": -0.010969627992077827,
+          "std": 0.5569004965053033
+        }
+      }
+    },
+    "max_force_error_N": 2.86102294921875e-06,
+    "max_torque_error_Nm": 4.646190063795075e-07
+  },
+  "release": {
+    "trials": 192,
+    "terminated": 1,
+    "fall": 1,
+    "lifted": 0,
+    "moving": 32
+  },
+  "unfiltered_release": {
+    "trials": 192,
+    "terminated": 14,
+    "fall": 14,
+    "lifted": 22,
+    "moving": 31
+  }
+}

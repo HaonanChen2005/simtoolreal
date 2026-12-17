@@ -16,7 +16,7 @@ import torch.nn.functional as F
 import warp as wp
 from isaaclab.actuators import ImplicitActuatorCfg
 from isaaclab.assets import Articulation, ArticulationCfg, RigidObject, RigidObjectCfg
-from isaaclab.cloner import ReplicateSession
+from isaaclab.cloner import ReplicateSession, usd_replicate
 from isaaclab.sim.converters import UrdfConverter, UrdfConverterCfg
 from isaaclab.sim.spawners.from_files import (
     GroundPlaneCfg,
@@ -1701,7 +1701,14 @@ def _spawn_assets(env, robot_usd, tables, objects, goals) -> None:
         world_prototypes=worlds,
         clone_strategy=lambda weights, count: np.arange(count) % len(weights),
         replicate_physics=False,
-    ):
+    ) as session:
+        if env.robot_profile.name == "m6s-wuji" and 1 < len(worlds) < env.num_envs:
+            # The replicator groups copies by prototype. Author empty roots
+            # in grid order first so PhysX rows, origins and tool IDs agree.
+            usd_replicate(
+                env.scene.stage, [env.scene.env_prim_paths[0]], [session.plan.env_template],
+                np.arange(env.num_envs), positions=session.plan.positions,
+            )
         env.robot = Articulation(robot)
         env.table = RigidObject(table)
         env.object = RigidObject(obj)

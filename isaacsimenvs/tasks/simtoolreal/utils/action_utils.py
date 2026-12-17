@@ -82,12 +82,12 @@ def apply_wrench_dr(env) -> None:
     torque_fire = (
         torch.rand(env.num_envs, device=env.device) < env._random_torque_prob
     ).view(-1, 1, 1)
-    mass = env._object_mass.unsqueeze(-1)  # (N, 1, 1)
+    factor = env._object_mass.unsqueeze(-1) if dr.wrench_scale_by_mass else 1.0
     new_force = (
-        torch.randn(env.num_envs, 1, 3, device=env.device) * mass * dr.force_scale
+        torch.randn(env.num_envs, 1, 3, device=env.device) * factor * dr.force_scale
     )
     new_torque = (
-        torch.randn(env.num_envs, 1, 3, device=env.device) * mass * dr.torque_scale
+        torch.randn(env.num_envs, 1, 3, device=env.device) * factor * dr.torque_scale
     )
     env._object_forces = torch.where(force_fire, new_force, env._object_forces)
     env._object_torques = torch.where(torque_fire, new_torque, env._object_torques)
