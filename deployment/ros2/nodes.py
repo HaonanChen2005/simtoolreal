@@ -317,9 +317,9 @@ class InputNode(TaskNode):
         if skew > MAX_SKEW_NS:
             return self.reject("tool", "skew", stamp_ns(tool))
         self.ready = True
-        self.on_frame(tool, goal, state)
+        self.on_frame(tool, goal, state, key)
 
-    def on_frame(self, tool, goal, state):
+    def on_frame(self, tool, goal, state, trigger):
         """A coherent set of three samples is available."""
 
 
@@ -336,7 +336,12 @@ class PolicyNode(InputNode):
         super().disarm()
         self.policy.reset()
 
-    def on_frame(self, tool, goal, state):
+    def on_frame(self, tool, goal, state, trigger):
+        # A delayed camera/goal pair must not start inference using an older
+        # feedback sample. Sim2Sim's same-stamp callbacks may arrive in any order.
+        # The robot independently assembles its current inputs in DDS arrival order.
+        if not self.synchronized and trigger != "feedback":
+            return
         stamp = stamp_ns(state)
         if stamp == self.last_state:
             return
@@ -370,7 +375,7 @@ class RobotNode(InputNode):
         super().disarm()
         self.previous = None
 
-    def on_frame(self, tool, goal, state):
+    def on_frame(self, tool, goal, state, trigger):
         # A missing first target must time out even while feedback is healthy.
         if not self.inhibited:
             self.active.setdefault("target", (stamp_ns(state), time.monotonic_ns()))

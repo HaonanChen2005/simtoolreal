@@ -7,11 +7,16 @@ import hashlib
 import json
 import math
 import time
+from functools import partial
 from pathlib import Path
 
+import numpy as np
 from omegaconf import OmegaConf
-from rclpy.executors import SingleThreadedExecutor
+from rclpy.executors import SingleThreadedExecutor, TimeoutObject
+from scipy.spatial.transform import Rotation
 from sensor_msgs.msg import JointState
+
+from dextoolbench.mesh_geometry import is_rigid_transform
 
 from .isolation import offline_session, verify_graph
 from .nodes import (
@@ -81,9 +86,15 @@ class ReplayPolicy(PolicyNode):
         super().send_target(msg)
 
 
-def spin_until(executor, deadline_ns):
+def spin_until(executor, deadline_ns, *, wait=None):
+    # Humble restarts its ready-callback iterator when the timeout argument
+    # changes. Keep that argument stable so busy nodes cannot starve later
+    # subscribers. Update the actual wait on each pass, as rclpy does.
+    if wait is None:
+        wait = TimeoutObject(0.0)
     while (remaining := deadline_ns - time.monotonic_ns()) > 0:
-        executor.spin_once(timeout_sec=remaining / 1e9)
+        wait.timeout = remaining / 1e9
+        executor.spin_once(timeout_sec=wait)
 
 
 def run_replay(recording, *, config, checkpoint, urdf, group_id):
@@ -92,6 +103,11 @@ def run_replay(recording, *, config, checkpoint, urdf, group_id):
         raise ValueError("Expected a non-empty recording and a positive drain interval")
     previous = -1
     for sample in recording["samples"]:
+        if "tracking" in sample:
+            if "tool" in sample or "goal_fault" in sample:
+                raise ValueError("Tracking and raw tool/goal fault packets are separate replay modes")
+            if type(sample["tracking"]["source_offset_ns"]) is not int:
+                raise ValueError("Expected an integer tracking source offset in ns")
         at_ms = sample["at_ms"]
         if not 0 <= at_ms < math.inf or round(at_ms * 1e6) <= previous:
             raise ValueError("Sample delivery times must be finite, nonnegative and strictly increasing")
@@ -99,6 +115,19 @@ def run_replay(recording, *, config, checkpoint, urdf, group_id):
     policy = WujiPolicy(
         config=config, checkpoint=checkpoint, urdf=urdf, group_id=group_id, box_size_m=recording["box_size_m"]
     )
+    if "T_W_R" in recording:
+        matrix = np.asarray(recording["T_W_R"], dtype=float)
+        if (
+            not is_rigid_transform(matrix)
+            or not np.allclose(matrix[:3, 3], policy.base_pose[:3], atol=1e-6, rtol=0)
+            or not np.allclose(
+                Rotation.from_matrix(matrix[:3, :3]).as_matrix(),
+                Rotation.from_quat(policy.base_pose[3:]).as_matrix(),
+                atol=1e-6,
+                rtol=0,
+            )
+        ):
+            raise ValueError("T_W_R on the camera release differs from the policy base pose")
     with offline_session() as session:
         report = new_report(session)
         report["policy"] = {
@@ -111,6 +140,7 @@ def run_replay(recording, *, config, checkpoint, urdf, group_id):
             "box_size_m": policy.box_size_m,
         }
         executor = SingleThreadedExecutor(context=session.context)
+        spin = partial(spin_until, executor, wait=TimeoutObject(0.0))
         perception = ReplayPerception(session, report)
         goal_type = ReplayGoal if any("goal_fault" in row for row in recording["samples"]) else GoalNode
         actor_type = (
@@ -123,7 +153,7 @@ def run_replay(recording, *, config, checkpoint, urdf, group_id):
         try:
             for node in nodes:
                 executor.add_node(node)
-            spin_until(executor, time.monotonic_ns() + 50_000_000)
+            spin(time.monotonic_ns() + 50_000_000)
             report["graph"] = verify_graph(
                 perception,
                 {
@@ -138,7 +168,11 @@ def run_replay(recording, *, config, checkpoint, urdf, group_id):
             report.update(epoch_ns=epoch, start_monotonic_ns=start)
             for sample in recording["samples"]:
                 delta = round(sample["at_ms"] * 1e6)
-                spin_until(executor, start + delta)
+                spin(start + delta)
+                if "tracking" in sample:
+                    tracking = sample["tracking"]
+                    pose = tracking["pose"] if tracking.get("loss") is None else None
+                    perception.publish_tracking(epoch + tracking["source_offset_ns"], pose)
                 if "tool" in sample:
                     tool = dict(sample["tool"])
                     stamp = epoch + delta + round(tool.pop("offset_ms", 0) * 1e6)
@@ -148,7 +182,7 @@ def run_replay(recording, *, config, checkpoint, urdf, group_id):
                 if "feedback" in sample:
                     # Use a constant phase relative to each sample, including
                     # feedback-only frames between consecutive camera samples.
-                    spin_until(executor, start + delta + 2_000_000)
+                    spin(start + delta + 2_000_000)
                     feedback = dict(sample["feedback"])
                     stamp = epoch + delta + round(feedback.pop("offset_ms", 0) * 1e6)
                     if isinstance(actor, ReplayPolicy) and "target_fault" in sample:
@@ -156,7 +190,7 @@ def run_replay(recording, *, config, checkpoint, urdf, group_id):
                     robot.feedback.publish(
                         JointState(header=header(stamp, feedback.pop("frame", "task")), **feedback)
                     )
-            spin_until(executor, time.monotonic_ns() + round(recording["tail_ms"] * 1e6))
+            spin(time.monotonic_ns() + round(recording["tail_ms"] * 1e6))
             report["end_monotonic_ns"] = time.monotonic_ns()
         finally:
             executor.shutdown()

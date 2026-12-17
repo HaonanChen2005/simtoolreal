@@ -1,6 +1,6 @@
 # C 阶段　处理自录演示
 
-[Issue 25](../.scratch/simtoolreal-reproduction/issues/25-local-poses.md) · [录制与导入](reproduction_c_recordings.md) · [B 阶段处理](reproduction_b.md) · [诊断证据](../.scratch/simtoolreal-reproduction/evidence/25-processing.md)
+[Issue 25](../.scratch/simtoolreal-reproduction/issues/25-local-poses.md) · [录制与导入](reproduction_c_recordings.md) · [B 阶段处理](reproduction_b.md) · [诊断证据](../.scratch/simtoolreal-reproduction/evidence/25-processing.md) · [跟踪与故障回放](reproduction_c_tracking.md)
 
 ## 选择录制和版本
 
