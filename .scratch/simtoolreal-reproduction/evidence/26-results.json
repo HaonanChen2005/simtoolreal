@@ -1,0 +1,500 @@
+{
+  "task": "hammer/mallet_hammer/swing_down",
+  "recording": "synthetic-01",
+  "version": "diag-v3",
+  "diagnostic_only": true,
+  "gpu_replays": {
+    "first": {
+      "frames": 24,
+      "valid": 24,
+      "source_hz": 17.54385964912281,
+      "valid_hz": 17.688204532289713,
+      "meets_30_hz": false,
+      "superseded": 0,
+      "throughput_hz": null,
+      "processing_ms": {
+        "rms": 28.9829323770656,
+        "p50": 24.24819,
+        "p95": 47.18977244999999,
+        "max": 53.982715
+      },
+      "latency_ms": {
+        "rms": 29.089783884706634,
+        "p50": 24.357585999999998,
+        "p95": 47.207547399999996,
+        "max": 54.053437
+      },
+      "jitter": {
+        "requested": 2,
+        "valid": 2,
+        "position_mm": {
+          "rms": 0.1283220931731724,
+          "p50": 0.1283220931731724,
+          "p95": 0.1283220931731724,
+          "max": 0.1283220931731724
+        },
+        "angle_deg": {
+          "rms": 0.19737624958213346,
+          "p50": 0.19737624958213346,
+          "p95": 0.19737624958214092,
+          "max": 0.19737624958214176
+        }
+      },
+      "motion": {
+        "requested": 22,
+        "valid": 22,
+        "position_mm": {
+          "rms": 1.1240810324705994,
+          "p50": 1.1448871789673827,
+          "p95": 1.5819361848653608,
+          "max": 1.6215992363755025
+        },
+        "angle_deg": {
+          "rms": 0.8877518344779264,
+          "p50": 0.8159979223460597,
+          "p95": 1.2588377745108532,
+          "max": 1.72399301170299
+        }
+      },
+      "trace_sha256": "88abef4b2a591c32ba342bbe58629050b6d0d6d665ac343cae4abd2a896ace5c",
+      "bootstrap_ms": 3016.57672,
+      "last_age_ms": 37.009097,
+      "schedule": "capture"
+    },
+    "pace-1": {
+      "frames": 144,
+      "valid": 144,
+      "source_hz": 29.999999997902098,
+      "valid_hz": 30.152730258750044,
+      "meets_30_hz": true,
+      "superseded": 0,
+      "throughput_hz": null,
+      "processing_ms": {
+        "rms": 23.615409795427187,
+        "p50": 23.3097595,
+        "p95": 24.3478067,
+        "max": 47.805164
+      },
+      "latency_ms": {
+        "rms": 23.916922978630918,
+        "p50": 23.4149745,
+        "p95": 24.61553175,
+        "max": 47.812057
+      },
+      "jitter": {
+        "requested": 122,
+        "valid": 122,
+        "position_mm": {
+          "rms": 0.09909603237808103,
+          "p50": 0.0819221747791582,
+          "p95": 0.15456918660646787,
+          "max": 0.28222659967024033
+        },
+        "angle_deg": {
+          "rms": 0.1380233322086561,
+          "p50": 0.12675456116816158,
+          "p95": 0.21766227241304625,
+          "max": 0.3956121336095239
+        }
+      },
+      "motion": {
+        "requested": 22,
+        "valid": 22,
+        "position_mm": {
+          "rms": 1.1912581255527241,
+          "p50": 1.0873412062059313,
+          "p95": 1.7587063033422055,
+          "max": 1.9633775989572155
+        },
+        "angle_deg": {
+          "rms": 1.0462653858944433,
+          "p50": 0.9057048229343796,
+          "p95": 1.7317506922188521,
+          "max": 1.8674913068842578
+        }
+      },
+      "trace_sha256": "593443d63ad9f198b8ae3e28fd88797568e951e4203d47e0c762c003bfe9638b",
+      "bootstrap_ms": 2994.83408,
+      "last_age_ms": 23.667834,
+      "schedule": "synthetic_30hz"
+    },
+    "fault-2": {
+      "frames": 144,
+      "valid": 62,
+      "source_hz": 29.999999997902098,
+      "valid_hz": 12.857952123400091,
+      "meets_30_hz": false,
+      "superseded": 80,
+      "throughput_hz": null,
+      "processing_ms": {
+        "rms": 340.59964012847246,
+        "p50": 24.430166,
+        "p95": 26.6627421,
+        "max": 2717.509163
+      },
+      "latency_ms": {
+        "rms": 340.72194845062586,
+        "p50": 24.588102,
+        "p95": 43.14187154999997,
+        "max": 2717.576878
+      },
+      "jitter": {
+        "requested": 122,
+        "valid": 40,
+        "position_mm": {
+          "rms": 0.27178917947141673,
+          "p50": 0.08428587446864591,
+          "p95": 0.2856955541472139,
+          "max": 1.5767728430987675
+        },
+        "angle_deg": {
+          "rms": 0.27814679360068234,
+          "p50": 0.11595864535041017,
+          "p95": 0.4241188499472761,
+          "max": 1.483735351319804
+        }
+      },
+      "motion": {
+        "requested": 22,
+        "valid": 22,
+        "position_mm": {
+          "rms": 1.1447043008887154,
+          "p50": 1.085568684190728,
+          "p95": 1.6256050789950183,
+          "max": 1.8081106973253855
+        },
+        "angle_deg": {
+          "rms": 0.9800653082524868,
+          "p50": 0.8794463269865376,
+          "p95": 1.7513674112281483,
+          "max": 1.820893527113048
+        }
+      },
+      "trace_sha256": "eaee7cf0165f5052e56697de10a94ac7c2e08e395bcf72d3f7f62dd0033f1592",
+      "bootstrap_ms": 2992.821088,
+      "last_age_ms": 24.254598,
+      "schedule": "synthetic_30hz"
+    },
+    "continuous": {
+      "frames": 24,
+      "valid": 24,
+      "source_hz": 17.54385964912281,
+      "valid_hz": null,
+      "meets_30_hz": null,
+      "superseded": 0,
+      "throughput_hz": 41.19075815796996,
+      "processing_ms": {
+        "rms": 24.63301652514244,
+        "p50": 23.391956,
+        "p95": 24.38848205,
+        "max": 45.285809
+      },
+      "latency_ms": null,
+      "jitter": {
+        "requested": 2,
+        "valid": 2,
+        "position_mm": {
+          "rms": 0.1283220931731724,
+          "p50": 0.1283220931731724,
+          "p95": 0.1283220931731724,
+          "max": 0.1283220931731724
+        },
+        "angle_deg": {
+          "rms": 0.19737624958213346,
+          "p50": 0.19737624958213346,
+          "p95": 0.19737624958214092,
+          "max": 0.19737624958214176
+        }
+      },
+      "motion": {
+        "requested": 22,
+        "valid": 22,
+        "position_mm": {
+          "rms": 1.1240810324705994,
+          "p50": 1.1448871789673827,
+          "p95": 1.5819361848653608,
+          "max": 1.6215992363755025
+        },
+        "angle_deg": {
+          "rms": 0.8877518344779264,
+          "p50": 0.8159979223460597,
+          "p95": 1.2588377745108532,
+          "max": 1.72399301170299
+        }
+      },
+      "trace_sha256": "9c323b2d36872b36028b7ca36da3b51d08f53c10cab82ad091c22633ac1ea674",
+      "bootstrap_ms": 2994.349528,
+      "schedule": "unpaced"
+    }
+  },
+  "archive": "/home/daisy/Desktop/simtoolreal-integration/outputs/spec-tickets/26",
+  "zed_tools_measured": 0,
+  "release_manifest_sha256": "0d6dca559544498b54fb1b9b5dfe5616c12dd0af7031f22c7322c7b484bd6da6",
+  "ros_delayed_replays": {
+    "first": {
+      "post_merge": {
+        "policy_tool_receipts": 20,
+        "policy_age_ms": {
+          "p50": 25.5370985,
+          "p95": 27.851407250000015,
+          "max": 49.329392
+        },
+        "policy_tool_hz": 18.003796299439063,
+        "actions": 18,
+        "accepted": 18,
+        "tracking_lost": [],
+        "stale": [],
+        "tool_faults": {
+          "skew": 19
+        },
+        "robot_target_faults": {},
+        "max_goal_index": 3
+      },
+      "age_ms_all_runs": {
+        "p50": 25.354167500000003,
+        "p95": 27.98379574999994,
+        "max": 49.329392
+      },
+      "runs": [
+        {
+          "run": "ros-7",
+          "report_sha256": "2dbc58802bc30995e05edc0f970f8b664378b893f9354e41b3c4f9e608111455",
+          "actions": 18,
+          "accepted": 18,
+          "skew": 19
+        },
+        {
+          "run": "ros-8",
+          "report_sha256": "d37314a758833e7c2da0044eeaffa6a00449e5bf1f3734166795ffb168354cff",
+          "actions": 18,
+          "accepted": 18,
+          "skew": 19
+        },
+        {
+          "run": "ros-9",
+          "report_sha256": "cba6040dd32329de59128b909ac076652dac4ea6a2eb3450db1550dddb6ba1de",
+          "actions": 18,
+          "accepted": 18,
+          "skew": 19
+        },
+        {
+          "run": "ros-10",
+          "report_sha256": "d1d8762e913d371106702f236d2e0010700324dc3f74a52d988c37271eab04cc",
+          "actions": 18,
+          "accepted": 18,
+          "skew": 19
+        },
+        {
+          "run": "ros-11",
+          "report_sha256": "b3730526fe80d7fbc3b2bcfc2bd60178430050cf6c71df9b61a99ce55bb20e72",
+          "actions": 18,
+          "accepted": 18,
+          "skew": 19
+        },
+        {
+          "run": "post-merge",
+          "report_sha256": "bedfc20e3e3fb69ce334ba279c541b03ce04fd4b08fb433e3361a048c070df92",
+          "actions": 18,
+          "accepted": 18,
+          "skew": 19
+        }
+      ]
+    },
+    "pace-1": {
+      "post_merge": {
+        "policy_tool_receipts": 140,
+        "policy_age_ms": {
+          "p50": 24.221775,
+          "p95": 25.495126549999977,
+          "max": 48.514907
+        },
+        "policy_tool_hz": 30.150808081937207,
+        "actions": 137,
+        "accepted": 137,
+        "tracking_lost": [],
+        "stale": [],
+        "tool_faults": {
+          "skew": 139
+        },
+        "robot_target_faults": {},
+        "max_goal_index": 3
+      },
+      "age_ms_all_runs": {
+        "p50": 24.253935,
+        "p95": 26.042715949999977,
+        "max": 48.928179
+      },
+      "runs": [
+        {
+          "run": "ros-7",
+          "report_sha256": "944a30adfffc72ca1bba11b9f411d6b99b991a8eb08ec8fcd71d593f1530fa9e",
+          "actions": 137,
+          "accepted": 137,
+          "skew": 139
+        },
+        {
+          "run": "ros-8",
+          "report_sha256": "380343d36022e6e9af9e0018932edfef744225f622c47c3459ea7c24fb0a2053",
+          "actions": 137,
+          "accepted": 137,
+          "skew": 139
+        },
+        {
+          "run": "ros-9",
+          "report_sha256": "5437aa088c413717252477b2d87b381c76340b28761cd8507c6ee30652aa29a7",
+          "actions": 137,
+          "accepted": 137,
+          "skew": 139
+        },
+        {
+          "run": "ros-10",
+          "report_sha256": "9fafba3d95bd279b9008c9be133584237aef7aee8936b1d41e3a406941125283",
+          "actions": 137,
+          "accepted": 137,
+          "skew": 139
+        },
+        {
+          "run": "ros-11",
+          "report_sha256": "50ff072755c9eedd6e3b8c4f7234e7db7a2ebf5d7e443bfa1acba9fa174f17cd",
+          "actions": 137,
+          "accepted": 137,
+          "skew": 139
+        },
+        {
+          "run": "post-merge",
+          "report_sha256": "298ec20777fcc28b1c2c66e92f0fbdc8b6108697f53f935608774cb329386e9c",
+          "actions": 137,
+          "accepted": 137,
+          "skew": 139
+        }
+      ]
+    },
+    "fault-2": {
+      "post_merge": {
+        "policy_tool_receipts": 57,
+        "policy_age_ms": {
+          "p50": 26.044602,
+          "p95": 40.09191259999997,
+          "max": 53.737826
+        },
+        "policy_tool_hz": 12.141027139464095,
+        "actions": 51,
+        "accepted": 51,
+        "tracking_lost": [
+          10,
+          11
+        ],
+        "stale": [
+          12
+        ],
+        "tool_faults": {
+          "skew": 56,
+          "tracking_lost": 2,
+          "stale": 1
+        },
+        "robot_target_faults": {},
+        "max_goal_index": 3,
+        "first_recovered_target_accepted": true,
+        "first_recovered_tool": 96,
+        "feedback_reset": true,
+        "no_commands_ms": 2794.162626
+      },
+      "age_ms_all_runs": {
+        "p50": 25.74884,
+        "p95": 44.586562749999935,
+        "max": 53.737826
+      },
+      "runs": [
+        {
+          "run": "ros-7",
+          "report_sha256": "7fa32431961e95ada7d4f190108df19a07c744c01333ddc0b5ceb4e91700ac52",
+          "actions": 51,
+          "accepted": 51,
+          "skew": 56,
+          "accepted_again_after_ms": 2882.149307,
+          "first_recovered_frame": 96
+        },
+        {
+          "run": "ros-8",
+          "report_sha256": "9480bae92ec3df32c713176e6adfbd617417ebe63c5e30d8b122db10c658d507",
+          "actions": 51,
+          "accepted": 51,
+          "skew": 56,
+          "accepted_again_after_ms": 2881.655206,
+          "first_recovered_frame": 96
+        },
+        {
+          "run": "ros-9",
+          "report_sha256": "f7a7665f031f20a779c5b0719a616caececc029cd1378f8037672ac9b1952363",
+          "actions": 51,
+          "accepted": 51,
+          "skew": 56,
+          "accepted_again_after_ms": 2881.164706,
+          "first_recovered_frame": 96
+        },
+        {
+          "run": "ros-10",
+          "report_sha256": "879e7af08886eecc93fa2906d0f5e81e48b47697015e0a77684216a3a2eb95c4",
+          "actions": 51,
+          "accepted": 51,
+          "skew": 56,
+          "accepted_again_after_ms": 2880.268584,
+          "first_recovered_frame": 96
+        },
+        {
+          "run": "ros-11",
+          "report_sha256": "6e5011e8a3c249dead4a1abf9cece8edb1f92819f6ff48fd2ff9481c5d0f55ea",
+          "actions": 51,
+          "accepted": 51,
+          "skew": 56,
+          "accepted_again_after_ms": 2881.015636,
+          "first_recovered_frame": 96
+        },
+        {
+          "run": "post-merge",
+          "report_sha256": "4008c2eaebc1eb75d1c62e7c4302275056d13d896b2a94f55f90b8b605438414",
+          "actions": 51,
+          "accepted": 51,
+          "skew": 56,
+          "accepted_again_after_ms": 2882.266916,
+          "first_recovered_frame": 96
+        }
+      ]
+    }
+  },
+  "failures_before_fix": [
+    {
+      "trial": "ros-1/fault-2",
+      "report_sha256": "a134e6a1f6028ef7646546c0b44c1cdcb71e21821dbf47f0f58ce6dcae4460bd",
+      "actions": 56,
+      "accepted": 0,
+      "target_faults": {
+        "no_current_inputs": 1,
+        "inhibited": 55
+      },
+      "accepted_after_interlock": 0
+    },
+    {
+      "trial": "ros-2/first",
+      "report_sha256": "a87e49bf3832f8e64ac072cd9433973ca6e5ad8afd1cd85741ccc364e522d0d7",
+      "actions": 20,
+      "accepted": 13,
+      "target_faults": {
+        "no_current_inputs": 1,
+        "inhibited": 6
+      },
+      "accepted_after_interlock": 0
+    },
+    {
+      "trial": "ros-6/pace-1",
+      "report_sha256": "719d38286b8ed81d05b65737a180aaa9d62e11cdff8e345f2124949f744b67f9",
+      "actions": 137,
+      "accepted": 75,
+      "target_faults": {
+        "feedback_stamp": 1,
+        "inhibited": 61
+      },
+      "accepted_after_interlock": 0
+    }
+  ]
+}

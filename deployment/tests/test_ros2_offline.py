@@ -129,6 +129,128 @@ class TestDeployment(unittest.TestCase):
         np.testing.assert_allclose(first["position"], last["position"])
         self.assertIn(("policy", "tracking_lost"), {(f["node"], f["reason"]) for f in report["faults"]})
 
+    def test_perception_stream_interlocks_on_occlusion_invalid_pose_and_expired_capture(
+        self,
+    ):
+        bad = [*A[:3], 0.0, 0.0, 0.0, 0.0]
+        report = self.replay(
+            *(
+                {
+                    "at_ms": t,
+                    "tracking": {"source_offset_ns": source * 1_000_000, "pose": pose, "loss": loss},
+                    "feedback": self.feedback,
+                }
+                for t, source, pose, loss in (
+                    (10, 0, B, None),
+                    (45, 35, None, "insufficient_depth"),
+                    (65, 55, A, "occluded"),  # Explicit loss overrides any cached pose.
+                    (85, 75, bad, None),
+                    (120, -5, A, None),
+                    (155, 145, B, None),
+                )
+            )
+        )
+        self.assertEqual(
+            [r["tool_ns"] - report["epoch_ns"] for r in report["actions"]],
+            [0, 145_000_000],
+        )
+        self.assertEqual([r["reached"] for r in report["goals"]], [0, 0])
+        self.assertEqual(len(report["accepted"]), 2)
+        np.testing.assert_allclose(report["accepted"][0]["position"], report["accepted"][1]["position"])
+        for node in ("goal", "policy", "robot"):
+            reasons = [f["reason"] for f in report["faults"] if f["node"] == node and f["stream"] == "tool"]
+            self.assertEqual(reasons, ["tracking_lost"] * 3 + ["stale"])
+
+    def test_delayed_30hz_tracking_waits_for_new_60hz_feedback_before_inference(self):
+        # Measured FoundationPose delays rounded to milliseconds. The first
+        # pose arrives shortly before the 50 ms feedback update.
+        data = [{"at_ms": i * 1000 / 60, "feedback": self.feedback} for i in range(12)]
+        for i, delay in enumerate((47, 38, 27, 24, 24)):
+            data.append(
+                {
+                    "at_ms": i * 1000 / 30 + delay,
+                    "tracking": {"source_offset_ns": round(i * 1e9 / 30), "pose": B},
+                }
+            )
+        report = self.replay(*sorted(data, key=lambda sample: sample["at_ms"]))
+        stamps = [round((x["stamp_ns"] - report["epoch_ns"]) / 1e6, 3) for x in report["actions"]]
+        self.assertEqual(stamps, [100.0, 133.333, 166.667])
+        self.assertEqual(
+            [a["stamp_ns"] for a in report["actions"]],
+            [a["stamp_ns"] for a in report["accepted"]],
+        )
+        self.assertFalse([f for f in report["faults"] if f["stream"] == "target"])
+
+    def test_robot_can_receive_the_current_goal_after_its_matching_feedback(self):
+        # A single DDS publication need not be dispatched in the same order
+        # relative to another topic at the policy node and at the robot.
+        import time
+
+        from rclpy.executors import SingleThreadedExecutor
+        from sensor_msgs.msg import JointState
+
+        from deployment.ros2.isolation import offline_session
+        from deployment.ros2.nodes import (
+            GoalNode,
+            PerceptionNode,
+            PolicyNode,
+            RobotNode,
+            WujiPolicy,
+            header,
+            new_report,
+        )
+        from deployment.ros2.replay import spin_until
+
+        policy = WujiPolicy(**self.run_args, box_size_m=[0.1, 0.02, 0.03])
+        with offline_session() as session:
+            report = new_report(session)
+            executor = SingleThreadedExecutor(context=session.context)
+            perception = PerceptionNode(session, report)
+            goal = GoalNode(session, report, [A])
+            actor = PolicyNode(session, report, policy)
+            robot = RobotNode(session, report, policy.profile)
+            try:
+                # Drive only the receiver. Publish on the other three real endpoints.
+                executor.add_node(robot)
+                spin_until(executor, time.monotonic_ns() + 50_000_000)
+                stamp = robot.get_clock().now().nanoseconds
+                perception.publish_tracking(stamp, B)
+                robot.feedback.publish(JointState(header=header(stamp), **self.feedback))
+                spin_until(executor, time.monotonic_ns() + 10_000_000)
+                goal.send_goal(stamp, [A])
+                spin_until(executor, time.monotonic_ns() + 10_000_000)
+                actor.send_target(
+                    JointState(
+                        header=header(stamp),
+                        name=list(self.profile.joint_names),
+                        position=self.q,
+                    )
+                )
+                spin_until(executor, time.monotonic_ns() + 10_000_000)
+                self.assertEqual(
+                    [x["stamp_ns"] for x in report["accepted"]],
+                    [stamp],
+                    report["faults"],
+                )
+            finally:
+                executor.shutdown()
+                for node in (perception, goal, actor, robot):
+                    node.destroy_node()
+
+    def test_tracking_release_with_different_calibrated_robot_frame_is_rejected(self):
+        from deployment.ros2.replay import run_replay
+
+        # This policy fixture has a non-identity base pose in task space.
+        recording = {
+            "T_W_R": np.eye(4).tolist(),
+            "goals": [A],
+            "box_size_m": [0.1, 0.02, 0.03],
+            "tail_ms": 20,
+            "samples": [{"at_ms": 1, "tracking": {"source_offset_ns": 0, "pose": B}}],
+        }
+        with self.assertRaisesRegex(ValueError, "T_W_R"):
+            run_replay(recording, **self.run_args)
+
     def test_rejected_tool_samples_cannot_advance_a_goal_or_refresh_the_policy(self):
         invalid = [
             ({"poses": [A], "frame": "zed_left"}, "frame"),
