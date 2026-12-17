@@ -7,6 +7,7 @@ import json
 import logging
 import subprocess
 import sys
+from collections.abc import Callable
 from contextlib import ExitStack, contextmanager, nullcontext
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -209,52 +210,94 @@ def tracking_inputs(work: Path) -> dict:
     }
 
 
-def track_frames(demo: Path, estimator, *, fps: float) -> dict:
-    """Register once with the B mask. Subsequent predictions use only RGB-D and K."""
+def _camera_pose(T: np.ndarray | None) -> list[float] | None:
+    if T is None or not is_rigid_transform(T) or T[2, 3] <= 0:
+        return None
+    quat = Rotation.from_matrix(T[:3, :3]).as_quat()
+    return T[:3, 3].tolist() + quat.tolist()
+
+
+def track_frames(
+    demo: Path,
+    estimator,
+    *,
+    fps: float,
+    registration_frame: int = 0,
+    tracking_iterations: int = 2,
+    registration_selector: Callable | None = None,
+) -> dict:
+    """Register on a B mask and track away from that frame in time order."""
     if not np.isfinite(fps) or fps <= 0:
         raise ValueError("Expected a positive finite nominal fps")
     K = np.loadtxt(demo / "cam_K.txt")
-    poses: list[list[float] | None] = []
-    losses = []
-    for i, path in enumerate(sorted((demo / "rgb").glob("*.png"))):
-        if losses:
-            # A bad recurrent state is not a valid seed for the next image.
-            poses.append(None)
-            losses.append({"frame": i, "reason": "no_tracking_state"})
+    images = sorted((demo / "rgb").glob("*.png"))
+    if not 0 <= registration_frame < len(images):
+        raise ValueError(f"Invalid registration frame: {registration_frame}")
+    if tracking_iterations <= 0:
+        raise ValueError("Expected at least one tracking refinement iteration")
+    poses: list[list[float] | None] = [None] * len(images)
+    losses = {}
+    name = images[registration_frame].name
+    rgb, depth = read_rgbd(demo, name)
+    mask = read_mask(demo, name)
+    T = None
+    if np.count_nonzero(mask & (depth > 0)) >= 4:
+        T = estimator.register(
+            K=K,
+            rgb=rgb,
+            depth=depth,
+            ob_mask=mask,
+            iteration=SETTINGS["register_iterations"],
+        )
+    registration_review = None
+    if (
+        registration_selector is not None
+        and T is not None
+        and estimator.pose_last is not None
+    ):
+        T, registration_review = registration_selector(estimator, K, depth, mask, T)
+    registration_state = estimator.pose_last
+    if T is None or registration_state is None:
+        losses[registration_frame] = "registration_failed"
+    else:
+        poses[registration_frame] = _camera_pose(T)
+        if poses[registration_frame] is None:
+            losses[registration_frame] = "invalid_camera_pose"
+
+    forward = range(registration_frame + 1, len(images))
+    backward = range(registration_frame - 1, -1, -1)
+    for frames in (forward, backward):
+        if not frames:
             continue
-        rgb, depth = read_rgbd(demo, path.name)
-        if i == 0:
-            mask = read_mask(demo, path.name)
-            T = None
-            if np.count_nonzero(mask & (depth > 0)) >= 4:
-                T = estimator.register(
-                    K=K,
-                    rgb=rgb,
-                    depth=depth,
-                    ob_mask=mask,
-                    iteration=SETTINGS["register_iterations"],
-                )
-            # With fewer than four valid pixels after depth filtering the
-            # upstream register() returns a guess but leaves pose_last unset.
-            if T is None or estimator.pose_last is None:
-                losses.append({"frame": i, "reason": "registration_failed"})
-                poses.append(None)
+        # FoundationPose replaces pose_last on each step. Start each direction
+        # with the same registered state in the centered mesh frame.
+        estimator.pose_last = registration_state
+        pose = poses[registration_frame]
+        for i in frames:
+            if pose is None:
+                losses[i] = "no_tracking_state"
                 continue
-        else:
+            rgb, depth = read_rgbd(demo, images[i].name)
             T = estimator.track_one(
-                K=K, rgb=rgb, depth=depth, iteration=SETTINGS["track_iterations"]
+                K=K, rgb=rgb, depth=depth, iteration=tracking_iterations
             )
-        if T is None or not is_rigid_transform(T) or T[2, 3] <= 0:
-            losses.append({"frame": i, "reason": "invalid_camera_pose"})
-            poses.append(None)
-            continue
-        quat = Rotation.from_matrix(T[:3, :3]).as_quat()
-        poses.append(T[:3, 3].tolist() + quat.tolist())
+            pose = poses[i] = _camera_pose(T)
+            if pose is None:
+                losses[i] = "invalid_camera_pose"
     return {
         "timebase": {"source": "nominal_fps", "fps": fps},
         "timestamps_s": [i / fps for i in range(len(poses))],
         "poses_cam": poses,
-        "lost_frames": losses,
+        "lost_frames": [{"frame": i, "reason": losses[i]} for i in sorted(losses)],
+        **({"registration_review": registration_review} if registration_review else {}),
+        **(
+            {
+                "registration_frame": registration_frame,
+                "registration_mask_sha256": sha256(demo / "masks" / name),
+            }
+            if registration_frame
+            else {}
+        ),
     }
 
 
@@ -292,6 +335,39 @@ def _estimator(repo: Path, mesh_path: Path, scratch: Path):
         debug=0,
         debug_dir=str(scratch),
     )
+
+
+def _depth_registration(mesh_path: Path, candidate_count: int) -> Callable:
+    from dextoolbench.pose_review import CameraView
+
+    def select(model, K, depth, mask, initial):
+        view = CameraView(mesh_path, K, mask.shape)
+        candidates = model.poses[:candidate_count]
+        conversion = model.get_tf_to_centered_mesh()
+        checked = []
+        for index, centered in enumerate(candidates):
+            transform = (centered @ conversion).detach().cpu().numpy().reshape(4, 4)
+            pose = _camera_pose(transform)
+            if pose is not None:
+                _, evidence = view.compare(pose, depth, mask)
+                if evidence["loss"] is None:
+                    error = evidence["median_abs_z_mm"]
+                    score = evidence["iou"] / (1 + error / 15.0)
+                    checked.append({"rank": index, "score": score, **evidence})
+        chosen = max(checked, key=lambda row: row["score"], default=None)
+        if chosen is not None:
+            model.pose_last = candidates[chosen["rank"]]
+            initial = (
+                (model.pose_last @ conversion).detach().cpu().numpy().reshape(4, 4)
+            )
+        return initial, {
+            "method": "depth_and_mask_rerank",
+            "requested_candidates": candidate_count,
+            "selected_rank": chosen["rank"] if chosen is not None else None,
+            "candidates": checked,
+        }
+
+    return select
 
 
 @contextmanager
@@ -336,6 +412,9 @@ def run_tracking(
     fps: float,
     foundationpose: Path,
     render_batch_size: int | None = None,
+    registration_frame: int = 0,
+    tracking_iterations: int = 2,
+    registration_candidates: int = 1,
 ) -> Path:
     """Publish a complete camera track and replay together under the B version."""
     from dextoolbench.pose_review import replay
@@ -363,6 +442,8 @@ def run_tracking(
     )
     if not 0 < lift_frame < inputs["frame_count"] - 1:
         raise ValueError(f"Invalid lift frame: {lift_frame}")
+    if not 0 <= registration_frame < inputs["frame_count"]:
+        raise ValueError(f"Invalid registration frame: {registration_frame}")
     print(
         f"Verified {inputs['frame_count']} RGB-D frames and H mesh {inputs['mesh_sha256']}"
     )
@@ -376,7 +457,18 @@ def run_tracking(
             else nullcontext()
         )
         with context:
-            poses = track_frames(work / "demo", model, fps=fps)
+            poses = track_frames(
+                work / "demo",
+                model,
+                fps=fps,
+                registration_frame=registration_frame,
+                tracking_iterations=tracking_iterations,
+                registration_selector=(
+                    _depth_registration(mesh_path, registration_candidates)
+                    if registration_candidates > 1
+                    else None
+                ),
+            )
         print(f"Reprojecting {len(poses['poses_cam'])} camera poses")
         result = replay(work, poses, stage, lift_frame=lift_frame, mesh_path=mesh_path)
         result.update(
@@ -389,6 +481,7 @@ def run_tracking(
                 "commit": REVISION,
                 "weights_sha256": WEIGHTS,
                 **SETTINGS,
+                "track_iterations": tracking_iterations,
                 **(
                     {"render_batch_size": render_batch_size}
                     if render_batch_size
@@ -426,6 +519,11 @@ def main():
         "--lift-frame", type=int, help="Visually selected lifted frame for review."
     )
     parser.add_argument("--render-batch-size", type=int, choices=(32, 64, 128))
+    parser.add_argument("--registration-frame", type=int, default=0)
+    parser.add_argument("--tracking-iterations", type=int, choices=(2, 4), default=2)
+    parser.add_argument(
+        "--registration-candidates", type=int, choices=(1, 12, 24), default=1
+    )
     parser.add_argument(
         "--foundationpose", type=Path, default=REPO / ".cache/issue05/FoundationPose"
     )
@@ -446,6 +544,9 @@ def main():
                 fps=args.fps,
                 foundationpose=args.foundationpose,
                 render_batch_size=args.render_batch_size,
+                registration_frame=args.registration_frame,
+                tracking_iterations=args.tracking_iterations,
+                registration_candidates=args.registration_candidates,
             )
         )
     except (OSError, ValueError) as error:

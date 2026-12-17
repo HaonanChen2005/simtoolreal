@@ -1,8 +1,26 @@
 {
   "task": "spatula/flat_spatula/flip_over",
   "align_to_official": false,
-  "object": [[644, 341, 1], [789, 315, 1]],
-  "table_roi_xyxy_px": [693, 376, 826, 444],
+  "object": [
+    [
+      644,
+      341,
+      1
+    ],
+    [
+      789,
+      315,
+      1
+    ]
+  ],
+  "table_roi_xyxy_px": [
+    693,
+    376,
+    826,
+    444
+  ],
   "lift_frame": 150,
-  "first_rgb_sha256": "2a59f0ff59ee45fc08fdf01291f81255403fa0adf7ed1ba5aea3f28e56b36fe3"
+  "first_rgb_sha256": "2a59f0ff59ee45fc08fdf01291f81255403fa0adf7ed1ba5aea3f28e56b36fe3",
+  "registration_frame": 200,
+  "registration_note": "Frame 200 shows the blade, neck and handle with valid depth. This is the retained diagnostic run. The early blade misalignment is recorded in the visual rejection list."
 }

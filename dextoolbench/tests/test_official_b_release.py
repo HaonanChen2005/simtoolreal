@@ -56,6 +56,53 @@ def test_version_map_requires_names(tmp_path):
     assert "version directory name" in result.stderr
 
 
+def test_existing_dataset_version_is_preserved(tmp_path):
+    path = tmp_path / "B/datasets/v1.json"
+    path.parent.mkdir(parents=True)
+    path.write_text('{"dataset_version":"v1"}')
+    result = subprocess.run(
+        [
+            sys.executable,
+            "-m",
+            "dextoolbench.official_b_release",
+            "--root",
+            str(tmp_path),
+            "--publish",
+            "v1",
+        ],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert result.returncode == 2
+    assert "Dataset version already exists" in result.stderr
+    assert json.loads(path.read_text()) == {"dataset_version": "v1"}
+
+
+def test_incomplete_audit_can_be_frozen_without_publishing_a_dataset(tmp_path):
+    result = subprocess.run(
+        [
+            sys.executable,
+            "-m",
+            "dextoolbench.official_b_release",
+            "--root",
+            str(tmp_path),
+            "--snapshot",
+            "audit-v1",
+        ],
+        capture_output=True,
+        text=True,
+        check=True,
+    )
+    manifest = tmp_path / "B/audits/audit-v1.json"
+    assert result.stdout.strip() == str(manifest)
+    report = json.loads(manifest.read_text())
+    assert report["audit_version"] == "audit-v1"
+    assert report["complete"] is False
+    assert len(report["tasks"]) == 24
+    assert not (tmp_path / "B/datasets").exists()
+
+
 def test_invalid_tracking_record_is_reported_for_its_task(tmp_path):
     task = "brush/blue_brush/sweep_right"
     track = tmp_path / "B/derived" / task / "b09-v1/tracking/fp-01"

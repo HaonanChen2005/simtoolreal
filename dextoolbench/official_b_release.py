@@ -233,6 +233,16 @@ def verify_task(root: Path, work: Path, task: str, track: Path, path: Path) -> d
         raise ValueError("Source, track or trajectory mismatch")
     if trajectory.get("mesh_source_sha256") != inputs.get("mesh_source_sha256"):
         raise ValueError("Trajectory references another shared asset source")
+    registration_frame = camera.get("registration_frame", 0)
+    if (
+        not isinstance(registration_frame, int)
+        or not 0 <= registration_frame < source["frame_count"]
+    ):
+        raise ValueError(f"Invalid registration frame in {poses_path}")
+    if registration_frame and sha256(
+        work / "demo/masks" / f"frame_{registration_frame:04d}.png"
+    ) != camera.get("registration_mask_sha256"):
+        raise ValueError(f"Registration mask changed for {poses_path}")
     asset_archive = archive
     if asset != work:
         asset_archive, _ = verify_official_raw(
@@ -364,6 +374,7 @@ def verify_task(root: Path, work: Path, task: str, track: Path, path: Path) -> d
         "extrinsic_status": trajectory["calibration"]["extrinsic_status"],
         "bake_view_size_px": read_json(reconstruction).get("bake_view_size_px", 1024),
         "render_batch_size": camera["foundationpose"].get("render_batch_size"),
+        "registration_frame": registration_frame,
         "files": {
             "raw_archive": record(archive),
             "source_manifest": record(source_path),
@@ -490,18 +501,32 @@ def main() -> None:
     parser.add_argument(
         "--version-map", type=Path, help="JSON task-to-version overrides."
     )
+    parser.add_argument(
+        "--visual-rejections",
+        type=Path,
+        help="JSON task-to-reason exclusions from visual review.",
+    )
     parser.add_argument("--task", action="append", choices=TASKS)
-    parser.add_argument("--publish", metavar="DATASET_VERSION")
+    output = parser.add_mutually_exclusive_group()
+    output.add_argument("--publish", metavar="DATASET_VERSION")
+    output.add_argument("--snapshot", metavar="AUDIT_VERSION")
     args = parser.parse_args()
     try:
         versions = read_json(args.version_map) if args.version_map else {}
+        rejections = read_json(args.visual_rejections) if args.visual_rejections else {}
     except (OSError, ValueError, TypeError) as error:
         parser.error(str(error))
     if versions.keys() - set(TASKS):
         parser.error("Version map must be an object keyed by known DexToolBench tasks")
+    if rejections.keys() - set(TASKS) or any(
+        not isinstance(reason, str) or not reason.strip()
+        for reason in rejections.values()
+    ):
+        parser.error("Visual rejections must map known DexToolBench tasks to reasons")
     names = [args.version, *versions.values()]
-    if args.publish is not None:
-        names.append(args.publish)
+    label = args.publish if args.publish is not None else args.snapshot
+    if label is not None:
+        names.append(label)
     for name in names:
         if (
             not isinstance(name, str)
@@ -510,18 +535,35 @@ def main() -> None:
         ):
             parser.error("Expected a single version directory name")
     root = args.root.absolute()
+    folder = "datasets" if args.publish is not None else "audits"
+    path = root / "B" / folder / f"{label}.json" if label is not None else None
+    if path is not None and (path.exists() or path.is_symlink()):
+        parser.error(f"Dataset version already exists: {path}")
     report = audit(root, args.task or TASKS, args.version, versions)
-    if args.publish is None:
+    for task, reason in rejections.items():
+        row = report["tasks"].get(task)
+        if row is not None and row["status"] == "verified":
+            row.update(
+                status="failed_visual_review",
+                structural_checks="verified",
+                reason=reason,
+            )
+            report["complete"] = False
+    if rejections:
+        report["visual_rejections"] = rejections
+    if path is None:
         print(json.dumps(report, indent=2, allow_nan=False))
         return
-    if not report["complete"]:
+    if args.publish is not None and not report["complete"]:
         parser.error(
             "B dataset is incomplete. Run without --publish to inspect the audit."
         )
-    path = root / "B/datasets" / f"{args.publish}.json"
     try:
         check_output(path, root / "B/derived")
-        write_new_json(path, {"dataset_version": args.publish, **report})
+        version_field = (
+            "dataset_version" if args.publish is not None else "audit_version"
+        )
+        write_new_json(path, {version_field: label, **report})
     except (OSError, ValueError) as error:
         parser.error(str(error))
     print(path)

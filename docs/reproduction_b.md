@@ -39,7 +39,11 @@ ASSET=hammer/claw_hammer/swing_down
 
 调整部位标注时，可在同一任务上执行 `fork-vision --from-version b09-v1 --version b09-v2`。该步骤核对两版的原始 RGB-D 散列，复制一致的整件工具掩码、网格重建和环绕视图，并在新记录中固定旧版来源。再从 `parts` 继续。
 
+平板擦和平锅铲的部位掩码出现错分。处理时在 SAM 2 整件掩码内，用观测到的握持端和工作端确定分割平面。带柄板擦与蓝刷则保留 SAM 2 部位掩码，再按原始演示中的握持范围裁出抓取区域。平面、观测帧和掩码散列随结果保存。[目检记录](../.scratch/simtoolreal-reproduction/evidence/09-visual-review.md)
+
 显存不足可用新版本重跑 `vision --bake-view-size 512`。此参数缩小纹理烘焙使用的视图，保留重建网格和输出纹理尺寸。跟踪时可用 `track --render-batch-size 32` 分批渲染候选位姿。原始候选数、顺序、完整网格和评分方法均保留。实际参数记录在各自的重建或跟踪清单。
+
+首帧配准失稳时，可在新版本的提示点文件中指定视野较清楚的 `registration_frame`。跟踪从该帧向前和向后执行，再按原始帧号保存。可用 `tracking_iterations` 调整每步的精化次数，也可用 `registration_candidates` 根据独立掩码和实测深度复核 FoundationPose 的前若干个配准候选。位姿文件记录所用帧、掩码散列和候选评分。
 
 外参沿用 [Issue 06 核对的离线矩阵和历史修正](reproduction_trajectory.md)，状态为 `official_comparison`。每段演示用首帧深度计算实际支撑面高度，记录深度覆盖、平面倾角和高度分位数。每段先保留起始位姿，再从工具原点首次高出支撑面 $0.10\,\mathrm{m}$ 的时刻起按 $3\,\mathrm{Hz}$ 选取目标。按 $30\,\mathrm{Hz}$ 估算原始帧的相对时间。官方原件未提供独立标定和采集时间戳。
 
@@ -57,4 +61,14 @@ ASSET=hammer/claw_hammer/swing_down
 
 抓取框保留其在工具系中的中心和三根轴。当前评估入口向原版策略传入三条边长除以 $0.04\,\mathrm{m}$ 得到的尺度。审计同时记录中心和轴向，供检查抓取区域与策略输入之间的差异。
 
-`--publish` 在全套 24 项通过自动检查后写入 `outputs/reproduction/B/datasets/b09-v1.json`。该清单固定各任务实际使用的文件与散列。已有数据版本保留。修改提示点、跟踪输入或资产后用新版本目录，审计可用 `--version-map` 传入逐任务的版本选择。依据本阶段的回放确认输入后，再由 [Issue 21](../.scratch/simtoolreal-reproduction/issues/21-sim-eval.md) 进行正式策略评估。
+`--publish` 在全套 24 项通过检查后写入 `outputs/reproduction/B/datasets/`。`--snapshot` 可固定含失败项的审计结果，写入 `outputs/reproduction/B/audits/`。两种清单都记录实际使用的文件和散列，并保护已有的同名版本。用 `--version-map` 指定逐任务的版本，用 `--visual-rejections` 带入目检排除记录。
+
+```bash
+E=.scratch/simtoolreal-reproduction/evidence
+"$HOME/.venvs/isaac3/bin/python" -m dextoolbench.official_b_release \
+  --version-map "$E/09-versions.json" \
+  --visual-rejections "$E/09-visual-rejections.json" \
+  --snapshot b09-v1
+```
+
+依据本阶段的回放确认输入后，再由 [Issue 21](../.scratch/simtoolreal-reproduction/issues/21-sim-eval.md) 进行正式策略评估。

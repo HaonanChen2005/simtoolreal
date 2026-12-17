@@ -4,5 +4,10 @@
   "object": [[700, 345, 1], [821, 299, 1]],
   "table_roi_xyxy_px": [732, 393, 859, 438],
   "lift_frame": 150,
-  "first_rgb_sha256": "98eb60ba8f8174ab89ffd2afdc7fd0475abf7374169e5f1a000c2cc9c22d81ea"
+  "first_rgb_sha256": "98eb60ba8f8174ab89ffd2afdc7fd0475abf7374169e5f1a000c2cc9c22d81ea",
+  "parts_method": "long_axis_plane",
+  "parts_annotation": "The raw demonstration holds the narrow shaft. The metric midpoint of the orbit anchors cuts the observed shaft-to-blade shoulder in orbit views 0, 30 and 90.",
+  "handle": [[380, 200, 1], [409, 470, 0]],
+  "head": [[409, 470, 1], [380, 200, 0]],
+  "orbit_first_rgb_sha256": "e903aca2e93b3a4185d1ea0e47a409b2ba748ef189ec8d93e77faf79af0559cb"
 }

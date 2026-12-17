@@ -241,6 +241,33 @@ def test_camera_poses_are_metric_xyzw_at_original_frame_times(reconstructed):
     assert "poses_robot" not in result
 
 
+def test_later_registration_seeds_both_directions_without_reordering_frames(
+    reconstructed,
+):
+    from dextoolbench.track_poses import track_frames
+
+    class OrderedTracker(DepthTracker):
+        pose_last = None
+
+        def register(self, *, K, rgb, depth, ob_mask, iteration):
+            assert rgb[0, 0, 2] == 1
+            self.pose_last = 1
+            return super().track_one(
+                K=K, rgb=rgb, depth=depth * ob_mask, iteration=iteration
+            )
+
+        def track_one(self, *, K, rgb, depth, iteration):
+            assert self.pose_last == 1
+            self.pose_last = int(rgb[0, 0, 2])
+            return super().track_one(K=K, rgb=rgb, depth=depth, iteration=iteration)
+
+    result = track_frames(
+        reconstructed / "demo", OrderedTracker(), fps=30, registration_frame=1
+    )
+    assert [pose[1] for pose in result["poses_cam"]] == pytest.approx([0, 0.001, 0.002])
+    assert result["lost_frames"] == []
+
+
 @pytest.mark.parametrize(
     "bad", [None, np.full((4, 4), np.nan), np.diag([-1, 1, 1, 1]), np.eye(4)]
 )

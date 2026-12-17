@@ -4,5 +4,11 @@
   "object": [[648, 345, 1], [765, 331, 1]],
   "table_roi_xyxy_px": [590, 425, 734, 475],
   "lift_frame": 180,
-  "first_rgb_sha256": "5d929259838eb6ec5b1c5bd731d69e3a6e07d2153f9d0fe2894da26402fd21a2"
+  "first_rgb_sha256": "5d929259838eb6ec5b1c5bd731d69e3a6e07d2153f9d0fe2894da26402fd21a2",
+  "parts_method": "grasp_band",
+  "grip_band_xy": [[400, 90], [400, 215]],
+  "parts_annotation": "The occupied handle interval is visible through backprojected B orbit anchors in raw frames 90, 110, 130 and 150. The fingers cover the selected anchors in the lifting views. Clip the SAM 2 grip to their metric interval.",
+  "handle": [[400, 135, 1], [400, 321, 0]],
+  "head": [[400, 321, 1], [400, 135, 0]],
+  "orbit_first_rgb_sha256": "7a9ed24bdf106ed23d5a01450673c9c3cf43a637d368f84c9ffe97d517497641"
 }

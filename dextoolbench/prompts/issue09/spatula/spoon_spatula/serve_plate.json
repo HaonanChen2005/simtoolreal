@@ -4,5 +4,8 @@
   "object": [[628, 315, 1], [779, 303, 1]],
   "table_roi_xyxy_px": [678, 402, 770, 452],
   "lift_frame": 150,
-  "first_rgb_sha256": "c6c18a534867d990bfff5b2115ad15eb1bc9c95e281bca240b9f0a602b6bcc38"
+  "first_rgb_sha256": "c6c18a534867d990bfff5b2115ad15eb1bc9c95e281bca240b9f0a602b6bcc38",
+  "handle": [[398, 114, 1], [399, 478, 0]],
+  "head": [[399, 478, 1], [398, 114, 0]],
+  "orbit_first_rgb_sha256": "afbac0420fb09045bd23bbe917d91fa085d126e231e65e98642ada56513aa4a2"
 }
