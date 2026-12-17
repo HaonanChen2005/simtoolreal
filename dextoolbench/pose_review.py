@@ -105,6 +105,36 @@ def _overlay(rgb, mask, hit, i, time_s, measurements):
         )
 
 
+def _capture_filter(timestamps: list[float], path: Path) -> list[str]:
+    """Give each frame an absolute presentation time without duplicating frames."""
+    ticks = np.rint(np.asarray(timestamps) * 1_000_000).astype(np.int64)
+    if not len(ticks) or np.any(np.diff(ticks) <= 0):
+        raise ValueError("Expected distinct timestamps at microsecond resolution")
+
+    # FFmpeg 4.4's concat reader quantizes PNG durations to 1/25 s.
+    # Use a balanced lookup table instead of a long chain of nested conditions.
+    def lookup(start, stop):
+        if stop == start + 1:
+            return str(ticks[start])
+        mid = (start + stop) // 2
+        return f"if(lt(N,{mid}),{lookup(start, mid)},{lookup(mid, stop)})"
+
+    with path.open("x") as script:
+        script.write(f"settb=1/1000000,setpts='{lookup(0, len(ticks))}'")
+    return [
+        "-filter_script:v",
+        str(path),
+        "-vsync",
+        "vfr",
+        "-enc_time_base",
+        "1:1000000",
+        "-video_track_timescale",
+        "1000000",
+        "-bf",
+        "0",
+    ]
+
+
 def replay(
     work: Path,
     result: dict,
@@ -122,7 +152,12 @@ def replay(
     poses = result["poses_cam"].copy()
     losses = {row["frame"]: row["reason"] for row in result["lost_frames"]}
     measurements = []
-    fps = result["timebase"]["fps"]
+    timing = []
+    if result["timebase"]["source"] == "camera_capture":
+        fps = (len(poses) - 1) / result["timestamps_s"][-1]
+        timing = _capture_filter(result["timestamps_s"], out / "presentation.ffmpeg")
+    else:
+        fps = result["timebase"]["fps"]
     command = [
         "ffmpeg",
         "-loglevel",
@@ -139,6 +174,7 @@ def replay(
         str(fps),
         "-i",
         "-",
+        *timing,
         "-c:v",
         "libx264",
         "-threads",
@@ -146,7 +182,7 @@ def replay(
         "-crf",
         "17",
         "-pix_fmt",
-        "yuv420p",
+        "yuv420p" if not (w % 2 or h % 2) else "yuv444p",
         "-movflags",
         "+faststart",
         str(out / "reprojection.mp4"),
@@ -174,6 +210,8 @@ def replay(
                 Image.fromarray(rgb).save(out / name)
     if encoder.returncode:
         raise RuntimeError(f"Could not encode {out / 'reprojection.mp4'}")
+    if timing:
+        (out / "presentation.ffmpeg").unlink()
     (out / "reprojection.json").write_text(
         json.dumps(measurements, indent=2, allow_nan=False) + "\n"
     )

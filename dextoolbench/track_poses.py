@@ -165,6 +165,18 @@ def tracking_inputs(work: Path) -> dict:
         "initial_mask_sha256": masks["sha256"]["frame_0000.png"],
     }
     origin = reconstruction_source(work)
+    if sources.get("stage") == "C":
+        if origin != work:
+            raise ValueError(
+                "Local tracking requires a reconstruction of this recording"
+            )
+        # The box, collision shapes and visual mesh form one local asset. Bind
+        # them to the track before any later export or visual inspection.
+        hashes = mesh_source_record(work)["sha256"]
+        for part in ("handle", "head"):
+            relative = f"mesh/{part}_masks/segment.json"
+            hashes[relative] = sha256(work / relative)
+        inputs["local_asset_sha256"] = hashes
     if origin != work:
         donor_inputs = tracking_inputs(origin)
         return {
@@ -221,16 +233,35 @@ def track_frames(
     demo: Path,
     estimator,
     *,
-    fps: float,
+    fps: float | None = None,
+    capture: dict | None = None,
     registration_frame: int = 0,
     tracking_iterations: int = 2,
     registration_selector: Callable | None = None,
 ) -> dict:
-    """Register on a B mask and track away from that frame in time order."""
-    if not np.isfinite(fps) or fps <= 0:
-        raise ValueError("Expected a positive finite nominal fps")
-    K = np.loadtxt(demo / "cam_K.txt")
+    """Track in source order, preserving measured timestamps when available."""
     images = sorted((demo / "rgb").glob("*.png"))
+    if capture is None:
+        if fps is None or not np.isfinite(fps) or fps <= 0:
+            raise ValueError("Expected a positive finite nominal fps")
+        timebase = {"source": "nominal_fps", "fps": fps}
+        timestamps = [i / fps for i in range(len(images))]
+    else:
+        timebase = capture["timebase"]
+        timestamps = capture["timestamps_s"]
+        if (
+            fps is not None
+            or timebase.get("source") != "camera_capture"
+            or len(timestamps) != len(images)
+            or not timestamps
+            or timestamps[0] != 0
+            or not np.isfinite(timestamps).all()
+            or np.any(np.diff(timestamps) <= 0)
+        ):
+            raise ValueError(
+                "Expected one measured capture timestamp per frame and no nominal fps"
+            )
+    K = np.loadtxt(demo / "cam_K.txt")
     if not 0 <= registration_frame < len(images):
         raise ValueError(f"Invalid registration frame: {registration_frame}")
     if tracking_iterations <= 0:
@@ -285,8 +316,8 @@ def track_frames(
             if pose is None:
                 losses[i] = "invalid_camera_pose"
     return {
-        "timebase": {"source": "nominal_fps", "fps": fps},
-        "timestamps_s": [i / fps for i in range(len(poses))],
+        "timebase": timebase,
+        "timestamps_s": timestamps,
         "poses_cam": poses,
         "lost_frames": [{"frame": i, "reason": losses[i]} for i in sorted(losses)],
         **({"registration_review": registration_review} if registration_review else {}),
@@ -409,16 +440,14 @@ def run_tracking(
     *,
     run: str,
     lift_frame: int,
-    fps: float,
+    fps: float | None,
     foundationpose: Path,
     render_batch_size: int | None = None,
     registration_frame: int = 0,
     tracking_iterations: int = 2,
     registration_candidates: int = 1,
 ) -> Path:
-    """Publish a complete camera track and replay together under the B version."""
-    from dextoolbench.pose_review import replay
-
+    """Publish a complete camera track and replay under its source version."""
     work = work.absolute()
 
     if not run or run in (".", "..") or Path(run).name != run:
@@ -427,7 +456,21 @@ def run_tracking(
     check_output(dest, work / "demo")
     if dest.exists() or dest.resolve() != dest.absolute():
         raise FileExistsError(f"Existing or linked tracking output: {dest}")
+    capture = None
+    if work.parts[-6:-4] == ("C", "derived"):
+        if fps is not None:
+            raise ValueError("C recordings require capture timestamps, no nominal fps")
+        from dextoolbench.reprocess_local import prepare_local
+
+        capture = json.loads((work / "sources.json").read_text())
+        if (
+            prepare_local(Path(capture["source"]), work.name, require_existing=True)
+            != work
+        ):
+            raise ValueError("Different source for local tracking")
     inputs = tracking_inputs(work)
+    from dextoolbench.pose_review import replay
+
     mesh_path = reconstruction_source(work) / FULL_MESH
     metadata = run_metadata(
         dest,
@@ -461,6 +504,7 @@ def run_tracking(
                 work / "demo",
                 model,
                 fps=fps,
+                capture=capture,
                 registration_frame=registration_frame,
                 tracking_iterations=tracking_iterations,
                 registration_selector=(
@@ -509,11 +553,11 @@ def main():
     parser.add_argument("--version", default="v1")
     parser.add_argument("--root", type=Path, default=WORK_ROOT)
     parser.add_argument("--run", default="fp-01")
+    parser.add_argument("--recording", type=Path, help="Use one sealed C recording.")
     parser.add_argument(
         "--fps",
         type=float,
-        default=30.0,
-        help="Nominal replay rate, not measured capture time.",
+        help="Nominal rate for B demonstrations (default 30).",
     )
     parser.add_argument(
         "--lift-frame", type=int, help="Visually selected lifted frame for review."
@@ -531,11 +575,18 @@ def main():
     if args.version in ("", ".", "..") or Path(args.version).name != args.version:
         parser.error("Expected a single version directory name")
     if args.lift_frame is None:
-        if args.task != DEFAULT_TASK:
+        if args.recording or args.task != DEFAULT_TASK:
             parser.error("Select a lifted frame for this demo with --lift-frame")
         args.lift_frame = 140
-    work = args.root / "B/derived" / args.task / args.version
     try:
+        if args.recording:
+            from dextoolbench.reprocess_local import prepare_local
+
+            work = prepare_local(args.recording, args.version, require_existing=True)
+        else:
+            work = args.root / "B/derived" / args.task / args.version
+            if args.fps is None:
+                args.fps = 30.0
         print(
             run_tracking(
                 work,
