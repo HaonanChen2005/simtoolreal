@@ -1,12 +1,14 @@
 # 30　逐次记录汇总与复查
 
-[实验进度](../../../docs/reproduction_results.md) · [清点结果](30-coverage.txt) · [任务](../issues/30-report.md) · [任务进度判据](../../../docs/task_progress.md)
+[实验进度](../../../docs/reproduction_results.md) · [首次清点](30-coverage.txt) · [滚动清点](30-coverage-reviewed.txt) · [任务](../issues/30-report.md) · [任务进度判据](../../../docs/task_progress.md)
 
 ## 当前证据
 
-2026-12-18 从两个本机产物目录只读清点。按 [08 审计](08-audit.txt)复核两份羊角锤报告的 SHA-256。另用 [20 的发布检查](20-check-release.py)重查 691 个文件，输出与[发布记录](20-release-check.json)逐字节相同。B 评估版为 `b20-v1`，共 24 项、958 个目标。C 的 4 份清单属于诊断输入和派生产物。没有新平台的正式评估记录。
+2026-12-18 从两个本机产物目录只读清点。按 [08 审计](08-audit.txt)复核两份羊角锤报告的 SHA-256。另用 [20 的发布检查](20-check-release.py)重查 691 个文件，输出与[发布记录](20-release-check.json)逐字节相同。B 评估版为 `b20-v1`，共 24 项、958 个目标。C 的 4 份清单属于诊断输入和派生产物。
 
-从仓库根目录执行。[第一条复核命令](30-coverage.py)检查历史清点结果，发现其他运行或非诊断 C 清单会提示重新核对。第二条复核全部 B 输入。两条命令都不运行策略。
+复核时，第 10、16 轮的历史评估各含 24 次试验，均超时，平均任务进度各为 $0.273297\%$。各有两次命中，均发生在零动作预热。原始数据缺少复位前终止位姿。这两份历史统计按原始报告、计划与单任务散列核对，保留为早期结果。新评估另用编号。此时正式仿真与真机分别为 $0/240$、$0/120$。
+
+从仓库根目录执行。[第一条复核命令](30-coverage.py)按评估范围和运行编号分列结果。完整仿真会重查逐帧运动。未生成汇总的运行标为部分记录。原版与诊断回归不进入试验。非诊断 C 清单单列待核对。新增试验后清点输出会随之变化。第二条复核全部 B 输入。两条命令都不运行策略。
 
 ```bash
 set -o pipefail
@@ -14,7 +16,7 @@ E=.scratch/simtoolreal-reproduction/evidence
 R=/home/daisy/Desktop/simtoolreal/outputs/reproduction
 O=/home/daisy/Desktop/simtoolreal-integration/outputs
 B="$R/B/datasets/b20-v1.json"
-scripts/isaac3.sh "$E/30-coverage.py" --root "$R" --outputs "$O" | cmp - "$E/30-coverage.txt"
+scripts/isaac3.sh "$E/30-coverage.py" --root "$R" --outputs "$O"
 scripts/isaac3.sh "$E/20-check-release.py" --root "$R" | cmp - "$E/20-release-check.json"
 ```
 
@@ -35,7 +37,7 @@ Python 入口为 `summarize(paths, *, scope, dataset=None, trials_per_task=None)
 
 ## 单任务文件
 
-沿用 [仿真入口](../../../dextoolbench/eval_isaacsim.py)的 `run`、`inputs`、`trials`。该入口在本次开发基线中仍只支持 KUKA 原版策略。这里定义 M6S 与 Wuji 接入评估时需保存的字段。汇总不加载权重或连接设备。
+沿用 [仿真入口](../../../dextoolbench/eval_isaacsim.py)的 `run`、`inputs`、`trials`。M6S 与 Wuji 的存档评估与正式仿真共用[该版协议](../../../docs/checkpoint_evaluation.md)。汇总不加载权重或连接设备。
 
 | 位置 | 记录和核对方法 |
 | --- | --- |

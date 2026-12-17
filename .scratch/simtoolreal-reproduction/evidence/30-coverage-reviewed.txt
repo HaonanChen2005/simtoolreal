@@ -1,0 +1,38 @@
+查找目录 /home/daisy/Desktop/simtoolreal/outputs/reproduction
+查找目录 /home/daisy/Desktop/simtoolreal-integration/outputs
+原版回归 eval.json 31 份，另有旧格式 4 份
+新平台回归 1 份，不计入试验
+C 阶段待核对清单 0 份，另有诊断清单 4 份
+08 reprocessed 37/37 901 步 15.016667 秒 max_successes
+08 official 37/37 540 步 9.000000 秒 max_successes
+/home/daisy/Desktop/simtoolreal/outputs/reproduction/B/datasets/b20-v1.json 83907479f7239bdb9c16ebb61a0849fccf300b233e05d0b07666291e8cb99e92
+checkpoint e000010 历史记录，缺终止位姿。预热命中 2 次 {"planned": 24, "measured": 24, "missing": 0, "unrecorded": 0, "coverage_pct": 100.0, "completed": 0, "failed": 24, "aborted": 0, "termination_reasons": {"timeout": 24}, "mean_progress_pct": 0.2732974910394265, "completion_pct": 0.0, "mean_elapsed_sec": 9.984722222222222}
+checkpoint e000016 历史记录，缺终止位姿。预热命中 2 次 {"planned": 24, "measured": 24, "missing": 0, "unrecorded": 0, "coverage_pct": 100.0, "completed": 0, "failed": 24, "aborted": 0, "termination_reasons": {"timeout": 24}, "mean_progress_pct": 0.2732974910394265, "completion_pct": 0.0, "mean_elapsed_sec": 9.984722222222222}
+formal_sim {"planned": 240, "measured": 0, "missing": 240, "unrecorded": 240, "coverage_pct": 0.0, "completed": 0, "failed": 0, "aborted": 0, "termination_reasons": {}, "mean_progress_pct": null, "completion_pct": null, "mean_elapsed_sec": null}
+任务 24 项，目标 958 个
+任务	目标数	轨迹版本	工具来源	工具版本
+hammer/claw_hammer/swing_down	37	v1	hammer/claw_hammer/swing_down	v1
+hammer/claw_hammer/swing_side	40	b09-v1	hammer/claw_hammer/swing_down	v1
+hammer/mallet_hammer/swing_down	36	b09-v2	hammer/mallet_hammer/swing_down	b09-v2
+hammer/mallet_hammer/swing_side	33	b09-v2	hammer/mallet_hammer/swing_down	b09-v2
+marker/sharpie_marker/draw_smile	36	b09-v2	marker/sharpie_marker/write_c	b09-v2
+marker/sharpie_marker/write_c	25	b09-v2	marker/sharpie_marker/write_c	b09-v2
+marker/staples_marker/draw_smile	49	b09-v2	marker/staples_marker/write_c	b09-v2
+marker/staples_marker/write_c	29	b09-v2	marker/staples_marker/write_c	b09-v2
+eraser/flat_eraser/wipe_smile	33	b09-v1	eraser/flat_eraser/wipe_smile	b09-v1
+eraser/flat_eraser/wipe_c	35	b09-v1	eraser/flat_eraser/wipe_smile	b09-v1
+eraser/handle_eraser/wipe_smile	30	b09-v3	eraser/handle_eraser/wipe_smile	b09-v3
+eraser/handle_eraser/wipe_c	31	b09-v1	eraser/handle_eraser/wipe_smile	b09-v3
+brush/blue_brush/sweep_forward	34	b09-v2	brush/blue_brush/sweep_right	b09-v3
+brush/blue_brush/sweep_right	22	b09-v3	brush/blue_brush/sweep_right	b09-v3
+brush/red_brush/sweep_forward	38	b09-v1	brush/red_brush/sweep_forward	b09-v1
+brush/red_brush/sweep_right	38	b09-v1	brush/red_brush/sweep_forward	b09-v1
+spatula/flat_spatula/serve_plate	33	b09-v2	spatula/flat_spatula/serve_plate	b09-v2
+spatula/flat_spatula/flip_over	46	b20-v1	spatula/flat_spatula/serve_plate	b09-v2
+spatula/spoon_spatula/serve_plate	48	b09-v1	spatula/spoon_spatula/serve_plate	b09-v1
+spatula/spoon_spatula/flip_over	40	b09-v2	spatula/spoon_spatula/serve_plate	b09-v1
+screwdriver/long_screwdriver/spin_vertical	100	b09-v1	screwdriver/long_screwdriver/spin_horizontal	b09-v1
+screwdriver/long_screwdriver/spin_horizontal	31	b09-v1	screwdriver/long_screwdriver/spin_horizontal	b09-v1
+screwdriver/short_screwdriver/spin_vertical	76	b09-v1	screwdriver/short_screwdriver/spin_horizontal	b09-v1
+screwdriver/short_screwdriver/spin_horizontal	38	b09-v1	screwdriver/short_screwdriver/spin_horizontal	b09-v1
+real {"planned": 120, "measured": 0, "missing": 120, "unrecorded": 120, "coverage_pct": 0.0, "completed": 0, "failed": 0, "aborted": 0, "termination_reasons": {}, "mean_progress_pct": null, "completion_pct": null, "mean_elapsed_sec": null}
