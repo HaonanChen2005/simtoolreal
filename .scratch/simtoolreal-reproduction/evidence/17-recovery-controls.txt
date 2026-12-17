@@ -1,0 +1,19 @@
+2026-12-18 02:51:50 离线工具场景诊断。两个仿真场景只发送零动作，不含训练或任务进度。
+[probe] {"gpu_mem_collision_stack_size": 0, "gpu_mem_found_lost_aggregate_pairs": 128, "gpu_mem_found_lost_pairs": 14, "gpu_mem_heap": 2583691264, "gpu_mem_heap_articulation": 2744, "gpu_mem_heap_broadphase": 1183143760, "gpu_mem_heap_narrowphase": 338076, "gpu_mem_heap_other": 0, "gpu_mem_heap_simulation": 93336, "gpu_mem_heap_simulation_articulation": 1290856, "gpu_mem_heap_solver": 1375853432, "gpu_mem_rigid_contact_count": 12, "gpu_mem_rigid_patch_count": 4, "gpu_mem_temp_buffer_capacity": 2560, "gpu_mem_total_aggregate_pairs": 8, "nb_active_constraints": 0, "nb_aggregates": 2, "nb_articulations": 2, "nb_discrete_contact_pairs_with_contacts": 0, "peak_constraint_memory": 0, "pool_release_threshold": 0, "pool_used": 48859, "pool_used_high": 50203, "required_contact_constraint_memory": 0}
+[probe] solver telemetry read without changing joint positions
+RunningMeanStd:  (156,)
+Matched 11 fields
+Next 17 source frames 6291456 course 256
+Reset count 1 zero RNN True
+actor Adam parameter steps [126]
+critic Adam parameter steps [128]
+
+----------------------------------------------------------------------
+Ran 16 tests in 11.156s
+
+OK
+
+----------------------------------------------------------------------
+Ran 5 tests in 11.142s
+
+OK

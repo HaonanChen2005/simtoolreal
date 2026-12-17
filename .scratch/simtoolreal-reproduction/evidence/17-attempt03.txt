@@ -10,7 +10,7 @@
 Started to train
 Policy 0: [2026-12-18 02:35:32,322][tensorboardX.x2num][WARNING] - NaN or Inf found in input tensor.
 2026-12-17T18:35:32Z [426,844ms] [Warning] [tensorboardX.x2num] NaN or Inf found in input tensor.
-Policy 0: 
+Policy 0:
 Timing:
   Play time               : 3.688 s
   Update time             : 2.803 s
