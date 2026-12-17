@@ -12,7 +12,7 @@ from PIL import Image, ImageDraw
 from scipy.spatial.transform import Rotation
 
 from dextoolbench.mesh_geometry import OBJECT_BASE_SIZE_M, grasp_corners, project
-from dextoolbench.official_b_release import check_world_frame
+from dextoolbench.official_b_release import check_world_frame as audit_world_frame
 from dextoolbench.prepare_sources import run_metadata, sha256
 from dextoolbench.reconstruct_mesh import (
     FULL_MESH,
@@ -24,6 +24,21 @@ from dextoolbench.reconstruct_mesh import (
 from dextoolbench.reprocess_official import TRACKING_RUN, TRAJECTORY_RUN, read_json
 from dextoolbench.target_trajectory import trajectory_record
 from dextoolbench.track_poses import REVISION, WEIGHTS, replay_digests, tracking_inputs
+
+
+def check_world_frame(trajectory: dict, camera: dict) -> None:
+    """Audit the rotations actually applied, preserving the sealed decimal matrices."""
+    calibration = dict(trajectory["calibration"])
+    for field in ("T_R_C", "T_W_R"):
+        matrix = np.array(calibration[field], dtype=float, copy=True)
+        # The trajectory exporter converts the checked rotations with SciPy.
+        # A rounded calibration matrix need not be orthonormal to 1e-9.
+        matrix[:3, :3] = Rotation.from_matrix(matrix[:3, :3]).as_matrix()
+        calibration[field] = matrix
+    try:
+        audit_world_frame({**trajectory, "calibration": calibration}, camera)
+    except AssertionError as error:
+        raise ValueError(f"Local trajectory audit failed: {error}") from error
 
 
 def _checked_track(work: Path, track: Path) -> tuple[dict, dict, list]:

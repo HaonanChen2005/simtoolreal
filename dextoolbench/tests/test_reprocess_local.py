@@ -271,7 +271,7 @@ def test_local_tracker_never_substitutes_a_nominal_rate(export, tmp_path):
 
 
 @pytest.fixture
-def camera_track(export, tmp_path):
+def camera_track(export, tmp_path, request):
     """Known camera poses, independent of model inference and the physical camera."""
     from PIL import Image
 
@@ -284,6 +284,11 @@ def camera_track(export, tmp_path):
     calibration["table_z_world_m"] = 0.24
     calibration["T_R_C"] = [[1, 0, 0, 0.15], [0, -1, 0, 0], [0, 0, -1, 1], [0, 0, 0, 1]]
     calibration["T_W_R"] = [[0, -1, 0, 0.2], [1, 0, 0, 0.5], [0, 0, 1, 0], [0, 0, 0, 1]]
+    if getattr(request, "param", None) == "rounded":
+        calibration["T_W_R"][:2] = [
+            [0.707107, -0.707107, 0, 0.2],
+            [0.707107, 0.707107, 0, 0.5],
+        ]
     (export / "recording.json").write_text(json.dumps(metadata))
     with (export / "frames.csv").open("a") as timestamps:
         for i, ms in enumerate([115, 195, 310, 450, 600, 790, 910], 2):
@@ -474,3 +479,19 @@ def test_changed_grasp_box_after_tracking_cannot_be_exported(tmp_path):
     assert attempt.returncode == 2, attempt.stderr
     assert "different inputs" in attempt.stderr
     assert not (copy / "trajectories").exists()
+
+
+@pytest.mark.parametrize("camera_track", ["rounded"], indirect=True)
+def test_round_trip_accepts_capture_precision_and_keeps_original_calibration(
+    camera_track,
+):
+    from dextoolbench.local_review import check_world_frame
+    from dextoolbench.target_trajectory import trajectory_record
+
+    trajectory = trajectory_record(camera_track, None)
+    camera = json.loads((camera_track / "poses.json").read_text())
+    check_world_frame(trajectory, camera)
+    assert trajectory["calibration"]["T_W_R"][0][0] == 0.707107
+    assert trajectory["start_pose"][:2] == pytest.approx(
+        [0.51819805, 0.53535534], abs=1e-6
+    )
