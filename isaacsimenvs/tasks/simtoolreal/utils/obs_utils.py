@@ -50,15 +50,18 @@ def _stack_obs_dict(obs_dict: dict[str, torch.Tensor], fields: dict[str, int]) -
 # ----------------------------------------------------------------------------
 
 
-def _perturb_quat(q_xyzw: torch.Tensor, max_deg: float) -> torch.Tensor:
+def _perturb_quat(q_xyzw: torch.Tensor, degrees: float, gaussian: bool) -> torch.Tensor:
     """Apply random-axis rotation noise to xyzw quaternions."""
     n = q_xyzw.shape[0]
     axis = torch.nn.functional.normalize(
         torch.randn(n, 3, device=q_xyzw.device), dim=-1
     )
-    angle = torch.empty(n, device=q_xyzw.device).uniform_(
-        -max_deg, max_deg
-    ) * (math.pi / 180.0)
+    angle = torch.empty(n, device=q_xyzw.device)
+    if gaussian:
+        angle.normal_(0.0, degrees)
+    else:
+        angle.uniform_(-degrees, degrees)
+    angle *= math.pi / 180.0
     dq = quat_from_angle_axis(angle, axis)
     return quat_mul(dq, q_xyzw)
 
@@ -221,7 +224,9 @@ def _apply_object_state_dr(env, obj_pos, obj_rot, obj_vel):
         env._object_state_queue, state, env, flush=_episode_start(env)
     )
     noisy_pos = delayed[:, 0:3] + torch.randn_like(delayed[:, 0:3]) * dr.object_state_xyz_noise_std
-    noisy_rot = _perturb_quat(delayed[:, 3:7], dr.object_state_rotation_noise_degrees)
+    noisy_rot = _perturb_quat(
+        delayed[:, 3:7], dr.object_state_rotation_noise_degrees, dr.rotation_noise_gaussian
+    )
     noisy_vel = delayed[:, 7:13]
     return noisy_pos, noisy_rot, noisy_vel
 
@@ -479,13 +484,13 @@ def build_student_observations(env) -> dict[str, torch.Tensor]:
 
 
 __all__ = [
-    "NUM_JOINTS",
-    "NUM_FINGERTIPS",
-    "NUM_KEYPOINTS",
     "KEYPOINT_CORNERS",
+    "NUM_FINGERTIPS",
+    "NUM_JOINTS",
+    "NUM_KEYPOINTS",
     "OBS_FIELD_SIZES",
-    "compute_obs_dim",
-    "compute_intermediate_values",
     "build_observations",
     "build_student_observations",
+    "compute_intermediate_values",
+    "compute_obs_dim",
 ]

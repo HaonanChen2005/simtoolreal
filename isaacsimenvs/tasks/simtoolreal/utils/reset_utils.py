@@ -10,7 +10,12 @@ from isaaclab.utils.math import convert_quat, random_orientation
 
 from .action_utils import sample_log_uniform
 from .goal_sampling import sample_absolute_goal_pose, sample_delta_goal_pose
-from .obs_utils import FINGERTIP_OFFSET, KEYPOINT_CORNERS, NUM_FINGERTIPS, PALM_CENTER_OFFSET
+from .obs_utils import (
+    FINGERTIP_OFFSET,
+    KEYPOINT_CORNERS,
+    NUM_FINGERTIPS,
+    PALM_CENTER_OFFSET,
+)
 
 
 def allocate_state_buffers(env) -> None:
@@ -75,6 +80,14 @@ def allocate_state_buffers(env) -> None:
         * (0.5 * rew.keypoint_scale * torch.tensor(rew.fixed_size, device=env.device)).unsqueeze(0)
     ).unsqueeze(0).expand(env.num_envs, -1, -1).contiguous()
 
+    env._tool_reset_sampler = None
+    if profile.name == "m6s-wuji" and env.cfg.reset.tool_pose_attempts and not env.cfg.assets.object_urdf:
+        from ..m6s.reset import ToolResetSampler
+
+        env._tool_reset_sampler = ToolResetSampler(
+            env.cfg.assets.m6s_usd, env.robot.body_names, env._object_urdf_paths, env.device
+        )
+
     # --- Per-env DR priors (re-sampled on reset; seeded once here) ---
     lo, hi = dr.object_scale_noise_multiplier_range
     env._object_scale_multiplier = torch.empty(
@@ -123,21 +136,22 @@ def allocate_state_buffers(env) -> None:
     )
 
     # --- DR rolling buffers ---
+    current_slot = int(dr.delay_max_inclusive)
     env._object_state_queue = torch.zeros(
         env.num_envs,
-        max(1, dr.object_state_delay_max),
+        max(1, dr.object_state_delay_max + current_slot),
         13,  # pos(3) + quat(4) + lin_vel(3) + ang_vel(3)
         device=env.device,
     )
     env._obs_queue = torch.zeros(
         env.num_envs,
-        max(1, dr.obs_delay_max),
+        max(1, dr.obs_delay_max + current_slot),
         env.cfg.observation_space,
         device=env.device,
     )
     env._action_queue = torch.zeros(
         env.num_envs,
-        max(1, dr.action_delay_max),
+        max(1, dr.action_delay_max + current_slot),
         action_space,
         device=env.device,
     )
@@ -201,8 +215,13 @@ def _randomize_robot_dof_state(env, env_ids: torch.Tensor) -> None:
     reset_scale[:, env._arm_joint_ids] = cfg.reset_dof_pos_random_interval_arm
     reset_scale[:, env._hand_joint_ids] = cfg.reset_dof_pos_random_interval_fingers
 
-    sampled_pos = lower + (upper - lower) * torch.rand_like(default_pos)
-    joint_pos = torch.lerp(default_pos, sampled_pos, reset_scale).clamp(lower, upper)
+    if cfg.reset_dof_pos_in_radians:
+        low = torch.maximum(default_pos - reset_scale, lower)
+        high = torch.minimum(default_pos + reset_scale, upper)
+        joint_pos = low + (high - low) * torch.rand_like(default_pos)
+    else:
+        sampled_pos = lower + (upper - lower) * torch.rand_like(default_pos)
+        joint_pos = torch.lerp(default_pos, sampled_pos, reset_scale).clamp(lower, upper)
     joint_vel = torch.empty_like(default_pos).uniform_(
         -cfg.reset_dof_vel_random_interval,
         cfg.reset_dof_vel_random_interval,
@@ -285,6 +304,14 @@ def _reset_object_pose(env, env_ids: torch.Tensor) -> None:
             dim=-1,
         )
         quat = random_orientation(n, device=env.device)
+        if cfg.tool_pose_attempts and env._tool_reset_sampler is not None:
+            # The joint reset invalidates FK. Lab refreshes link poses here.
+            links = env.robot.data.body_link_pose_w.torch[env_ids]
+            links[:, :, :3] -= env_origins[:, None]
+            pos_local, quat = env._tool_reset_sampler.sample(
+                cfg, env._object_asset_index_per_env[env_ids], links,
+                env._table_z_per_env[env_ids], pos_local, quat,
+            )
 
     pose = torch.cat([pos_local + env_origins, quat], dim=-1)
     env.object.write_root_pose_to_sim_index(root_pose=pose, env_ids=env_ids)
@@ -332,6 +359,10 @@ def _reset_goal_pose(env, env_ids: torch.Tensor, *, episode_start: bool) -> None
         env.goal_viz.write_root_pose_to_sim_index(root_pose=pose, env_ids=env_ids)
         return
 
+    # Fixed poses and recorded trajectories above already use task coordinates.
+    if cfg.move_goals_with_table:
+        env_origins = env_origins.clone()
+        env_origins[:, 2] += env._table_z_per_env[env_ids] - cfg.table_reset_z
     if mode == "delta":
         prev_pos_local = env.goal_viz.data.root_pos_w.torch[env_ids] - env_origins
         prev_quat = env.goal_viz.data.root_quat_w.torch[env_ids]
@@ -339,6 +370,7 @@ def _reset_goal_pose(env, env_ids: torch.Tensor, *, episode_start: bool) -> None
             prev_pos=prev_pos_local,
             prev_quat_xyzw=prev_quat,
             delta_distance=cfg.delta_goal_distance,
+            radial=cfg.delta_goal_radial,
             delta_rotation_degrees=cfg.delta_rotation_degrees,
             mins=cfg.target_volume_mins,
             maxs=cfg.target_volume_maxs,

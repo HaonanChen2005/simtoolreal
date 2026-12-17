@@ -40,6 +40,7 @@ def sample_delta_goal_pose(
     mins: tuple[float, float, float],
     maxs: tuple[float, float, float],
     scale: float,
+    radial: bool = False,
 ) -> tuple[torch.Tensor, torch.Tensor]:
     """Perturb the previous goal by a bounded random walk."""
     device = prev_pos.device
@@ -49,7 +50,13 @@ def sample_delta_goal_pose(
     maxs_t = torch.as_tensor(maxs, device=device, dtype=torch.float32)
     lo, hi = _scale_workspace_bounds(mins_t, maxs_t, scale)
 
-    pos_noise = (torch.rand(n, 3, device=device) * 2.0 - 1.0) * delta_distance
+    if radial:
+        # Uniform volume in the ball before clipping to the workspace.
+        direction = torch.nn.functional.normalize(torch.randn(n, 3, device=device), dim=-1)
+        radius = torch.rand(n, 1, device=device).pow(1.0 / 3.0) * delta_distance
+        pos_noise = direction * radius
+    else:
+        pos_noise = (torch.rand(n, 3, device=device) * 2.0 - 1.0) * delta_distance
     new_pos = torch.clamp(prev_pos + pos_noise, lo, hi)
 
     axis = torch.nn.functional.normalize(torch.randn(n, 3, device=device), dim=-1)

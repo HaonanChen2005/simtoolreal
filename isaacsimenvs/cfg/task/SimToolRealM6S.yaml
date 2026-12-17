@@ -1,0 +1,50 @@
+# Initial M6S + Wuji training profile. Overlay on SimToolRealEnvCfg.
+# Supply assets.m6s_usd at launch. Gym checks the actual spaces again.
+assets:
+  robot_profile: m6s-wuji
+action_space: 27
+observation_space: 134
+state_space: 156
+
+domain_randomization:
+  # Table I gives maximum age in policy steps (60 Hz).
+  delay_max_inclusive: true
+  action_delay_max: 3
+  obs_delay_max: 3
+  object_state_delay_max: 10
+
+  # Appendix D, Table I. Metres per axis, degrees per rotation, rad/s per joint.
+  object_state_xyz_noise_std: 0.01
+  object_state_rotation_noise_degrees: 5.0
+  rotation_noise_gaussian: true
+  joint_velocity_obs_noise_std: 0.1
+
+  # Per axis, per episode. The paper specifies perturbation but no magnitude.
+  # Use the authors' Isaac Gym training launcher.
+  object_scale_noise_multiplier_range: [0.9, 1.1]
+
+  # Interpret Table I scales as absolute per-component Gaussian sigma
+  # (N, N m). Keep the source event probabilities and lift latch.
+  wrench_scale_by_mass: false
+  force_scale: 5.0
+  torque_scale: 0.5
+
+reset:
+  # Use 0 to replay the unfiltered paper reset baseline.
+  tool_pose_attempts: 64
+  # Table I, additive joint noise in radians. The tool starts 10 cm
+  # above the randomized table. No additional vertical jitter.
+  reset_dof_pos_in_radians: true
+  reset_dof_pos_random_interval_arm: 0.1
+  reset_dof_pos_random_interval_fingers: 0.1
+  reset_position_noise_x: 0.1
+  reset_position_noise_y: 0.1
+  reset_position_noise_z: 0.0
+  table_reset_z_range: 0.01
+
+  # Appendix C. Heights are in task coordinates at nominal tabletop z=0.53.
+  # Follow the actual table height and bound subsequent translation length.
+  target_volume_mins: [-0.35, -0.1, 0.68]
+  target_volume_maxs: [0.35, 0.2, 1.05]
+  move_goals_with_table: true
+  delta_goal_radial: true
