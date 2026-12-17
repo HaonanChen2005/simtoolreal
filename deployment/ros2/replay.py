@@ -65,8 +65,8 @@ class ReplayGoal(GoalNode):
 class ReplayPolicy(PolicyNode):
     """Corrupt selected outgoing packets only when a replay requests a fault."""
 
-    def __init__(self, session, report, policy):
-        super().__init__(session, report, policy)
+    def __init__(self, session, report, policy, *, synchronized=False):
+        super().__init__(session, report, policy, synchronized=synchronized)
         self.faults = {}
 
     def send_target(self, msg):
