@@ -58,6 +58,71 @@ class TestInstalledRobot(unittest.TestCase):
             self.assertIn("proximal", body)
             self.assertEqual([str(path) for path in targets], ["/Robot/Link7_L"])
 
+    def test_wrist_clearance_and_interference_follow_vendor_meshes(self):
+        import coal
+        import pinocchio as pin
+
+        model = pin.buildModelFromUrdf(str(URDF))
+        data = model.createData()
+        meshes = pin.buildGeomFromUrdf(
+            model, str(URDF), pin.GeometryType.COLLISION, package_dirs=[str(URDF.parent)]
+        )
+        links = ("Link5_L", "Link7_L")
+        original = [meshes.geometryObjects[meshes.getGeometryId(n + "_0")].geometry for n in links]
+        hulls = []
+        for link in links:
+            parts = []
+            for prim in self.stage.GetPrimAtPath(f"/Robot/{link}/collisions").GetChildren():
+                points = coal.StdVec_Vec3s()
+                for v in np.asarray(UsdGeom.Mesh(prim).GetPointsAttr().Get(), dtype=float):
+                    points.append(v)
+                parts.append(coal.Convex.convexHull(points, True, "Qt"))
+            hulls.append(parts)
+
+        request = coal.DistanceRequest()
+        request.enable_signed_distance = True
+        q = pin.neutral(model)
+        axes = [model.joints[model.getJointId(f"Joint{j}_L")].idx_q for j in (6, 7)]
+        probes = [(0, 0), (0.5, 0), (-0.5, 0), (1, 0), (0, 1), (0, -1), (0, 1.5), (-0.7, 1.4)]
+        grid = [(x, y) for x in np.linspace(-1.047, 1.047, 13) for y in np.linspace(-1.570, 1.570, 19)]
+        for k, angles in enumerate(probes + grid):
+            q[axes] = angles
+            pin.framesForwardKinematics(model, data, q)
+            first, second = (data.oMf[model.getFrameId(n)] for n in links)
+            a = coal.Transform3s(first.rotation, first.translation)
+            b = coal.Transform3s(second.rotation, second.translation)
+
+            def gap(x, y, a=a, b=b):
+                return coal.distance(x, a, y, b, request, coal.DistanceResult())
+
+            reference = gap(*original)
+            actual = min(gap(x, y) for x in hulls[0] for y in hulls[1])
+            if k < len(probes):
+                print(f"Wrist {angles} STL={1000 * reference:.3f} mm, USD={1000 * actual:.3f} mm")
+            with self.subTest(angles=angles):
+                if reference > 0:
+                    self.assertGreater(actual, 0)
+                    self.assertAlmostEqual(reference, actual, delta=0.001 if k < len(probes) else 0.002)
+                else:
+                    self.assertLessEqual(actual, 0)
+
+    def test_table_approach_rejects_obsolete_unsplit_wrist_colliders(self):
+        from isaacsimenvs.tasks.simtoolreal.m6s import m6s_articulation_cfg
+
+        # The issue 11 USD used three pieces on each fork. Its model.json is
+        # identical, so inspect the physical shapes before cloning a scene.
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "m6s.usdc"
+            self.stage.GetRootLayer().Export(str(path))
+            stage = Usd.Stage.Open(str(path))
+            for name in ("Link5_L", "Link7_L"):
+                children = stage.GetPrimAtPath(f"/Robot/{name}/collisions").GetChildren()
+                for prim in list(children)[3:]:
+                    stage.RemovePrim(prim.GetPath())
+            stage.GetRootLayer().Save()
+            with self.assertRaisesRegex(ValueError, "wrist"):
+                m6s_articulation_cfg(path, table_approach=True)
+
     def test_position_drives_keep_urdf_limits_and_wuji_gains(self):
         gains = {a.get("joint"): a for a in ET.parse(MJCF).findall("actuator/position")}
         limits = {j.get("name"): j.find("limit") for j in ET.parse(URDF).findall("joint")}

@@ -9,7 +9,36 @@ from scipy.spatial import ConvexHull
 from .transforms import urdf_origin
 
 
-def _parts(name, vertices):
+def _sections(mesh, axis, cuts_mm):
+    """Cut triangles at shared planes so adjacent convex parts meet."""
+    normal = np.eye(3)[axis]
+    for value in cuts_mm:
+        origin = normal * (value / 1000)
+        yield mesh.slice_plane(origin, -normal)
+        mesh = mesh.slice_plane(origin, normal)
+    yield mesh
+
+
+def _wrist_parts(mesh, link5):
+    # Axial cuts follow the changing shoulder width on the two interlocking
+    # forks. The last cut starts the circular bearing at the end of each tine.
+    depth, side = (2, 1) if link5 else (1, 2)
+    cuts = (-61.8, -55, -43, -28) if link5 else (-59.9, -56.5, -52, -44, -40, -36)
+    for i, slab in enumerate(_sections(mesh, depth, cuts)):
+        if i == 0:
+            yield slab.vertices
+        elif i == 1 and not link5:
+            # Keep the shallow central recess clear at large J7 rotations.
+            left, middle, right = _sections(slab, side, (-12, 12))
+            yield left.vertices
+            yield from (part.vertices for part in _sections(middle, 0, (-12, 12)))
+            yield right.vertices
+        else:
+            yield from (tine.vertices for tine in _sections(slab, side, (0,)))
+
+
+def _parts(name, mesh):
+    vertices = mesh.vertices
     x, y, z = vertices.T
     if name == "base_link":
         # Keep the wide feet and the rear control box out of the mast hull.
@@ -17,16 +46,8 @@ def _parts(name, vertices):
         yield vertices[(y > 0.1) & (z > 0.05) & (z < 0.3)]
         yield vertices[(abs(x) < 0.055) & (abs(y) < 0.055) & (z < 1.02) & (z >= 0)]
         yield vertices[z > 0.94]
-    elif name.startswith("Link5_"):
-        # Two forks surround the wrist. A single hull on each side would
-        # fill the space occupied by the other fork at q = 0.
-        yield vertices[z <= -0.045]
-        for sign in (-1, 1):
-            yield vertices[(z >= -0.055) & (sign * y >= 0.038)]
-    elif name.startswith("Link7_"):
-        yield vertices[y <= -0.044]
-        for sign in (-1, 1):
-            yield vertices[(y >= -0.050) & (sign * z >= 0.025)]
+    elif name.startswith(("Link5_", "Link7_")):
+        yield from _wrist_parts(mesh, name.startswith("Link5_"))
     elif name.startswith("TCP_Link_"):
         # CAD flange and projecting camera bracket, in flange-local metres.
         yield vertices[x <= 0.036]
@@ -89,7 +110,7 @@ def write_geometry(stage, directory, robot, frames):
                     if not tcp or index != 1:
                         continue
                     adapters[name] = mesh
-                for i, points in enumerate(_parts(name, mesh.vertices)):
+                for i, points in enumerate(_parts(name, mesh)):
                     hull = _collision_hull(points)
                     collider = _mesh(stage, f"{path}/collisions/hull_{i}", hull)
                     collider.CreateVisibilityAttr("invisible")
