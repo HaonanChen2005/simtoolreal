@@ -62,7 +62,7 @@ def _check_restored_state(logs: Path, resume: dict) -> None:
         raise ValueError(f"{path}: incomplete or mismatched restored training state")
 
 
-def _branch(logs: Path, digest: str, visited: set[Path]) -> list[dict]:
+def _branch(logs: Path, digest: str, visited: set[Path], inputs: dict | None = None) -> list[dict]:
     if logs in visited:
         raise ValueError(f"Cyclic training lineage at {logs}")
     visited.add(logs)
@@ -88,7 +88,9 @@ def _branch(logs: Path, digest: str, visited: set[Path]) -> list[dict]:
         root = next((p for p in source.parents if p.name == parent["attempt_id"]), None)
         if root is None or resume["attempt_id"] != logs.parent.name:
             raise ValueError(f"{resume_path}: invalid parent or attempt")
-        result = _branch(root / logs.name, parent["sha256"], visited)
+        if inputs is not None:
+            _check_training_run(root, inputs)
+        result = _branch(root / logs.name, parent["sha256"], visited, inputs)
         if result[-1]["experiment_id"] != experiment or any(
             result[-1][key] != parent[key] for key in ("attempt_id", "epoch", "frame")
         ):
@@ -130,9 +132,10 @@ def _check_training_config(path: Path, resolved: Path, name: str) -> None:
         or cfg["expl_coef_block_size"] != 4096 or cfg["horizon_length"] != 16
         or cfg["minibatch_size"] != 98304 or cfg["central_value_config"]["minibatch_size"] != 98304
         or env["assets"]["object_urdf"] or env["reset"]["fixed_trajectory_file"]
+        or env["reset"].get("fixed_goal_pose") is not None
         or env["termination"]["eval_success_tolerance"] is not None
     ):
-        raise ValueError("Expected full-scale M6S SAPG training on procedural tools")
+        raise ValueError("Expected full-scale M6S SAPG training on procedural tools and random goals")
     # Hydra serializes the three spaces before Gym restores their integers.
     # The launcher fills in the seed and output directory afterwards.
     for key in ("action_space", "observation_space", "state_space", "seed"):
@@ -144,12 +147,7 @@ def _check_training_config(path: Path, resolved: Path, name: str) -> None:
         raise ValueError("Hydra policy configuration disagrees with resolved.yaml")
 
 
-def training_binding(inputs: dict, policy: dict) -> dict:
-    """Identify the exact Hydra launch, recorded archive and corresponding epoch."""
-    config = InputFile.verify(inputs["config"])
-    if config.parent.name != ".hydra" or config.name != "config.yaml":
-        raise ValueError("Use the original training run's .hydra/config.yaml")
-    run_dir = config.parents[1]
+def _check_training_run(run_dir: Path, inputs: dict) -> tuple[InputFile, InputFile]:
     run = InputFile.read(run_dir / "run.json")
     resolved = InputFile.read(run_dir / "resolved.yaml")
     launch = run.json_object()
@@ -162,15 +160,26 @@ def training_binding(inputs: dict, policy: dict) -> dict:
         or launch["asset_sha256"] != inputs["m6s_usd"]["sha256"]
         or launch["model_sha256"] != inputs["model"]["sha256"]
         or launch["config_sha256"] != resolved.sha256
-        or policy["diagnostic_only"] is not False or policy["group_id"] != 0
     ):
         raise ValueError("Training launch, robot or policy differs from the selected checkpoint")
+    _check_training_config(run_dir / ".hydra/config.yaml", Path(resolved.path), launch["experiment"])
+    return run, resolved
+
+
+def training_binding(inputs: dict, policy: dict) -> dict:
+    """Identify the exact Hydra launch, recorded archive and corresponding epoch."""
+    config = InputFile.verify(inputs["config"])
+    if config.parent.name != ".hydra" or config.name != "config.yaml":
+        raise ValueError("Use the original training run's .hydra/config.yaml")
+    run_dir = config.parents[1]
+    if policy["diagnostic_only"] is not False or policy["group_id"] != 0:
+        raise ValueError("Expected the trained leader policy")
+    run, resolved = _check_training_run(run_dir, inputs)
     for key in ("checkpoint", "m6s_usd", "model"):
         InputFile.verify(inputs[key])
-    _check_training_config(config, Path(resolved.path), launch["experiment"])
-    logs = run_dir / launch["experiment"]
+    logs = run_dir / "0_m6s_wuji_sapg"
     digest = inputs["checkpoint"]["sha256"]
-    curve = training_curve(logs, checkpoint_sha256=digest)
+    curve = _branch(logs.resolve(), digest, set(), inputs)
     archive = _candidate_archive(logs, digest)
     if (
         any(archive[k] != policy[k] for k in ("epoch", "frame"))
@@ -433,13 +442,7 @@ def read_frozen_policy(path: Path) -> dict:
             raise ValueError(f"Expected the frozen copy of {key}")
     # Read the frozen weights, but retain the provenance of the reviewed training branch.
     training = record["policy"]["training"]
-    logs = InputFile.verify(training["run"]).parent / "0_m6s_wuji_sapg"
-    InputFile.verify(training["resolved"])
-    digest = record["inputs"]["checkpoint"]["sha256"]
-    if (
-        training_curve(logs, checkpoint_sha256=digest)[-1] != training["epoch"]
-        or _candidate_archive(logs, digest) != training["archive"]
-    ):
+    if training_binding(selected["inputs"], record["policy"]) != training:
         raise ValueError("Frozen policy differs from its reviewed training history")
     return record
 

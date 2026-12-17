@@ -80,7 +80,7 @@ def resumed_log(archive_log):
     child.mkdir(parents=True)
     retry = dict(experiment_id="fixture-only", attempt_id="retry-only")
     source = logs.parent / archives[0]["path"]
-    source.parent.mkdir()
+    source.parent.mkdir(exist_ok=True)
     source.write_text("fixture epoch 2")
     archives[0]["sha256"] = descriptor(source)["sha256"]
     write_jsonl(logs, "checkpoints.jsonl", archives)
@@ -931,3 +931,36 @@ def test_checkpoint_progress_requires_ordered_replay_not_just_counters(campaign_
     path.write_text(json.dumps(data))
     with pytest.raises(ValueError):
         campaign_report(plan)
+
+
+@pytest.mark.parametrize("segment", ["candidate", "parent"])
+def test_fixed_goal_in_any_training_attempt_excludes_the_checkpoint(controlled_attempt, resumed_log, segment):
+    import shutil
+    from dextoolbench.figure7 import training_binding
+
+    run, policies = controlled_attempt
+    child = resumed_log.parent
+    (child / ".hydra").mkdir()
+    for name in (".hydra/config.yaml", "resolved.yaml"):
+        shutil.copyfile(run / name, child / name)
+    launch = {**json.loads((run / "run.json").read_text()), **json.loads((child / "run.json").read_text())}
+    (child / "run.json").write_text(json.dumps(launch))
+    inputs, policy = policies[1]
+    inputs["config"] = descriptor(child / ".hydra/config.yaml")
+    policy["lineage"]["attempt_id"] = child.name
+    archive = json.loads((resumed_log / "checkpoints.jsonl").read_text())
+    archive["sha256"] = inputs["checkpoint"]["sha256"]
+    write_jsonl(resumed_log, "checkpoints.jsonl", [archive])
+    assert training_binding(inputs, policy)["epoch"]["epoch"] == 3
+
+    target = child if segment == "candidate" else run
+    resolved = target / "resolved.yaml"
+    config = json.loads(resolved.read_text())
+    config["env"]["reset"]["fixed_goal_pose"] = [0, 0, 1, 1, 0, 0, 0]
+    for name in (".hydra/config.yaml", "resolved.yaml"):
+        (target / name).write_text(json.dumps(config))
+    manifest = target / "run.json"
+    manifest.write_text(json.dumps({**json.loads(manifest.read_text()), "config_sha256": descriptor(resolved)["sha256"]}))
+    inputs["config"] = descriptor(child / ".hydra/config.yaml")
+    with pytest.raises(ValueError, match="random|procedural"):
+        training_binding(inputs, policy)
