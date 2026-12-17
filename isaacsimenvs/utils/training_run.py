@@ -61,3 +61,33 @@ def start_metrics_run(run_dir, args, env, agent):
     manifest.write_text(json.dumps(report, indent=2) + "\n")
     print(f"[tracking] {run.id} ({run.settings.mode}) {manifest}")
     return run
+
+
+class PhysxTrainingGuard:
+    """Kit may report a broken solver without raising from env.step()."""
+
+    failure = None
+
+    def __enter__(self):
+        import carb
+
+        def receive(source, level, filename, line_number, message):
+            if level >= carb.logging.LEVEL_ERROR and source.startswith("omni.physx") and self.failure is None:
+                self.failure = message
+
+        self.logging = carb.logging.acquire_logging()
+        self.listener = self.logging.add_logger(receive)
+        return self
+
+    def __exit__(self, *args):
+        self.logging.remove_logger(self.listener)
+
+    def check(self):
+        if self.failure is not None:
+            raise RuntimeError(f"Discarding failed PhysX rollout: {self.failure}")
+
+    def process_infos(self, infos, done_indices, **kwargs):
+        self.check()
+
+    def after_steps(self):
+        self.check()

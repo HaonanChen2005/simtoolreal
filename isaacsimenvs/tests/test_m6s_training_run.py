@@ -71,6 +71,7 @@ class M6STrainingRun(unittest.TestCase):
         self.assertEqual(actor["rnn"]["units"], 1024)
         self.assertTrue(actor["rnn"]["before_mlp"])
         for network in (actor, critic["network"]):
+            self.assertTrue(network["activation_checkpointing"])
             self.assertEqual(network["mlp"]["units"], [1024, 1024, 512, 512])
 
     @unittest.skipUnless(os.getenv("M6S_TOOL_CACHE"), "set M6S_TOOL_CACHE and M6S_TOOL_CACHE_SHA256")

@@ -21,4 +21,7 @@ exec scripts/isaac3.sh isaacsimenvs/train.py \
     --task Isaacsimenvs-SimToolReal-M6S-Direct-v0 --agent rl_games_sapg_cfg_entry_point \
     --headless --viz none --wandb_metrics_only --wandb_project simtoolreal "${flags[@]}" \
     "env.assets.m6s_usd='$asset'" "hydra.run.dir='$run'" \
+    +agent.params.config.release_rollout_storage=true \
+    +agent.params.network.activation_checkpointing=true \
+    +agent.params.config.central_value_config.network.activation_checkpointing=true \
     agent.params.config.name=0_m6s_wuji_sapg agent.params.config.expl_reward_coef_scale=0.005

@@ -31,6 +31,7 @@ from __future__ import annotations
 import argparse
 import math
 import sys
+from contextlib import ExitStack
 from pathlib import Path
 
 
@@ -143,15 +144,18 @@ def main() -> None:
                 if tracking_run:
                     tracking_run.finish()
                 return
-        with launch_simulation(env_cfg, args_cli):
+        with launch_simulation(env_cfg, args_cli), ExitStack() as contexts:
             # Kit can exit the process on close. Flush the SDK inside its context.
             if tracking_run:
-                with tracking_run:
-                    run_agent(env_cfg, agent_cfg)
-            else:
-                run_agent(env_cfg, agent_cfg)
+                contexts.enter_context(tracking_run)
+            guard = None
+            if args_cli.task == "Isaacsimenvs-SimToolReal-M6S-Direct-v0" and not args_cli.test:
+                from isaacsimenvs.utils.training_run import PhysxTrainingGuard
 
-    def run_agent(env_cfg, agent_cfg: dict) -> None:
+                guard = contexts.enter_context(PhysxTrainingGuard())
+            run_agent(env_cfg, agent_cfg, guard)
+
+    def run_agent(env_cfg, agent_cfg: dict, guard) -> None:
         import gymnasium as gym
         from hydra.core.hydra_config import HydraConfig
         from omegaconf import OmegaConf
@@ -205,6 +209,9 @@ def main() -> None:
         )
 
         observers = [EnvStatsAlgoObserver()]
+        if guard:
+            guard.check()
+            observers.insert(0, guard)
         if args_cli.wandb_activate:
             from isaacsimenvs.utils.wandb_utils import WandbAlgoObserver
 
