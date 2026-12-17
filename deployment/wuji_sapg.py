@@ -27,6 +27,17 @@ def _space_width(value):
     return value
 
 
+def _updated(optimizer: dict) -> bool:
+    # Reset-only tests can have a complete network and injected counters, but no
+    # Adam updates. A real update leaves moments on at least one parameter.
+    return any(
+        float(row.get("step", 0)) > 0
+        and isinstance(row.get("exp_avg_sq"), torch.Tensor)
+        and bool((row["exp_avg_sq"] > 0).any())
+        for row in optimizer.get("state", {}).values()
+    )
+
+
 def _restore(path, actor, critic, *, ids, block, widths):
     # Read the requested file only. The training loader may fall back to
     # .old, which would invalidate the selected checkpoint's provenance.
@@ -53,7 +64,12 @@ def _restore(path, actor, critic, *, ids, block, widths):
                 rollout = state["obs"][name]
                 if rollout.shape != (len(expected), width + 1) or not torch.equal(rollout[:, -1], expected):
                     raise ValueError(f"Saved {name} dimensions or SAPG IDs disagree with training config")
-        return state["frame"], state["epoch"]
+        trained = (
+            not any(item.get(flag) for item in (archive, state) for flag in ("test_only", "diagnostic_only"))
+            and _updated(state.get("optimizer", {}))
+            and _updated(state.get("central_value_train", {}).get("optimizer", {}))
+        )
+        return state["frame"], state["epoch"], state.get("lineage"), trained
     except (AttributeError, KeyError, TypeError, ValueError, RuntimeError) as exc:
         raise ValueError(f"Invalid SAPG checkpoint {path}: {exc}") from exc
 
@@ -125,7 +141,7 @@ class WujiSapgPlayer:
 
         self._actor = build(params, self.num_observations, train["normalize_input"])
         self._critic = build(dict(central, model={"name": "central_value"}), self.num_states, central["normalize_input"])
-        self.frame, self.epoch = _restore(
+        self.frame, self.epoch, self.lineage, self.has_optimizer_updates = _restore(
             checkpoint_path, self._actor, self._critic, ids=ids, block=block,
             widths=(self.num_observations, self.num_states),
         )
