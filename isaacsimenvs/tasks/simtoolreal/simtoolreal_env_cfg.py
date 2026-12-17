@@ -332,6 +332,8 @@ class RewardCfg:
 class ResetCfg:
     """Initial-state distribution + goal sampling (sampled at every reset)."""
 
+    # Training only. Zero reproduces the unfiltered paper reset distribution.
+    tool_pose_attempts: int = 0
     # Initial object pose noise
     reset_position_noise_x: float = 0.1
     reset_position_noise_y: float = 0.1
@@ -339,7 +341,8 @@ class ResetCfg:
     # Legacy config uses (x, y, z, qw, qx, qy, qz), as does fixed_goal_pose.
     fixed_start_pose: tuple[float, float, float, float, float, float, float] | None = None
 
-    # Joint state noise on reset
+    # Uniform half-ranges in radians, or legacy interpolation fractions.
+    reset_dof_pos_in_radians: bool = False
     reset_dof_pos_random_interval_arm: float = 0.1
     reset_dof_pos_random_interval_fingers: float = 0.1
     reset_dof_vel_random_interval: float = 0.5
@@ -361,6 +364,8 @@ class ResetCfg:
 
     # Goal sampling
     goal_sampling_type: str = "delta"  # "delta" | "absolute"
+    move_goals_with_table: bool = False
+    delta_goal_radial: bool = False  # Euclidean radius instead of per-axis half-width
     delta_goal_distance: float = 0.1
     delta_rotation_degrees: float = 90.0
     target_volume_mins: tuple[float, float, float] = (-0.35, -0.2, 0.6)
@@ -431,7 +436,9 @@ class DomainRandomizationCfg:
     rigid-shape friction/restitution) is *not* ported in v1.
     """
 
-    # Obs / action latency
+    # Legacy maxima are FIFO lengths. Inclusive maxima count steps of age
+    # and require one extra slot for the current frame.
+    delay_max_inclusive: bool = False
     use_obs_delay: bool = True
     obs_delay_max: int = 3
     use_action_delay: bool = True
@@ -441,6 +448,9 @@ class DomainRandomizationCfg:
     use_object_state_delay_noise: bool = True
     object_state_delay_max: int = 10
     object_state_xyz_noise_std: float = 0.01
+    # Signed angle about an isotropic axis. Degrees give Gaussian sigma
+    # for M6S training or the uniform half-range for the original task.
+    rotation_noise_gaussian: bool = False
     object_state_rotation_noise_degrees: float = 5.0
     # Multiplicative per-env scale noise applied to keypoint offsets and to the
     # object_scales obs (legacy env.py:3093-3098,3193-3195).
@@ -449,7 +459,9 @@ class DomainRandomizationCfg:
     # Per-step Gaussian noise on joint-velocity obs (legacy env.py:3251).
     joint_velocity_obs_noise_std: float = 0.1
 
-    # Random force/torque impulses on the object body.
+    # Gaussian per-axis scales: N and N m, or N/kg and N m/kg when
+    # multiplied by the object's mass. Duration is one policy step at zero decay.
+    wrench_scale_by_mass: bool = True
     force_scale: float = 20.0
     force_prob_range: tuple[float, float] = (0.001, 0.1)
     force_decay: float = 0.0
@@ -554,13 +566,13 @@ class SimToolRealEnvCfg(DirectRLEnvCfg):
 
 
 __all__ = [
-    "SimToolRealEnvCfg",
-    "AssetsCfg",
-    "ObsCfg",
-    "StudentObsCfg",
     "ActionCfg",
-    "RewardCfg",
-    "ResetCfg",
-    "TerminationCfg",
+    "AssetsCfg",
     "DomainRandomizationCfg",
+    "ObsCfg",
+    "ResetCfg",
+    "RewardCfg",
+    "SimToolRealEnvCfg",
+    "StudentObsCfg",
+    "TerminationCfg",
 ]
