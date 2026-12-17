@@ -240,19 +240,12 @@ def _write_isaac_trajectory(goals_xyzw: list[list[float]], out_dir: Path) -> str
     return str(path)
 
 
-def _evaluate(cfg, args, tmp_dir: Path, log: EvaluationLog, weights) -> None:
-    import gymnasium as gym
+def configure_evaluation_scene(cfg, inputs: EvaluationInputs, *, trajectory_file: str | None) -> None:
+    """Fix the same scene in Isaac and Sim2Sim. ROS owns goal advancement without a file."""
+    def fixed_pose(pose):
+        # Reset alone uses wxyz. Recorded tool and target poses use xyzw.
+        return (*pose[:3], pose[6], *pose[3:6])
 
-    inputs = log.inputs
-    n_goals = len(inputs.goals)
-    traj_file = _write_isaac_trajectory(inputs.goals, tmp_dir)
-    if args.trace_goals and getattr(args, "capture_video", False):
-        for recorder in cfg.video_recorders:
-            # Capture the warm-up and continue in bounded clips through termination.
-            recorder.step_offset = 0
-            recorder.video_interval = recorder.video_length
-
-    # --- Env config (mirrors dextoolbench/eval_isaacgym.py overrides) ---
     cfg.assets.object_urdf = inputs.object_urdf.path
     cfg.assets.object_scale = inputs.policy_scale
     cfg.assets.table_urdf = inputs.table_urdf.path
@@ -267,10 +260,9 @@ def _evaluate(cfg, args, tmp_dir: Path, log: EvaluationLog, weights) -> None:
     rs.table_reset_z = 0.38
     rs.table_reset_z_range = 0.0
     rs.start_arm_higher = inputs.platform == "kuka-sharpa"
-    # Preserve the fixed-pose configuration's legacy wxyz convention.
-    sp = inputs.start_pose
-    rs.fixed_start_pose = (sp[0], sp[1], sp[2], sp[6], sp[3], sp[4], sp[5])
-    rs.fixed_trajectory_file = traj_file
+    rs.fixed_start_pose = fixed_pose(inputs.start_pose)
+    rs.fixed_trajectory_file = trajectory_file or ""
+    rs.fixed_goal_pose = None if trajectory_file else fixed_pose(inputs.goals[0])
 
     dr = cfg.domain_randomization
     dr.use_obs_delay = False
@@ -290,8 +282,21 @@ def _evaluate(cfg, args, tmp_dir: Path, log: EvaluationLog, weights) -> None:
     term = cfg.termination
     term.eval_success_tolerance = SIMULATION.tolerance_m
     term.success_steps = 1
-    term.max_consecutive_successes = n_goals
+    term.max_consecutive_successes = len(inputs.goals)
 
+
+def _evaluate(cfg, args, tmp_dir: Path, log: EvaluationLog, weights) -> None:
+    import gymnasium as gym
+
+    inputs = log.inputs
+    traj_file = _write_isaac_trajectory(inputs.goals, tmp_dir)
+    if args.trace_goals and getattr(args, "capture_video", False):
+        for recorder in cfg.video_recorders:
+            # Capture the warm-up and continue in bounded clips through termination.
+            recorder.step_offset = 0
+            recorder.video_interval = recorder.video_length
+
+    configure_evaluation_scene(cfg, inputs, trajectory_file=traj_file)
     task = "Isaacsimenvs-SimToolReal-M6S-Direct-v0" if inputs.m6s_usd else "Isaacsimenvs-SimToolReal-Direct-v0"
     log.run["gym_task"] = task
     with gym.make(task, cfg=cfg) as env:

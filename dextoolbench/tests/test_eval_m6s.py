@@ -127,3 +127,25 @@ def test_evaluation_fingerprints_policy_builder_and_initial_robot_poses():
         "dextoolbench/eval_m6s.py",
     ):
         assert sources[path] == sha256(REPO / path)
+
+
+def test_sim2sim_and_isaac_evaluation_share_fixed_scene_but_advance_goals_separately():
+    from types import SimpleNamespace as Config
+    from dextoolbench.eval_isaacsim import configure_evaluation_scene
+
+    inputs = Config(platform="m6s-wuji", object_urdf=Config(path="tool"), table_urdf=Config(path="table"),
+                    policy_scale=(1., 1., 1.), start_pose=[1, 2, 3, 0, 0, 0, 1],
+                    goals=[[4, 5, 6, 0, 0, 1, 0], [2, 3, 4, 0, 0, 0, 1]])
+    for trajectory in (None, "trajectory.json"):
+        cfg = Config(assets=Config(), reset=Config(), domain_randomization=Config(),
+                     reward=Config(), termination=Config())
+        configure_evaluation_scene(cfg, inputs, trajectory_file=trajectory)
+        assert cfg.assets.object_scale == (1., 1., 1.)
+        assert cfg.reset.fixed_start_pose == (1, 2, 3, 1, 0, 0, 0)
+        assert cfg.reset.fixed_goal_pose == (None if trajectory else (4, 5, 6, 0, 0, 0, 1))
+        assert cfg.reset.fixed_trajectory_file == (trajectory or "")
+        assert cfg.reward.fixed_size == (0.141, 0.03025, 0.0271)
+        assert cfg.reward.fixed_size_keypoint_reward and cfg.reward.keypoint_scale == 1.5
+        assert cfg.termination.eval_success_tolerance == 0.01
+        assert cfg.termination.success_steps == 1 and cfg.termination.max_consecutive_successes == 2
+        assert cfg.domain_randomization.force_scale == cfg.domain_randomization.torque_scale == 0.
