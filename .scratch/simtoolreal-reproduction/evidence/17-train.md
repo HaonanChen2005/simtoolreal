@@ -37,15 +37,31 @@
 - [原版训练循环](../../../rl_games/rl_games/common/a2c_common.py#L1556)先获取本轮日志的 `frame`，再累加本轮交互。若从零开始，完成第 $k$ 轮时，TensorBoard 的横轴为 $(k-1)\times393{,}216$，对应存档计数为 $k\times393{,}216$。用于图 7 时按轮次对齐。重用样本、离线检查和评估都不增加交互步数。
 - 原版 `rewards/step` 只统计最后一组的回合奖励。组条件值为 0。[任务 18](../issues/18-checkpoints.md)负责恢复测试和存档条件，[任务 20](../issues/20-figure7.md)负责策略表现。训练奖励不代表任务进度。首轮代码尚未包含 18 的补丁。按源码，旧存档缺少独立 Critic 的优化器状态和 Lab 课程状态，不能视为完整恢复点。
 
+## 保持采样和更新规模的显存调整
+
+首次失败后合入 [18 的存档和课程修复](18-checkpoints.md)。完整配置在同一台 RTX 3090 上复查。[控制检查摘要](17-controls.txt)记录输入、输出和各次比较的 SHA-256。[网络检查](17-rollout.py)沿用训练器、环境包装、两张网络和 SAPG 数据集。Gym 边界给出已知输入，其中包含局部终止、超时和继续采样。所有测试均在 Adam 写入权重前截停。测试产生的记录单独保存在 [17 产物根目录](/home/daisy/Desktop/simtoolreal-integration/outputs/spec-tickets/17)，没有混入训练日志或图 7。
+
+1. [原采样循环](../../../rl_games/rl_games/common/a2c_common.py)在每个策略步额外复制 Actor 的两个 LSTM 状态，仅在非独立价值网络计算重用样本时才需要这份副本。非对称 Critic 的 `get_values` 直接使用仿真状态。保留 Actor 的实时状态和每段序列起点，去掉未使用的副本。对照 $24{,}576$ 行、16 步和一次 Leader 重用，原始与重用行、回报、动作及首末 LSTM 状态共 25 个摘要逐一相同。采样结束后的附加常驻分配由 $3{,}849{,}879{,}552$ 降至 $628{,}654{,}080$ 字节，恰好节省 $2\times16\times24{,}576\times1{,}024\times4=3\,\mathrm{GiB}$。
+2. 数据重排后释放不再用的展平数组。两张网络启用[激活重算](../../../rl_games/rl_games/algos_torch/network_builder.py)。反向传播时按原有序列边界重算 LSTM 和 MLP 所需的中间量。输入归一化留在重算范围外。仅在此进程为 PyTorch 分配器设置 `expandable_segments:True`。使用 $163{,}840$ 行的真实末批大小执行前向和反向，拦截优化器写入。对照组已经去掉第 1 项副本。Critic 的 PyTorch 峰值由 $6{,}921$ 降至 $4{,}710\,\mathrm{MiB}$，Actor 由 $8{,}428$ 降至 $5{,}593\,\mathrm{MiB}$。31 个参数梯度和 12 个归一化缓冲区的内容逐一相同。此检查不包含物理场景或后续 Adam 状态。
+3. 每轮重用结束后释放采样工作区，下一轮只重建工作区，不复位真实回合或 LSTM。保留用于日志的奖励。Critic 更新完成后释放独占的状态行。用两轮连续采样在更新前核对全部小批量和 LSTM 终态，共 148 项摘要相同。此前每轮采样结束后占用 $2{,}033{,}406{,}464$ 和 $2{,}134{,}528{,}512$ 字节。调整后为 $1{,}238{,}716{,}928$ 和 $1{,}339{,}838{,}976$ 字节。两轮各减少约 $758\,\mathrm{MiB}$。没有拆分小批量、更改梯度归约或减少 Adam 更新次数。
+4. [训练错误检查](../../../isaacsimenvs/utils/training_run.py)订阅 Kit 的 PhysX 错误。创建场景后、每个策略步返回后和参数更新前都会检查。初次出错即拒绝相关采样。通过 [Kit 的日志入口](../../../isaacsimenvs/tests/test_physx_training_guard.py)重放首个错误，普通警告没有中止，分配失败则在更新前抛出异常。错误一旦出现就不能继续使用本次回合状态。
+5. [首轮 USD 归档](/home/daisy/Desktop/simtoolreal-integration/outputs/spec-tickets/17/m6s-20261218-01-monitor/baked-tools.tar)含工具、目标和桌面共 14,406 个 USD 文件。[逐字节检查](/home/daisy/Desktop/simtoolreal-integration/outputs/spec-tickets/17/m6s-20261218-01-monitor/baked-verified.txt)未见缺失或差异，11,804 个引用均在包内解析。[重试入口](../../../isaacsimenvs/tasks/simtoolreal/m6s/training_tools.py)先用原种子重建全部程序化 URDF，用排好序的名称及源文件散列清单和归档字节计算联合 SHA-256。通过后按当前生成器的打乱顺序装载工具和目标。桌面仍走原版转换。[检查](../../../isaacsimenvs/tests/test_m6s_training_pool.py)覆盖全部 1,200 对工具和目标。一份 URDF 改变即拒绝复用。
+
+## 第二次启动
+
+2026-12-18 02:06:35（台北时间），从 `efdd18b1a217f68a3970354bc4f338592dc009f4` 启动 [m6s-20261218-02](/home/daisy/Desktop/simtoolreal-integration/outputs/spec-tickets/17/m6s-20261218-02/run.json)。使用新的离线 W&B 标识和输出目录，从零初始化，没有恢复失败运行的权重。对照[第二次配置](/home/daisy/Desktop/simtoolreal-integration/outputs/spec-tickets/17/m6s-20261218-02/resolved.yaml)，除缓存路径及其校验值、两个激活重算开关、工作区释放开关和输出路径外，各项与首轮一致。保留原来的 125 个机器人碰撞体、目标刚体、PhysX 接触缓冲区和所有初始随机化配置。
+
+[第二次场景日志](/home/daisy/Desktop/simtoolreal-integration/outputs/spec-tickets/17/m6s-20261218-02-monitor/console.log)显示全部 1,200 对工具与目标的验证和读取在场景启动后 $3.01\,\mathrm s$ 完成。实际创建 24,576 个环境用时 $99.21\,\mathrm s$。用本次 Hydra 快照复查 18 的 12 项 CPU 控制测试，另有 6 项 Wuji 部署测试和原版 KUKA 推理通过。
+
 ## 运行和复查
 
-本机 `isaac3` 的 Python 版本为 3.12.14，PyTorch 为 2.11.0+cu130，NumPy 为 2.3.1。Isaac Lab 工作树的标签为 `v3.0.0`，提交为 `e3f7d9ff1f5d7f8280de3ece9000b7117f66bcf4`。`run.json` 中的 `isaaclab=28.0.0` 是本机 Python 分发包的元数据版本。使用项目内的 `rl_games`。原作者论文使用 Isaac Gym，见 [README](../../../README.md#3-train-a-policy)。
+本机 `isaac3` 的 Python 版本为 3.12.14，PyTorch 为 2.11.0+cu130，NumPy 为 2.3.1。Isaac Lab 工作树的标签为 `v3.0.0`，提交为 `e3f7d9ff1f5d7f8280de3ece9000b7117f66bcf4`。`run.json` 中的 `isaaclab=28.0.0` 是本机 Python 分发包的元数据版本。使用项目内的 `rl_games`。启动前后各 293 条已装包记录逐字节相同，SHA-256 为 `30af8179869b108ee3160910cb243303ae70a3b1a0829484cf14826c97880250`。13 的 USD、模型参数及原版策略和配置散列均未改变。原作者论文使用 Isaac Gym，见 [README](../../../README.md#3-train-a-policy)。
 
 [SDK 检查](/home/daisy/Desktop/simtoolreal-integration/outputs/spec-tickets/17/auth-sdk.txt)没有发现已登录会话、用户或项目配置、API 密钥、身份令牌或 `netrc` 凭据。本次使用独立目录中的 W&B 0.26.1 和离线模式，没有修改账号。实验清单和 W&B 使用同一个运行标识。只记录指标、版本号和散列等配置摘要。未使用旧观察器的源代码和差异上传。[离线检查](/home/daisy/Desktop/simtoolreal-integration/outputs/spec-tickets/17/telemetry-verified.txt)通过 TensorBoardX 写入两个独立诊断值，读回步数和值相符，文件记录为零。该检查单独存放，不计入训练。
 
 [监测脚本](17-monitor.py)在共享 GPU 锁内启动独立的临时用户作用域。启动前主机可用内存为 $52{,}434{,}756\,\mathrm{KiB}$，交换空间接近耗尽。只对训练作业设置 `MemoryMax=48324481024` 字节、`MemorySwapMax=0` 和 `nice=5`。上限取启动时可用内存减 $5\,\mathrm{GiB}$。未修改主机持久设置。约每秒分别读取整卡显存与利用率、主进程显存与常驻内存、主机可用内存和作用域内存。整卡读数包含桌面等其他进程，采样峰值可能低于瞬时峰值。
 
-在任务工作树根目录执行。沿用本机原有 Kit 许可。下方 `run` 是首轮的实际目录。重跑时换用未占用的目录名，以保留首轮。完整命令另见 [launch.json](/home/daisy/Desktop/simtoolreal-integration/outputs/spec-tickets/17/m6s-20261218-01-monitor/launch.json)。
+首次启动使用提交 `8ba3ae5` 的工作树。沿用本机原有 Kit 许可。下方 `run` 是首轮的实际目录。重跑时换用未占用的目录名，以保留首轮。完整命令另见 [launch.json](/home/daisy/Desktop/simtoolreal-integration/outputs/spec-tickets/17/m6s-20261218-01-monitor/launch.json)。
 
 ```bash
 base="$HOME/Desktop/simtoolreal-integration/outputs/spec-tickets"
@@ -70,4 +86,34 @@ flock /tmp/simtoolreal-spec-gpu.lock python3 "$evidence/17-monitor.py" "$asset" 
 ```bash
 CUDA_VISIBLE_DEVICES='' scripts/isaac3.sh "$evidence/17-batches.py" "$run/resolved.yaml"
 CUDA_VISIBLE_DEVICES='' scripts/isaac3.sh "$evidence/17-audit.py" "$run"
+```
+
+第二次启动在提交 `efdd18b` 的工作树中执行。复用上方的 `asset`、`out`、`evidence`、`OMP_NUM_THREADS`、`OPENBLAS_NUM_THREADS`、`PYTHONPATH`、`OMNI_KIT_ACCEPT_EULA`、`WANDB_MODE` 和 `HYDRA_FULL_ERROR`。重跑时选新目录。工具缓存可省略，此时从头转换。
+
+```bash
+run="$out/m6s-20261218-02"
+export M6S_TOOL_CACHE="$out/m6s-20261218-01-monitor/baked-tools.tar"
+export M6S_TOOL_CACHE_SHA256=13da3efed657581d9cf929bbfe92c90ba092f81d2f6bbcdb015690ecfef0da79
+export PYTORCH_ALLOC_CONF=expandable_segments:True
+mkdir -m700 -- "$run-tmp"
+export TMPDIR="$run-tmp"
+flock /tmp/simtoolreal-spec-gpu.lock python3 "$evidence/17-monitor.py" "$asset" "$run"
+```
+
+复查第二次启动的独立控制试验时，使用与第二次启动相同的环境变量。清除 `TMPDIR` 或改到新目录，避免把诊断文件混入训练目录。GPU 或 Kit 启动均使用同一把锁。
+
+```bash
+export M6S_USD="$asset" M6S_TEST_DIR="$out"
+export M6S_TRAIN_CONFIG="$out/m6s-20261218-02/resolved.yaml"
+check_dir=$(mktemp -d "$out/controls-XXXXXXXX")
+export TMPDIR="$check_dir"
+CUDA_VISIBLE_DEVICES='' scripts/isaac3.sh isaacsimenvs/tests/test_m6s_training_pool.py -v
+flock /tmp/simtoolreal-spec-gpu.lock scripts/isaac3.sh isaacsimenvs/tests/test_m6s_training_run.py -v
+flock /tmp/simtoolreal-spec-gpu.lock scripts/isaac3.sh isaacsimenvs/tests/test_physx_training_guard.py
+export CUBLAS_WORKSPACE_CONFIG=:4096:8
+flock /tmp/simtoolreal-spec-gpu.lock scripts/isaac3.sh "$evidence/17-rollout.py" \
+  --output "$check_dir/gradients.json" --reference "$out/rollout-original.json" \
+  --gradients --gradient-reference "$out/gradient-initial.json"
+flock /tmp/simtoolreal-spec-gpu.lock scripts/isaac3.sh "$evidence/17-rollout.py" \
+  --output "$check_dir/two-windows.json" --repeat --reference "$out/live-original.json"
 ```

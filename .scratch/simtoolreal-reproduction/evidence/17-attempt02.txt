@@ -1,0 +1,55 @@
+2026-12-18T02:17:36.090281 523411 futex_wait_queue SIGINT {'experiment_id': 'm6s-20261218-02', 'attempt_id': 'm6s-20261218-02', 'epoch': 31, 'log_frame': 11796480, 'frame': 12189696, 'mean_reward': -20.946908950805664, 'success_tolerance': 0.075}
+State:	S (sleeping)
+VmRSS:	44558112 kB
+SigPnd:	0000000000000000
+ShdPnd:	0000000000000000
+SigIgn:	0000000001001004
+SigCgt:	40000001000004fa
+2026-12-18T02:17:49.235183 523411 futex_wait_queue SIGTERM {'experiment_id': 'm6s-20261218-02', 'attempt_id': 'm6s-20261218-02', 'epoch': 31, 'log_frame': 11796480, 'frame': 12189696, 'mean_reward': -20.946908950805664, 'success_tolerance': 0.075}
+State:	S (sleeping)
+VmRSS:	44558112 kB
+SigPnd:	0000000000000000
+ShdPnd:	0000000000000000
+SigIgn:	0000000001001004
+SigCgt:	40000001000004fa
+38:[scene_utils][+0.00s] setup start num_envs=24576 num_assets_per_type=100
+39:[scene_utils][+0.04s] generated 1200 object URDFs
+40:[scene_utils][+3.01s] verified and loaded 1200 baked tool/goal pairs
+51:[scene_utils][+3.57s] resolved baked USDs
+58:[scene_utils][+31.88s] spawned robot/table/object/goalviz
+91:[scene_utils][+99.19s] registered assets with scene
+94:	Number of environments: 24576
+171:[INFO]: Time taken for simulation start Last: 284.393792 s, Mean: 284.393792 s, Std: 0.000000 s, N: 1
+173:[scene_utils][+3.70s] applied PhysX material properties
+175:Started to train
+238:Policy 0: [2026-12-18 02:13:35,709][tensorboardX.x2num][WARNING] - NaN or Inf found in input tensor.
+239:2026-12-17T18:13:35Z [412,898ms] [Warning] [tensorboardX.x2num] NaN or Inf found in input tensor.
+662:Policy 0: 2026-12-17T18:16:35Z [592,209ms] [Error] [omni.physx.plugin] PhysX error: PxgCudaDeviceMemoryAllocator failed to allocate memory 50331648 bytes! Result = 2, FILE /builds/omniverse/physics/physx/source/gpucommon/src/PxgCudaMemoryAllocator.cpp, LINE 164
+  Play time               : 3.356 s
+  Update time             : 2.686 s
+  Time to train epoch     : 6.042 s
+
+
+Statistics:
+  fps step                    : 137,716
+  fps step + policy inference : 117,175
+  fps total                   : 65,081
+  epoch                       : 31 / 1,000,000
+  frames                      : 11,796,480
+
+
+Policy 0: 2026-12-17T18:16:35Z [592,209ms] [Error] [omni.physx.plugin] PhysX error: PxgCudaDeviceMemoryAllocator failed to allocate memory 50331648 bytes! Result = 2, FILE /builds/omniverse/physics/physx/source/gpucommon/src/PxgCudaMemoryAllocator.cpp, LINE 164
+tags 80
+losses/cval_loss [(11403264, 0.064279), (11796480, 0.072173), (12189696, 0.078817)]
+losses/a_loss [(11010048, 0.006868), (11403264, 0.007354), (11796480, 0.00774)]
+losses/c_loss [(11010048, 0.111178), (11403264, 0.125965), (11796480, 0.139046)]
+losses/entropy [(11010048, 38.232529), (11403264, 38.223061), (11796480, 38.203312)]
+info/last_lr [(11010048, 0.001709), (11403264, 0.001709), (11796480, 0.001709)]
+info/kl [(11010048, 0.010577), (11403264, 0.011015), (11796480, 0.01133)]
+info/epochs [(11010048, 29.0), (11403264, 30.0), (11796480, 31.0)]
+current_success_tolerance [(11010048, 0.075), (11403264, 0.075), (11796480, 0.075)]
+successes [(11010048, 0.0), (11403264, 0.0), (11796480, 0.0)]
+episode_cumulative/lift_bonus_rew [(11010048, 0.0), (11403264, 0.0), (11796480, 0.0)]
+episode_final/done_fall [(11010048, 0.998167), (11403264, 0.998224), (11796480, 0.998289)]
+rewards/step [(11010048, -20.651602), (11403264, -20.800098), (11796480, -20.946909)]
+NONFINITE auxiliary_stats/off_on_grad_similarity 1 [786432]
