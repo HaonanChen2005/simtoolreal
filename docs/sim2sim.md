@@ -39,6 +39,12 @@ SOURCE=(--diagnostic --config "$TRAIN/.hydra/config.yaml" --checkpoint "$CHECKPO
 5. 每次运行保留 `selection.json` 和七个回合文件。只有 `task.json` 使用完整目标序列执行常规闭环。另存 `switch.json`，将初始位姿及其正下方 $20\,\mathrm{mm}$ 设为受控目标。此时物体可在重力作用下进入目标范围。该记录只检查切换与停止。另五个文件记录失跟、过期、目标越界、反馈中断及指令中断。故障段暂停物理步进，保持 ROS 的单调时钟和超时检查。断流测试连续丢弃 7 包，每包间隔约 $20\,\mathrm{ms}$，随后恢复正常发布一次。
 6. 在 `task.json` 中核对 `termination`、`summary` 和 `faults`。程序写出报告时，任务仍可能因保护中止。用 [CPU 复查脚本](../.scratch/simtoolreal-reproduction/evidence/23-audit.py)逐样本重算到达、推理、关节目标、时序、隔离和恢复。输出范围固定为 `sim2sim`，与图 7、正式仿真和实机试验分开。所有诊断和故障回合另标 `diagnostic_only=true`。
 
+## 部署限幅和中止记录
+
+策略在平滑后按指令位置范围、单步变化和源时差、发送时差限速。查看每条动作的 `requested`、`bounded`、`limits` 和 `sent_ns`。正常下一步 Actor 使用实际发送的限幅目标。接收端仍按自身接收时差、跟随误差和输入身份独立检查。故障注入在限幅之后。
+
+`steps[].q` 保留原始位置。仿真节点按名称记录 `feedback_roundoff`，只处理模型端点及向外最多两个单精度间隔，绝对差不超过 $3\times10^{-7}\,\mathrm{rad}$。设备范围更窄时不处理。参见[限幅公式、第 200 轮的两次保护中止和复查方法](../.scratch/simtoolreal-reproduction/evidence/95-deployment.md)。
+
 ## 时间口径
 
 仿真时间用实际物理步数除以 $120$。起点取预热结束。墙钟时间使用本机单调时钟。每次采样至少间隔一个 $1/60\,\mathrm s$ 周期，遇到迟延不补发旧指令。

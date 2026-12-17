@@ -115,6 +115,79 @@ class TestDeployment(unittest.TestCase):
         self.assertEqual(topics[ns + "/tool"]["publishers"], [ns + "/perception"])
         self.assertEqual(topics[ns + "/feedback"]["publishers"], [ns + "/robot"])
 
+    def test_arm_requests_at_the_handover_stops_round_inwards_before_publication(self):
+        for stop in (self.profile.command_lower, self.profile.command_upper):
+            with self.subTest(stop=stop[0]):
+                q = [*stop[:7], *self.q[7:]]
+                report = self.replay({"at_ms": 0, "tool": {"poses": [B]},
+                                      "feedback": dict(self.feedback, position=q[::-1])})
+                self.assertEqual(report["faults"], [])
+                sent, = report["accepted"]
+                proposal, = report["actions"]
+                self.assertIn(["joint_limit"], proposal["limits"].values())
+                positions = np.asarray(sent["position"])
+                self.assertTrue(np.all(positions >= self.profile.command_lower))
+                self.assertTrue(np.all(positions <= self.profile.command_upper))
+                np.testing.assert_array_equal(positions, positions.astype(np.float32))
+
+    def test_policy_bounds_changes_at_the_feedback_source_rate(self):
+        # The two samples were taken only 1 ms apart and delivered 35 ms apart.
+        report = self.replay(
+            {"at_ms": 0, "tool": {"poses": [B]}, "feedback": self.feedback},
+            {"at_ms": 35, "tool": {"poses": [B], "offset_ms": -34},
+             "feedback": dict(self.feedback, offset_ms=-34)},
+            {"at_ms": 70, "tool": {"poses": [B]}, "feedback": self.feedback},
+        )
+        self.assertEqual(report["faults"], [])
+        first, second, _ = report["accepted"]
+        self.assertEqual(second["stamp_ns"] - first["stamp_ns"], 1_000_000)
+        changes = np.abs(np.subtract(second["position"], first["position"]))
+        self.assertTrue(np.all(changes <= np.array(self.profile.velocity) * 0.001))
+        adjusted = report["actions"][1]
+        self.assertIn(["target_rate"], adjusted["limits"].values())
+        self.assertEqual(adjusted["bounded"], second["position"])
+        np.testing.assert_array_equal(report["actions"][2]["observation"][54:81], second["position"])
+
+    def test_policy_reacquires_only_if_both_step_intervals_overlap(self):
+        def reacquire(offset):
+            moved = [self.q[0] + offset, *self.q[1:]]
+            return self.replay(
+                {"at_ms": 0, "tool": {"poses": [B]}, "feedback": self.feedback},
+                {"at_ms": 35, "tool": {"poses": []}},
+                {"at_ms": 70, "tool": {"poses": [B]},
+                 "feedback": dict(self.feedback, position=moved[::-1])},
+            )
+
+        # Joint1_L can move 0.05236 rad per policy step. Both constraints
+        # apply, even though the LSTM and previous-target observation reset.
+        report = reacquire(0.08)
+        self.assertEqual(len(report["accepted"]), 2, report["faults"])
+        first, second = [cmd["position"][0] for cmd in report["accepted"]]
+        self.assertLessEqual(abs(first - second), 0.05236)
+        self.assertLessEqual(abs(0.28 - second), 0.05236)
+        self.assertAlmostEqual(report["actions"][1]["observation"][54], 0.28)
+        self.assertIn("target_step", report["actions"][1]["limits"]["Joint1_L"])
+        blocked = reacquire(0.15)
+        self.assertEqual(len(blocked["accepted"]), 1)
+        self.assertEqual(
+            [(f["node"], f["reason"]) for f in blocked["faults"] if f["stream"] == "target"],
+            [("policy", "no_feasible_target")],
+        )
+        self.assertIsNone(blocked["actions"][-1]["sent_ns"])
+        self.assertIsNone(blocked["actions"][-1]["bounded"])
+
+    def test_an_unsent_target_is_not_the_next_actor_observation(self):
+        report = self.replay(
+            {"at_ms": 0, "tool": {"poses": [B]}, "feedback": self.feedback},
+            {"at_ms": 33, "tool": {"poses": [B]}, "feedback": self.feedback, "target_fault": None},
+            {"at_ms": 66, "tool": {"poses": [B]}, "feedback": self.feedback},
+        )
+        self.assertEqual(report["faults"], [])
+        first, dropped, next_action = report["actions"]
+        self.assertIsNone(dropped["sent_ns"])
+        self.assertNotEqual(first["bounded"], dropped["bounded"])
+        np.testing.assert_array_equal(next_action["observation"][54:81], report["accepted"][0]["position"])
+
     def test_reacquisition_checks_both_the_last_accepted_command_and_fresh_measurement(self):
         def target(offset):
             return {"position": [self.q[0] + offset * self.profile.velocity[0], *self.q[1:]]}
@@ -182,6 +255,26 @@ class TestDeployment(unittest.TestCase):
         for node in ("goal", "policy", "robot"):
             reasons = [f["reason"] for f in report["faults"] if f["node"] == node and f["stream"] == "tool"]
             self.assertEqual(reasons, ["tracking_lost"] * 3 + ["stale"])
+
+    def test_queued_command_is_dispatched_before_injecting_the_next_due_sample(self):
+        # Compress the recorded 33/50 ms skew transition to 39/42 ms.
+        # The second feedback deadline can expire during CPU inference.
+        report = self.replay(
+            {"at_ms": 0, "tool": {"poses": [B], "offset_ms": -39}, "feedback": self.feedback},
+            {"at_ms": 3, "feedback": self.feedback},
+            {"at_ms": 40, "tool": {"poses": [B]}, "feedback": self.feedback},
+        )
+        epoch, start = report["epoch_ns"], report["start_monotonic_ns"]
+        self.assertEqual([a["stamp_ns"] - epoch for a in report["accepted"]], [0, 40_000_000],
+                         report["faults"])
+        self.assertEqual(
+            sorted(f["node"] for f in report["faults"] if f["reason"] == "skew"), ["policy", "robot"]
+        )
+        self.assertFalse([f for f in report["faults"] if f["stream"] == "target"])
+        feedback = [d for d in report["dispatches"] if d["stream"] == "feedback"]
+        self.assertEqual([d["stamp_ns"] - epoch for d in feedback], [0, 3_000_000, 40_000_000])
+        self.assertEqual([d["due_ns"] - start for d in feedback], [2_000_000, 5_000_000, 42_000_000])
+        self.assertTrue(all(d["published_ns"] >= d["due_ns"] for d in feedback))
 
     def test_delayed_30hz_tracking_waits_for_new_60hz_feedback_before_inference(self):
         # Measured FoundationPose delays rounded to milliseconds. The first
@@ -358,6 +451,18 @@ class TestDeployment(unittest.TestCase):
                 [f["reason"] for f in report["faults"] if f["node"] == node and f["stream"] == "tool"],
                 [reason for _, reason in invalid],
             )
+
+    def test_physics_roundoff_is_still_out_of_bounds_on_a_robot_feedback_topic(self):
+        position = list(self.feedback["position"])
+        position[self.feedback["name"].index("l_thumb_ip")] = -1.0470002889633179
+        report = self.replay({"at_ms": 0, "tool": {"poses": [B]},
+                              "feedback": dict(self.feedback, position=position)})
+        self.assertFalse(report["actions"])
+        self.assertFalse(report["accepted"])
+        self.assertEqual(
+            {(r["node"], r["reason"]) for r in report["faults"]},
+            {("policy", "joint_limit"), ("robot", "joint_limit")},
+        )
 
     def test_both_receivers_reject_inconsistent_joint_feedback(self):
         bad_states = [

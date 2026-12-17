@@ -12,7 +12,7 @@ from pathlib import Path
 
 import numpy as np
 from omegaconf import OmegaConf
-from rclpy.executors import SingleThreadedExecutor, TimeoutObject
+from rclpy.executors import SingleThreadedExecutor, TimeoutException, TimeoutObject
 from scipy.spatial.transform import Rotation
 from sensor_msgs.msg import JointState
 
@@ -88,7 +88,7 @@ class ReplayPolicy(PolicyNode):
                 if field not in fields:
                     raise ValueError(f"Unsupported target fault {field}")
                 setattr(msg.points[0], fields[field], values)
-        super().send_target(msg)
+        return super().send_target(msg)
 
 
 def spin_until(executor, deadline_ns, *, wait=None):
@@ -100,6 +100,19 @@ def spin_until(executor, deadline_ns, *, wait=None):
     while (remaining := deadline_ns - time.monotonic_ns()) > 0:
         wait.timeout = remaining / 1e9
         executor.spin_once(timeout_sec=wait)
+
+
+def _dispatch_ready(executor):
+    # In Humble a zero-timeout wait set yields only callbacks already ready
+    # at the poll, then raises TimeoutException. Never wait for a response.
+    while True:
+        try:
+            callback, _, _ = executor.wait_for_ready_callbacks(timeout_sec=0.0)
+        except TimeoutException:
+            return
+        callback()
+        if callback.exception() is not None:
+            raise callback.exception()
 
 
 def run_replay(recording, *, config, checkpoint, urdf, group_id):
@@ -170,24 +183,37 @@ def run_replay(recording, *, config, checkpoint, urdf, group_id):
             )
             start = time.monotonic_ns()
             epoch = perception.get_clock().now().nanoseconds
-            report.update(epoch_ns=epoch, start_monotonic_ns=start)
+            report.update(epoch_ns=epoch, start_monotonic_ns=start, dispatches=[])
+
+            def record_dispatch(stream, stamp, due):
+                report["dispatches"].append(
+                    dict(stream=stream, stamp_ns=stamp, due_ns=due, published_ns=time.monotonic_ns())
+                )
+
             for sample in recording["samples"]:
                 delta = round(sample["at_ms"] * 1e6)
-                spin(start + delta)
+                if "tool" in sample or "tracking" in sample:
+                    spin(start + delta)
+                    _dispatch_ready(executor)
                 if "tracking" in sample:
                     tracking = sample["tracking"]
                     pose = tracking["pose"] if tracking.get("loss") is None else None
-                    perception.publish_tracking(epoch + tracking["source_offset_ns"], pose)
+                    stamp = epoch + tracking["source_offset_ns"]
+                    perception.publish_tracking(stamp, pose)
+                    record_dispatch("tool", stamp, start + delta)
                 if "tool" in sample:
                     tool = dict(sample["tool"])
                     stamp = epoch + delta + round(tool.pop("offset_ms", 0) * 1e6)
                     if isinstance(goal, ReplayGoal) and "goal_fault" in sample:
                         goal.faults[stamp] = sample["goal_fault"]
                     perception.publish_sample(stamp, **tool)
+                    record_dispatch("tool", stamp, start + delta)
                 if "feedback" in sample:
                     # Use a constant phase relative to each sample, including
                     # feedback-only frames between consecutive camera samples.
-                    spin(start + delta + 2_000_000)
+                    due = start + delta + 2_000_000
+                    spin(due)
+                    _dispatch_ready(executor)
                     feedback = dict(sample["feedback"])
                     stamp = epoch + delta + round(feedback.pop("offset_ms", 0) * 1e6)
                     if isinstance(actor, ReplayPolicy) and "target_fault" in sample:
@@ -195,6 +221,7 @@ def run_replay(recording, *, config, checkpoint, urdf, group_id):
                     robot.feedback.publish(
                         JointState(header=header(stamp, feedback.pop("frame", "task")), **feedback)
                     )
+                    record_dispatch("feedback", stamp, due)
             spin(time.monotonic_ns() + round(recording["tail_ms"] * 1e6))
             report["end_monotonic_ns"] = time.monotonic_ns()
         finally:

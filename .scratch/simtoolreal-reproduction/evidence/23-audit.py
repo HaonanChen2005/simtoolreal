@@ -136,6 +136,74 @@ def verify_timing(report):
     return float(np.max(np.diff(starts)) / 1e6)
 
 
+def verify_bounded_command(profile, action, cmd, q, previous, requested, last):
+    """Recompute the sender interval, then check actual receiver timing separately."""
+    assert cmd["stamp_ns"] == cmd["tool_ns"] == action["stamp_ns"]
+    assert action["limited_ns"] <= action["sent_ns"] <= cmd["received_ns"]
+    assert not action["infeasible"] and action["bounded"] == cmd["position"]
+    actual = np.asarray(cmd["position"])
+    proposal = np.array(action["requested"])
+    assert proposal.shape == (27,) and np.isfinite(proposal).all()
+    np.testing.assert_allclose(proposal, requested, atol=1e-6, rtol=0)
+    np.testing.assert_array_equal(actual, actual.astype(np.float32))
+    reasons = {}
+    bounded = []
+    for i, (axis, speed) in enumerate(zip(profile.joint_names, profile.velocity, strict=True)):
+        step = speed / 60
+        limits = {
+            "joint_limit": (profile.command_lower[i], profile.command_upper[i]),
+            "target_step": (previous[i] - step, previous[i] + step),
+        }
+        if last is not None:
+            source = action["stamp_ns"] - last["stamp_ns"]
+            sent = action["limited_ns"] - last["sent_ns"]
+            received = cmd["received_ns"] - last["received_ns"]
+            assert min(source, sent, received) > 0
+            change = speed * (min(source, sent) / 1e9)
+            limits["target_rate"] = previous[i] - change, previous[i] + change
+            assert abs(actual[i] - previous[i]) <= speed * (min(source, received) / 1e9)
+        assert abs(actual[i] - q[i]) <= speed * 0.1
+        assert abs(actual[i] - previous[i]) <= step
+        lo = max(pair[0] for pair in limits.values())
+        hi = min(pair[1] for pair in limits.values())
+        assert lo <= actual[i] <= hi
+        bounded.append(min(max(requested[i], lo), hi))
+        if proposal[i] != actual[i]:
+            # An adjacent float towards the request must already be unsafe.
+            neighbour = float(np.nextafter(np.float32(actual[i]), np.float32(proposal[i])))
+            assert not lo <= neighbour <= hi
+            reasons[axis] = [key for key, (a, b) in limits.items() if not a <= proposal[i] <= b]
+    assert reasons == action["limits"]
+    return np.asarray(bounded)
+
+
+def verified_feedback(report, profile, indices):
+    """Pair all published feedback with the original simulator-order samples."""
+    corrected = []
+    events = []
+    # A failed terminal pose is sent without a feedback packet.
+    frames = report["steps"] if report["termination"] == "completed" else report["steps"][:-1]
+    for frame in frames:
+        q = np.asarray(frame["q"])[indices]
+        assert np.isfinite(q).all()
+        assert np.all(np.abs(np.asarray(frame["qd"])[indices]) <= profile.velocity)
+        for axis in np.flatnonzero((q < profile.command_lower) | (q > profile.command_upper)):
+            raw = float(q[axis])
+            lower = raw < profile.command_lower[axis]
+            stop = (profile.lower if lower else profile.upper)[axis]
+            assert stop == (profile.command_lower if lower else profile.command_upper)[axis]
+            assert raw == float(np.float32(raw)) and 0 < abs(raw - stop) <= 3e-7
+            # Check distance by float bit pattern, independently of nextafter.
+            assert abs(int(np.float32(raw).view("i4")) - int(np.float32(stop).view("i4"))) <= 2
+            name = profile.joint_names[axis]
+            events.append(dict(stamp_ns=frame["stamp_ns"], name=name, raw=raw, published=stop))
+            q[axis] = stop
+        corrected.append(q)
+    by_axis = lambda event: (event["stamp_ns"], event["name"])
+    assert sorted(events, key=by_axis) == sorted(report["feedback_roundoff"], key=by_axis)
+    return corrected
+
+
 def verify_policy(report, profile, inputs):
     player = WujiSapgPlayer(
         inputs["config"]["path"], inputs["checkpoint"]["path"], profile=profile, group_id=0
@@ -143,13 +211,18 @@ def verify_policy(report, profile, inputs):
     player.reset()
     lower, upper = np.asarray(profile.lower), np.asarray(profile.upper)
     indices = [report["sim_names"].index(name) for name in profile.joint_names]
-    previous = np.asarray(report["steps"][0]["q"])[indices]
+    shaped = "feedback_roundoff" in report or any("requested" in a for a in report["actions"])
+    feedback = verified_feedback(report, profile, indices) if shaped else None
+    previous = feedback[0] if shaped else np.asarray(report["steps"][0]["q"])[indices]
     errors = []
-    for step, action, cmd in zip(report["steps"][:-1], report["actions"], report["accepted"], strict=True):
+    last = None
+    samples = zip(report["steps"][:-1], report["actions"], report["accepted"], strict=True)
+    for i, (step, action, cmd) in enumerate(samples):
         stamp = step["stamp_ns"]
         assert stamp == action["stamp_ns"] == action["tool_ns"]
         obs = np.asarray(action["observation"])
-        q, qd = np.asarray(step["q"])[indices], np.asarray(step["qd"])[indices]
+        q = feedback[i] if shaped else np.asarray(step["q"])[indices]
+        qd = np.asarray(step["qd"])[indices]
         assert obs.shape == (134,) and np.isfinite(obs).all()
         np.testing.assert_allclose(obs[:27], 2 * (q - lower) / (upper - lower) - 1, atol=1e-6)
         np.testing.assert_allclose(obs[27:54], qd.clip(-10, 10), atol=1e-6)
@@ -168,6 +241,10 @@ def verify_policy(report, profile, inputs):
         raw = lower + (a + 1) * (upper - lower) / 2
         raw[:7] = previous[:7] + 1.5 / 60 * a[:7]
         target = np.clip(0.9 * previous + 0.1 * np.clip(raw, lower, upper), lower, upper)
+        if shaped:
+            assert step["start_ns"] <= action["limited_ns"]
+            target = verify_bounded_command(profile, action, cmd, q, previous, target, last)
+            last = dict(stamp_ns=stamp, sent_ns=action["sent_ns"], received_ns=cmd["received_ns"])
         previous = np.array(cmd["position"])
         errors.append([palm_error, wrist_error, action_error, np.max(np.abs(target - previous))])
     peak = np.max(errors, axis=0)

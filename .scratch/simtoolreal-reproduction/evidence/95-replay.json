@@ -1,0 +1,200 @@
+[
+  {
+    "run": "normal",
+    "report_sha256": "0efc3a7b8e72718012fa0d8e685d80c48d13bfbccde4211b267f599d62511a1a",
+    "actions": 13,
+    "accepted": 13,
+    "max_skew_ns": 38666667,
+    "target_rejects": {},
+    "policy_faults": {
+      "skew": 19
+    },
+    "trace_sha256": "031a7d9166587e1836c98b20831210246049e31c34eeb2df41a045c179902c56",
+    "tool": {
+      "packets": 24,
+      "actual_hz": 18.113986628694533,
+      "lateness_ms_p50_p95_max": [
+        0.6163565,
+        2.2202101499999976,
+        2.999789
+      ],
+      "max_gap_ms": 75.305074
+    },
+    "feedback": {
+      "packets": 82,
+      "actual_hz": 60.00388274013381,
+      "lateness_ms_p50_p95_max": [
+        0.543283,
+        0.80918265,
+        1.248482
+      ],
+      "max_gap_ms": 17.246997
+    }
+  },
+  {
+    "run": "fault",
+    "report_sha256": "95f4fb98a71e0fe8775b3108c9681789190c332832a22648b01c850bade95600",
+    "actions": 48,
+    "accepted": 48,
+    "max_skew_ns": 33333334,
+    "target_rejects": {},
+    "policy_faults": {
+      "skew": 53,
+      "tracking_lost": 2,
+      "stale": 1
+    },
+    "trace_sha256": "d23abaf33b3fec2b013aafa7b3449eb5691fdf611273d32376ff099969878ff7",
+    "tool": {
+      "packets": 61,
+      "actual_hz": 12.652946276088006,
+      "lateness_ms_p50_p95_max": [
+        0.601479,
+        1.292357,
+        2.770891
+      ],
+      "max_gap_ms": 2823.373509
+    },
+    "feedback": {
+      "packets": 289,
+      "actual_hz": 60.00197032720103,
+      "lateness_ms_p50_p95_max": [
+        0.484528,
+        0.8539511999999996,
+        1.30817
+      ],
+      "max_gap_ms": 17.420351
+    }
+  },
+  {
+    "run": "normal",
+    "report_sha256": "e26027e5fa0f70a64469c7767b977460cff80fd8b5e00694c18ce10820ecde0d",
+    "actions": 13,
+    "accepted": 13,
+    "max_skew_ns": 38666667,
+    "target_rejects": {},
+    "policy_faults": {
+      "skew": 19
+    },
+    "trace_sha256": "031a7d9166587e1836c98b20831210246049e31c34eeb2df41a045c179902c56",
+    "tool": {
+      "packets": 24,
+      "actual_hz": 18.111530225132313,
+      "lateness_ms_p50_p95_max": [
+        0.6714515,
+        2.1130897499999977,
+        2.393806
+      ],
+      "max_gap_ms": 75.363704
+    },
+    "feedback": {
+      "packets": 82,
+      "actual_hz": 60.0029088076792,
+      "lateness_ms_p50_p95_max": [
+        0.518113,
+        0.64140995,
+        1.268474
+      ],
+      "max_gap_ms": 17.378313
+    }
+  },
+  {
+    "run": "fault",
+    "report_sha256": "487b74bb666d6622011bd459bad08cdeb3217f2c49916d836297a1b6fe0f477f",
+    "actions": 48,
+    "accepted": 48,
+    "max_skew_ns": 33333334,
+    "target_rejects": {},
+    "policy_faults": {
+      "skew": 53,
+      "tracking_lost": 2,
+      "stale": 1
+    },
+    "trace_sha256": "d23abaf33b3fec2b013aafa7b3449eb5691fdf611273d32376ff099969878ff7",
+    "tool": {
+      "packets": 61,
+      "actual_hz": 12.649080900083627,
+      "lateness_ms_p50_p95_max": [
+        0.680746,
+        1.133897,
+        1.466768
+      ],
+      "max_gap_ms": 2823.381677
+    },
+    "feedback": {
+      "packets": 289,
+      "actual_hz": 60.001407520517795,
+      "lateness_ms_p50_p95_max": [
+        0.560756,
+        0.7660757999999999,
+        1.206844
+      ],
+      "max_gap_ms": 17.333266
+    }
+  },
+  {
+    "run": "normal",
+    "report_sha256": "a01f976e44db71423013e00172bac24076a063b40e8b1c45787831e6062c3d1e",
+    "actions": 13,
+    "accepted": 13,
+    "max_skew_ns": 38666667,
+    "target_rejects": {},
+    "policy_faults": {
+      "skew": 19
+    },
+    "trace_sha256": "031a7d9166587e1836c98b20831210246049e31c34eeb2df41a045c179902c56",
+    "tool": {
+      "packets": 24,
+      "actual_hz": 18.11397090764749,
+      "lateness_ms_p50_p95_max": [
+        0.6615219999999999,
+        2.2921929499999973,
+        2.538678
+      ],
+      "max_gap_ms": 75.341148
+    },
+    "feedback": {
+      "packets": 82,
+      "actual_hz": 60.007585003194464,
+      "lateness_ms_p50_p95_max": [
+        0.5310975,
+        0.6285356,
+        0.918896
+      ],
+      "max_gap_ms": 17.199129
+    }
+  },
+  {
+    "run": "fault",
+    "report_sha256": "936f35d42b2e84b9b4cf8841a24b6829ac74cb14d2a42d211c9825cb8dcc67cb",
+    "actions": 48,
+    "accepted": 48,
+    "max_skew_ns": 33333334,
+    "target_rejects": {},
+    "policy_faults": {
+      "skew": 53,
+      "tracking_lost": 2,
+      "stale": 1
+    },
+    "trace_sha256": "d23abaf33b3fec2b013aafa7b3449eb5691fdf611273d32376ff099969878ff7",
+    "tool": {
+      "packets": 61,
+      "actual_hz": 12.648962371085032,
+      "lateness_ms_p50_p95_max": [
+        0.611867,
+        0.768466,
+        1.301981
+      ],
+      "max_gap_ms": 2823.268013
+    },
+    "feedback": {
+      "packets": 289,
+      "actual_hz": 60.001566465895856,
+      "lateness_ms_p50_p95_max": [
+        0.503429,
+        0.6184513999999999,
+        0.783591
+      ],
+      "max_gap_ms": 16.985431
+    }
+  }
+]
