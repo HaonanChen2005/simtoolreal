@@ -264,6 +264,7 @@ class A2CBuilder(NetworkBuilder):
                 'norm_only_first_layer' : self.norm_only_first_layer
             }
             self.actor_mlp = self._build_mlp(**mlp_args)
+            self.activation_checkpointing = params.get('activation_checkpointing', False)
             if self.separate:
                 self.critic_mlp = self._build_mlp(**mlp_args)
 
@@ -313,6 +314,13 @@ class A2CBuilder(NetworkBuilder):
                     sigma_init(self.sigma)
                 else:
                     sigma_init(self.sigma.weight)  
+
+        def _forward_mlp(self, inputs):
+            if self.activation_checkpointing and torch.is_grad_enabled():
+                from torch.utils.checkpoint import checkpoint_sequential
+
+                return checkpoint_sequential(self.actor_mlp, len(self.units), inputs, use_reentrant=False)
+            return self.actor_mlp(inputs)
 
         def forward(self, obs_dict):
             obs = obs_dict['obs']
@@ -439,18 +447,23 @@ class A2CBuilder(NetworkBuilder):
                     if dones is not None:
                         dones = dones.reshape(num_seqs, seq_length, -1)
                         dones = dones.transpose(0, 1)
-                    out, states = self.rnn(out, states, dones, bptt_len)
+                    if self.activation_checkpointing and torch.is_grad_enabled():
+                        from torch.utils.checkpoint import checkpoint
+
+                        out, states = checkpoint(self.rnn, out, states, dones, bptt_len, use_reentrant=False)
+                    else:
+                        out, states = self.rnn(out, states, dones, bptt_len)
                     out = out.transpose(0, 1)
                     out = out.contiguous().reshape(out.size()[0] * out.size()[1], -1)
 
                     if self.rnn_ln:
                         out = self.layer_norm(out)
                     if self.is_rnn_before_mlp:
-                        out = self.actor_mlp(out)
+                        out = self._forward_mlp(out)
                     if type(states) is not tuple:
                         states = (states,)
                 else:
-                    out = self.actor_mlp(out)
+                    out = self._forward_mlp(out)
                 value = self.value_act(self.value(out))
 
                 if self.central_value:

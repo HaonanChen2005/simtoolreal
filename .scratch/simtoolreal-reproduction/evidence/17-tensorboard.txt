@@ -1,0 +1,17 @@
+raw W&B history records 2451
+losses/cval_loss W&B rows 31 last (12189696, 0.0788171) TensorBoard rows 31 matched 31
+losses/a_loss W&B rows 31 last (11796480, 0.0077402513) TensorBoard rows 31 matched 31
+losses/c_loss W&B rows 31 last (11796480, 0.13904572) TensorBoard rows 31 matched 31
+info/kl W&B rows 31 last (11796480, 0.011330476) TensorBoard rows 31 matched 31
+info/epochs W&B rows 31 last (11796480, 31) TensorBoard rows 31 matched 31
+rewards/step W&B rows 29 last (11403264, -20.800098) TensorBoard rows 30 matched 29
+Ledger info/epochs True 31 31
+Ledger rewards/step True 30 30
+Nonfinite TensorBoard scalars [('auxiliary_stats/off_on_grad_similarity', 786432)]
+policy {'num_actors': 24576, 'horizon_length': 16, 'expl_type': 'mixed_expl_learn_param', 'block_size': 4096, 'group_ids': [50.0, 40.0, 30.0, 20.0, 10.0, 0.0], 'expl_reward_coef_scale': 0.005}
+epoch 10 frame 3932160 best -2.292583703994751
+scaler {'scale': 32768.0, 'growth_factor': 2.0, 'backoff_factor': 0.5, 'growth_interval': 2000, '_growth_tracker': 63}
+actor steps [79] groups 1 lr 0.00050625
+critic steps [80] groups 1 lr 0.0001
+course policy steps 160 previous successes total 0
+saved only for validation [('obs', [24576, 135]), ('states', [24576, 157])]

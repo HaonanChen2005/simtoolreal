@@ -31,6 +31,7 @@ from __future__ import annotations
 import argparse
 import math
 import sys
+from contextlib import ExitStack
 from pathlib import Path
 
 
@@ -47,6 +48,8 @@ def main() -> None:
         "Use rl_games_sapg_cfg_entry_point for SAPG.",
     )
     # --- Runtime toggles ---
+    parser.add_argument("--physx_log", type=Path, help="Guard training against solver errors in this Kit console")
+    parser.add_argument("--check_config", action="store_true", help="Save resolved configuration without starting Kit")
     parser.add_argument("--test", action="store_true", help="Run inference (player) instead of training")
     parser.add_argument("--checkpoint", default=None, help="Path to .pth to restore")
     parser.add_argument(
@@ -85,7 +88,9 @@ def main() -> None:
         help="Whether to HEAD-check the robot URDF URL before writing viewer HTML.",
     )
     # --- wandb ---
-    parser.add_argument("--wandb_activate", action="store_true")
+    tracking = parser.add_mutually_exclusive_group()
+    tracking.add_argument("--wandb_activate", action="store_true")
+    tracking.add_argument("--wandb_metrics_only", action="store_true", help="Trace SAPG without source uploads")
     parser.add_argument("--wandb_project", default="isaacsimenvs")
     parser.add_argument("--wandb_group", default="")
     parser.add_argument("--wandb_entity", default="")
@@ -118,12 +123,40 @@ def main() -> None:
 
     @hydra_task_config_with_yaml(args_cli.task, args_cli.agent)
     def run(env_cfg, agent_cfg: dict) -> None:
+        from hydra.core.hydra_config import HydraConfig
+
         env_cfg.sim.device = args_cli.device
         env_cfg.seed = int(agent_cfg["params"]["seed"])
-        with launch_simulation(env_cfg, args_cli):
-            run_agent(env_cfg, agent_cfg)
+        run_dir = Path(HydraConfig.get().runtime.output_dir)
+        train = agent_cfg["params"]["config"]
+        train.update(train_dir=str(run_dir), device=args_cli.rl_device, device_name=args_cli.rl_device)
+        tracking_run = None
+        if args_cli.check_config or args_cli.wandb_metrics_only:
+            import yaml
 
-    def run_agent(env_cfg, agent_cfg: dict) -> None:
+            # The Hydra snapshot still contains interpolations and serialized spaces.
+            resolved = {"env": env_cfg.to_dict(), "agent": agent_cfg}
+            (run_dir / "resolved.yaml").write_text(yaml.safe_dump(resolved, sort_keys=False))
+            if args_cli.wandb_metrics_only:
+                from isaacsimenvs.utils.training_run import start_metrics_run
+
+                tracking_run = start_metrics_run(run_dir, args_cli, env_cfg, agent_cfg)
+            if args_cli.check_config:
+                if tracking_run:
+                    tracking_run.finish()
+                return
+        with launch_simulation(env_cfg, args_cli), ExitStack() as contexts:
+            # Kit can exit the process on close. Flush the SDK inside its context.
+            if tracking_run:
+                contexts.enter_context(tracking_run)
+            guard = None
+            if args_cli.physx_log and not args_cli.test:
+                from isaacsimenvs.utils.training_run import PhysxTrainingGuard
+
+                guard = contexts.enter_context(PhysxTrainingGuard(args_cli.physx_log))
+            run_agent(env_cfg, agent_cfg, guard)
+
+    def run_agent(env_cfg, agent_cfg: dict, guard) -> None:
         import gymnasium as gym
         from hydra.core.hydra_config import HydraConfig
         from omegaconf import OmegaConf
@@ -177,6 +210,9 @@ def main() -> None:
         )
 
         observers = [EnvStatsAlgoObserver()]
+        if guard:
+            guard.check()
+            observers.insert(0, guard)
         if args_cli.wandb_activate:
             from isaacsimenvs.utils.wandb_utils import WandbAlgoObserver
 
@@ -198,12 +234,6 @@ def main() -> None:
             observers.append(WandbAlgoObserver(wandb_cfg))
 
         runner = Runner(MultiObserver(observers))
-        # Co-locate rl_games artifacts (checkpoints, summaries) with the Hydra
-        # run dir so slurm logs + config + videos all live together.
-        agent_cfg["params"]["config"]["train_dir"] = hydra_run_dir
-        agent_cfg["params"]["config"]["device"] = args_cli.rl_device
-        agent_cfg["params"]["config"]["device_name"] = args_cli.rl_device
-
         runner.load(agent_cfg)
         runner.reset()
         runner.run(
