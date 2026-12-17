@@ -1,0 +1,32 @@
+Issue 19 | 2026-12-17 | startup diagnostic, excluded from all trial counts
+One Isaac Kit startup exited with code 139 before the environment reset.
+Kit reported appState=startup. Native stack includes libc getenv and Kit telemetry.
+The main Python thread was in omni.usd.config startup. Root cause unconfirmed.
+Kit automatically uploaded a crash minidump to NVIDIA. The server responded HTTP 200.
+No eval.json was published by this failed startup.
+The original Kit log stays local. No dump or machine identifiers are included here.
+outputs/reproduction/runs/kuka-sharpa/issue19-interrupt-bqfjjrqs/interrupt.log
+
+Retries use a per-process network namespace. Only the loopback interface is present.
+bwrap --dev-bind / / --unshare-net --die-with-parent -- scripts/isaac3.sh .scratch/simtoolreal-reproduction/evidence/19-interrupt.py
+Cached Isaac Sim 6.2 ground plane for isolated runs
+default_ground_plane_albedo.png 2129 bytes, local size and version agree with cached metadata, SHA-256 77e892ff1af1b2495b85d62b4db2666fc3f890db0810a528b4f5deb789cc8d33
+default_ground_plane_roughness.png 1386 bytes, local size and version agree with cached metadata, SHA-256 05174665e989af098f6e0a3d38ebfe09d3e8ce71a7bc2c3e65bbebe74b113a27
+default_ground_plane.usda 3369 bytes, local size and version agree with cached metadata, SHA-256 8d86d2473acd68f6e4f3763c52347eee283b521303c56d29b8bd733c72811636
+
+[network] ['lo']
+[test] run /home/daisy/Desktop/simtoolreal/outputs/reproduction/runs/kuka-sharpa/issue19-interrupt-pj1fp8ip
+[test] Interrupted Isaac process exited with status 130
+[test] PASS. Missing trial excluded. Completed and aborted trials retained.
+[network] ['lo']
+[test] run /home/daisy/Desktop/simtoolreal/outputs/reproduction/runs/kuka-sharpa/issue19-interrupt-h9l5mz4f
+[test] Interrupted Isaac process exited with status 130
+[test] PASS. Missing trial excluded. Completed and aborted trials retained.
+All trial fields match between runs. Only the output and input trajectory paths differ.
+
+Isolated follow-up: 19-isaac.py
+[network] ['lo']
+[test] X translations in metres: 0.014999998733401299, 0.014999999664723873, 0.015000000596046448
+[test] Auto-reset preserves the 8/10 timeout count.
+[test] 8 degrees blocked progress until the tool rotated. Completed 10/10.
+All 24 recorded test lines match 19-tests.txt for the controlled Isaac trials.

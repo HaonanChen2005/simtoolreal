@@ -1,0 +1,16 @@
+$ scripts/isaac3.sh dextoolbench/eval_isaacsim.py --object_category hammer --object_name claw_hammer --task_name swing_down --num_episodes 1 --output_dir /home/daisy/Desktop/simtoolreal/outputs/reproduction/runs/kuka-sharpa/issue07-ui_6jmfj/recorded --capture_video
+[eval] episode 1/1: 37/37 goals (100%), 9.0s (max_successes)
+[eval] DONE: avg_goal_pct=100.0, avg_time_sec=9.0
+[eval] wrote /home/daisy/Desktop/simtoolreal/outputs/reproduction/runs/kuka-sharpa/issue07-ui_6jmfj/recorded/eval.json
+[INFO]: [VideoRecorder] Wrote 540 frames to /home/daisy/Desktop/simtoolreal/outputs/reproduction/runs/kuka-sharpa/issue07-ui_6jmfj/recorded/videos/clip_0000.mp4
+All inputs, reset data, individual trials and scores match the test without recording.
+Only run.output_dir and run.capture_video changed.
+codec_name=h264
+width=1280
+height=800
+avg_frame_rate=60/1
+duration=9.000000
+nb_read_frames=540
+No black frames detected.
+c95c994cf17ccf8fc5e6f530557e963b5ce38bca048635f3cf16e8636ed9450a  /home/daisy/Desktop/simtoolreal/outputs/reproduction/runs/kuka-sharpa/issue07-ui_6jmfj/recorded/videos/clip_0000.mp4
+MP4 bytes match the entire Issue 03 recording.

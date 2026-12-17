@@ -1,28 +1,30 @@
 Issue 05 / offline camera tracking / B hammer/claw_hammer/swing_down v1
-Python 3.11, local vision environment with test-only dependencies
-............................................                             [100%]
-44 passed in 1.63s
-Python 3.12, local Isaac environment with test-only dependencies
-............................................                             [100%]
-44 passed in 1.59s
-ty (tracker, replay, regression tests, independent audit)
-All checks passed!
-All checks passed!
-4 files already formatted
-Runs executed locally
-scripts/track_poses.sh --version v1 --run fp-01 --lift-frame 140 --fps 30
+Python 3.11, tracking with local vision environment
+.................................................                        [100%]
+49 passed in 1.40s
+Python 3.12, integrated tests
+.................................................                        [100%]
+49 passed in 1.73s
+ty, Ruff and shell syntax checks passed on the tracking and review entry points.
+Regenerated 495/495 B masks in an independent work directory. Every mask matches v1.
+New segmentation bound to sources.json with SHA-256 19bf6122b8a30f086f440838d87cccda12eb3ad00008bac13b216453d2dde26c
+
+scripts/track_poses.sh --run fp-03
 Verified 495 RGB-D frames and H mesh b020a2df3350694017bdfdc9af767b57ed64f8d86bf27da610d46c1f52ad8feb
 Reprojecting 495 camera poses
 Lost frames: 0
-	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:43.33
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:41.72
 	Exit status: 0
-scripts/track_poses.sh --run fp-02
+
+scripts/track_poses.sh --run fp-04
 Verified 495 RGB-D frames and H mesh b020a2df3350694017bdfdc9af767b57ed64f8d86bf27da610d46c1f52ad8feb
 Reprojecting 495 camera poses
 Lost frames: 0
-	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:38.21
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:41.27
 	Exit status: 0
-Two complete runs: all six files byte-identical.
+
+Both runs match all six original result files byte for byte. run.json records each output path separately.
+The independent full-frame audit and six-panel figure also match the first run.
 Attempt to reuse the first output directory: nonzero exit
 track_poses.py: error: Existing or linked tracking output: /home/daisy/Desktop/simtoolreal/outputs/reproduction/B/derived/hammer/claw_hammer/swing_down/v1/tracking/fp-01
 Pre-run SHA-256 checks (v1 through Issue 04, official sample, trajectories, tool URDF trees and policy):

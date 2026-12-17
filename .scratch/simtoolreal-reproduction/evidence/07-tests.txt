@@ -1,41 +1,39 @@
 Python 3.10, dextoolbench/tests/test_eval_inputs.py
-........................................................................ [ 93%]
-.....                                                                    [100%]
-77 passed in 6.25s
+........................................................................ [ 74%]
+.........................                                                [100%]
+97 passed in 6.14s
 Python 3.12, dextoolbench/tests/test_eval_inputs.py, local pytest dependencies
-........................................................................ [ 93%]
-.....                                                                    [100%]
-77 passed, 5 warnings in 7.19s
-ty check (Python 3.12, resolver, evaluator, tests and audit)
-All checks passed!
-ruff check (same four files)
-All checks passed!
-Default input selection only, no simulation
-hammer/claw_hammer/swing_down 5 collision parts, 37 goals
-hammer/claw_hammer/swing_side 5 collision parts, 40 goals
-hammer/mallet_hammer/swing_down 2 collision parts, 36 goals
-hammer/mallet_hammer/swing_side 2 collision parts, 32 goals
-marker/sharpie_marker/draw_smile 3 collision parts, 36 goals
-marker/sharpie_marker/write_c 3 collision parts, 25 goals
-marker/staples_marker/draw_smile 3 collision parts, 49 goals
-marker/staples_marker/write_c 3 collision parts, 29 goals
-eraser/flat_eraser/wipe_smile 4 collision parts, 33 goals
-eraser/flat_eraser/wipe_c 4 collision parts, 35 goals
-eraser/handle_eraser/wipe_smile 53 collision parts, 29 goals
-eraser/handle_eraser/wipe_c 53 collision parts, 31 goals
-brush/blue_brush/sweep_forward 21 collision parts, 34 goals
-brush/blue_brush/sweep_right 21 collision parts, 21 goals
-brush/red_brush/sweep_forward 63 collision parts, 38 goals
-brush/red_brush/sweep_right 63 collision parts, 38 goals
-spatula/flat_spatula/serve_plate 5 collision parts, 33 goals
-spatula/flat_spatula/flip_over 5 collision parts, 45 goals
-spatula/spoon_spatula/serve_plate 9 collision parts, 48 goals
-spatula/spoon_spatula/flip_over 9 collision parts, 40 goals
-screwdriver/long_screwdriver/spin_vertical 2 collision parts, 100 goals
-screwdriver/long_screwdriver/spin_horizontal 2 collision parts, 31 goals
-screwdriver/short_screwdriver/spin_vertical 3 collision parts, 76 goals
-screwdriver/short_screwdriver/spin_horizontal 3 collision parts, 38 goals
-24 tasks, 12 registered tools passed
+........................................................................ [ 74%]
+.........................                                                [100%]
+97 passed, 5 warnings in 7.12s
+ty and Ruff passed for the resolver, evaluator, tests and audit.
+Input selection with and without the default table, no simulation
+hammer/claw_hammer/swing_down 5 collision parts, 37 goals, category table: table_narrow_nail.urdf
+hammer/claw_hammer/swing_side 5 collision parts, 40 goals, category table: table_narrow_nail.urdf
+hammer/mallet_hammer/swing_down 2 collision parts, 36 goals, category table: table_narrow_nail.urdf
+hammer/mallet_hammer/swing_side 2 collision parts, 32 goals, category table: table_narrow_nail.urdf
+marker/sharpie_marker/draw_smile 3 collision parts, 36 goals, category table: table_narrow_whiteboard.urdf
+marker/sharpie_marker/write_c 3 collision parts, 25 goals, category table: table_narrow_whiteboard.urdf
+marker/staples_marker/draw_smile 3 collision parts, 49 goals, category table: table_narrow_whiteboard.urdf
+marker/staples_marker/write_c 3 collision parts, 29 goals, category table: table_narrow_whiteboard.urdf
+eraser/flat_eraser/wipe_smile 4 collision parts, 33 goals, category table: table_narrow_whiteboard.urdf
+eraser/flat_eraser/wipe_c 4 collision parts, 35 goals, category table: table_narrow_whiteboard.urdf
+eraser/handle_eraser/wipe_smile 53 collision parts, 29 goals, category table: table_narrow_whiteboard.urdf
+eraser/handle_eraser/wipe_c 53 collision parts, 31 goals, category table: table_narrow_whiteboard.urdf
+brush/blue_brush/sweep_forward 21 collision parts, 34 goals, category table: table_narrow.urdf
+brush/blue_brush/sweep_right 21 collision parts, 21 goals, category table: table_narrow.urdf
+brush/red_brush/sweep_forward 63 collision parts, 38 goals, category table: table_narrow.urdf
+brush/red_brush/sweep_right 63 collision parts, 38 goals, category table: table_narrow.urdf
+spatula/flat_spatula/serve_plate 5 collision parts, 33 goals, category table: table_narrow_bowl_plate.urdf
+spatula/flat_spatula/flip_over 5 collision parts, 45 goals, category table: table_narrow_bowl_plate.urdf
+spatula/spoon_spatula/serve_plate 9 collision parts, 48 goals, category table: table_narrow_bowl_plate.urdf
+spatula/spoon_spatula/flip_over 9 collision parts, 40 goals, category table: table_narrow_bowl_plate.urdf
+screwdriver/long_screwdriver/spin_vertical 2 collision parts, 100 goals, category table: table_narrow.urdf
+screwdriver/long_screwdriver/spin_horizontal 2 collision parts, 31 goals, category table: table_narrow.urdf
+screwdriver/short_screwdriver/spin_vertical 3 collision parts, 76 goals, category table: table_narrow.urdf
+screwdriver/short_screwdriver/spin_horizontal 3 collision parts, 38 goals, category table: table_narrow.urdf
+24 tasks, 12 registered tools. Default table and --no-force_table_urdf passed.
+Hammer preflight: only table_urdf changes under --no-force_table_urdf.
 Unchanged isaac3 packages: 293
 30af8179869b108ee3160910cb243303ae70a3b1a0829484cf14826c97880250  .cache/issue07/isaac3-before
 30af8179869b108ee3160910cb243303ae70a3b1a0829484cf14826c97880250  .cache/issue07/isaac3-after

@@ -1,3 +1,17 @@
+Tracking run {
+  "output_dir": "/home/daisy/Desktop/simtoolreal/outputs/reproduction/B/derived/hammer/claw_hammer/swing_down/v1/tracking/fp-03",
+  "git_commit": "d7b4e1ff286e57144ecbcaaafaa6cb7bbfa00a14",
+  "local_changes": false,
+  "code_sha256": {
+    "scripts/track_poses.sh": "5f5e8f5a7c776184c6825697d4ad01ad0fce5b607a797d1b03ebf3363fd49008",
+    "dextoolbench/track_poses.py": "0138fa4ba5b91df62780cbb437527982d4070c2c4622266dc7fb7cde1cf80017",
+    "dextoolbench/pose_review.py": "6858002550a2ba131a874eb6dfcf19dd53b502f648e3697f366a7532226d645d",
+    "dextoolbench/prepare_sources.py": "a58d69e958ed28570aea62a0af6e022a980bf06266102520376989ea5bad9e54",
+    "dextoolbench/reconstruct_mesh.py": "5cb2f8e5f1f20854af79ba9701df076fb6f67c566551bdc992fb9f11375e34d5",
+    "dextoolbench/mesh_geometry.py": "5ce7f27d1ed68562186a8078cf6a19d4826317eb2a125cb7a250692b65b2badf"
+  },
+  "poses_sha256": "bb2e19074507b2059e2afb00bf739de4bc6b028338e76bce003dbabc1d452a75"
+}
 B v1 495 aligned RGB-D, masks, timestamps and xyz+xyzw camera poses. Loss flags: 0
 Timebase {'source': 'nominal_fps', 'fps': 30.0} first/last (s) 0.0 16.466666666666665
 Source hashes and input identity {
@@ -57,6 +71,7 @@ FoundationPose {
 bb2e19074507b2059e2afb00bf739de4bc6b028338e76bce003dbabc1d452a75 poses.json
 ccd724e4015816ca85e43f1af66ddf3426178a8f8a432188039df8eb719c73d8 reprojection.json
 864b6a89288199f4aaf93c29c97e6f6cb63651eb57dcd26ec7296eeef933e52b reprojection.mp4
+cde7a1df64cc6ca11da1827b2eb6fe8f9f4b4a67e73bf3550121991c8def6e45 run.json
 Decoded {'codec_name': 'h264', 'width': 960, 'height': 540, 'avg_frame_rate': '30/1', 'duration': '16.500000', 'nb_read_frames': '495'}
 iou min / median / max [0.37709794 0.52934295 0.82900714]
 overlap_pixels min / median / max [1212. 2181. 2555.]

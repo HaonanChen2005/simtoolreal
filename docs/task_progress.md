@@ -21,7 +21,7 @@ $$
 
 ## 目标推进和逐次记录
 
-[TaskProgress](../simtoolreal_shared/task_progress.py) 对每个有效观测只检查当前目标。满足一次就推进一个目标。对长度为 $K>0$ 的目标位姿序列，按顺序到达 $k$ 个目标时，任务进度为 $P=100\%\times k/K$。到达 $8/10$ 后中止，保留 $80\%$。空序列无有效分数。
+[TaskProgress](../simtoolreal_shared/task_progress.py) 对每个有效观测只检查当前目标。满足一次就推进一个目标。闭环节点每条相机消息最多使用一次。相邻目标相同时，必须等下一条有效消息。开环仍按固定周期推进。对长度为 $K>0$ 的目标位姿序列，按顺序到达 $k$ 个目标时，任务进度为 $P=100\%\times k/K$。到达 $8/10$ 后中止，保留 $80\%$。空序列无有效分数。
 
 [仿真入口](../dextoolbench/eval_isaacsim.py) 把各次试验保存在 `eval.json` 的 `trials` 中。计数和终止原因取自环境在自动重置前发布的 `episode_final`。保持原版计时口径，策略步数除以 $60\,\mathrm{Hz}$，不含零动作预热。预热时若已结束，记录该次结果。
 
@@ -32,7 +32,7 @@ $$
 | `object_category`、`object_name`、`task_name`、`trial` | 工具类别、工具实例、任务和从 1 开始的试验编号 |
 | `tolerance_m`、`keypoint_scale`、`threshold_m`、`comparison` | 配置容差、缩放系数、实际阈值和比较符 |
 | `goals_reached`、`total_goals`、`progress_pct` | $k$、$K$ 和百分数 |
-| `elapsed_sec`、`status`、`termination_reason` | 耗时、结果分类和具体终止原因 |
+| `policy_steps`、`elapsed_sec`、`status`、`termination_reason` | 仿真策略步数、耗时、结果分类和具体终止原因 |
 
 `trial_record` 区分完整轨迹 `completed`、失败 `failed`、中止 `aborted` 和缺项 `missing`。失败和中止保留已达目标数及进度。缺项的进度与耗时均为 `null`。完成全部目标只表示轨迹完成。
 
@@ -64,3 +64,10 @@ PYTHONPATH="$PWD/.cache/issue04/test-deps:$PWD/.cache/issue04/axes/pytest-aux:$P
 ```bash
 scripts/isaac3.sh "$evidence/19-eval.py"
 ```
+
+[受控中止检查](../.scratch/simtoolreal-reproduction/evidence/19-interrupt.py)在 Isaac Sim 的两次实际步进间触发 `KeyboardInterrupt`。指定 `--output_dir` 时，入口先写入 `eval.json`，再传递中止信号。[三次试验记录](../.scratch/simtoolreal-reproduction/evidence/19-interrupt.txt)依次为完成 $10/10$、中止 $8/10$、未开始。前两次按实际进度计算，均值为 $90\%$。未开始的试验不进入均值。这个检查不覆盖进程被强制终止或断电的情况。
+
+```bash
+scripts/isaac3.sh "$evidence/19-interrupt.py"
+```
+**启动异常。** 一次 Kit 启动在环境重置前以 139 退出。Kit 自动向 NVIDIA 上传了崩溃转储，服务端返回 HTTP 200。该次未产生试验结果。随后仅在复跑进程中隔离外网，并核对了缓存的地面资源。两次受控中止均按预期返回 130，所有试验字段相同。详见[启动与复测记录](../.scratch/simtoolreal-reproduction/evidence/19-startup.txt)。
