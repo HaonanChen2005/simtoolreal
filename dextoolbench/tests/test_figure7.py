@@ -737,6 +737,13 @@ def formal_trace(raw, path):
                 )
                 stream.write(json.dumps(frame) + "\n")
                 active += int(hit)
+            distance = 0.015 if trial["status"] == "completed" else 0.02
+            pose = goals[active - 1].copy()
+            pose[0] += distance
+            trial["terminal_frame"] = dict(
+                trial=trial["trial"], step=trial["policy_steps"], goal_index=active,
+                object_pose=pose, goal_pose=goals[active - 1], distance_m=distance,
+            )
     raw["run"]["motion"] = descriptor(motion)
 
 

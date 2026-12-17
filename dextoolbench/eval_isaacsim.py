@@ -572,7 +572,7 @@ def _run_trials(env, args, log: EvaluationLog, weights, motion) -> None:
                     motion.write(json.dumps({
                         "trial": ep + 1, "step": step,
                         "goal_index": scored_goal, "action_goal_index": reached + 1,
-                        "distance_m": float(inner._keypoints_max_dist[0].item()),
+                        "distance_m": float(final["distance_m"][0].item()),
                         "object_pose": state["object_pose"].tolist(),
                         "q_rad": state["robot_joint_pos"].tolist(),
                         "actor": policy_obs[0].tolist(), "action": action[0].tolist(),
@@ -585,6 +585,14 @@ def _run_trials(env, args, log: EvaluationLog, weights, motion) -> None:
                 if key.startswith("done_") and value[0].item()
             )
             log.finish(reached, step, reason)
+            if motion is not None:
+                # The visible scene has already reset. No action follows this sample.
+                poses = final["scored_poses"][0].tolist()
+                log.trials[-1]["terminal_frame"] = dict(
+                    trial=ep + 1, step=step, goal_index=scored_goal,
+                    object_pose=poses[:7], goal_pose=poses[7:],
+                    distance_m=float(final["distance_m"][0].item()),
+                )
             step = None
             print(f"[eval] episode {ep + 1}/{args.num_episodes}: "
                   f"{reached}/{n_goals} goals ({log.trials[-1]['progress_pct']:.0f}%), "
@@ -615,7 +623,7 @@ def _trace_goal_step(inner, log: EvaluationLog, final: dict, step: int,
     assert log.goal_trace is not None
     entry = log.goal_trace[-1]
     # Both values describe the step before automatic reset.
-    distance = float(inner._keypoints_max_dist[0].item())
+    distance = float(final["distance_m"][0].item())
     reached = int(final["successes"][0].item())
     if not math.isfinite(distance) or reached - previous_reached != int(SIMULATION.accepts(distance)):
         raise ValueError(f"Invalid goal state at policy step {step}: {reached}, distance {distance}")

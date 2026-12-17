@@ -114,28 +114,49 @@ def _check_goals(row: dict, trace: list, goals: list) -> None:
 
 
 def _check_motion(stream, row: dict, trace: list, goals: list) -> None:
-    # At step 0 the zero-action warm-up has just finished. The terminal
-    # sample is in the goal trace only: Isaac has already reset the scene.
-    active = 0
-    for step in range(row["policy_steps"]):
-        frame = json.loads(next(stream, "{}"))
-        if frame.get("trial") != row["trial"] or frame.get("step") != step:
+    # Step 0 follows the warm-up. The last sample has no subsequent action.
+    active, minimum = 0, math.inf
+    for step in range(row["policy_steps"] + 1):
+        terminal = step == row["policy_steps"]
+        if terminal:
+            frame = row.get("terminal_frame")
+            if not isinstance(frame, dict) or set(frame) != {
+                "trial", "step", "goal_index", "object_pose", "goal_pose", "distance_m"
+            } or not _same_pose(frame["goal_pose"], goals[active]):
+                raise ValueError(f"Invalid terminal frame in trial {row['trial']}")
+        else:
+            frame = json.loads(next(stream, "{}"))
+        if (any(type(frame.get(key)) is not int for key in ("trial", "step", "goal_index"))
+                or frame["trial"] != row["trial"] or frame["step"] != step):
             raise ValueError(f"Missing motion in trial {row['trial']}, step {step}")
         entry = trace[active]
         distance, pose = frame["distance_m"], frame["object_pose"]
+        if (type(distance) not in (int, float) or not math.isfinite(distance) or distance < 0
+                or not valid_pose(pose) or not math.isclose(math.hypot(*pose[3:]), 1, abs_tol=1e-5)):
+            raise ValueError(f"Invalid pose or distance in trial {row['trial']}, step {step}")
+        calculated = keypoint_distance(pose, goals[active])
         hit = SIMULATION.accepts(distance)
+        minimum = min(minimum, distance)
         if (
-            frame["goal_index"] != active + 1 or frame["action_goal_index"] != active + 1 + int(hit)
+            frame["goal_index"] != active + 1
             or hit != (entry["arrival_policy_step"] == step)
-            or not math.isfinite(distance) or distance < entry["minimum_distance_m"]
             or hit and distance != entry["arrival_distance_m"]
-            or not valid_pose(pose) or not math.isclose(math.hypot(*pose[3:]), 1, abs_tol=1e-5)
-            or abs(keypoint_distance(pose, goals[active]) - distance) > 1e-5
-            or any(len(frame[k]) != n or not all(map(math.isfinite, frame[k]))
-                   for k, n in (("q_rad", 27), ("actor", 134), ("action", 27)))
+            or (terminal or hit) and minimum != entry["minimum_distance_m"]
+            or abs(calculated - distance) > 1e-5
+            or hit != SIMULATION.accepts(calculated) and abs(calculated - SIMULATION.threshold_m) > 1e-12
         ):
             raise ValueError(f"Motion disagrees with goal {active + 1} at trial {row['trial']}, step {step}")
-        active += int(hit)
+        if not terminal and (
+            type(frame["action_goal_index"]) is not int or frame["action_goal_index"] != active + 1 + int(hit)
+            or any(len(frame[k]) != n or not all(type(x) in (int, float) and math.isfinite(x) for x in frame[k])
+                   for k, n in (("q_rad", 27), ("actor", 134), ("action", 27)))
+        ):
+            raise ValueError(f"Invalid action in trial {row['trial']}, step {step}")
+        if hit:
+            active += 1
+            minimum = math.inf
+    if active != row["goals_reached"]:
+        raise ValueError(f"Inconsistent goal count in trial {row['trial']}")
 
 
 def _check_formal_trace(data: dict, motion: Path) -> None:

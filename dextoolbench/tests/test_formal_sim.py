@@ -274,3 +274,25 @@ def test_only_the_original_experimental_run_can_be_handed_to_field_analysis(save
         saved = tmp_path / "campaign.json"
     with pytest.raises(ValueError):
         verify_formal_campaign(saved)
+
+
+@pytest.mark.parametrize("fault", ["absent", "reset_pose", "wrong_goal", "wrong_step", "extra_action"])
+def test_last_hit_needs_the_pre_reset_pose_without_an_extra_action(formal_plan, fault):
+    from dextoolbench.eval_m6s import campaign_report
+
+    path = Path(formal_plan["tasks"]["hammer/claw_hammer/swing_down"]["path"])
+    raw = json.loads(path.read_text())
+    trial = raw["trials"][0]
+    if fault == "absent":
+        trial.pop("terminal_frame", None)
+    elif fault == "reset_pose":
+        trial["terminal_frame"]["object_pose"] = raw["resets"][0]["start_pose"]
+    elif fault == "wrong_goal":
+        trial["terminal_frame"]["goal_index"] = 1
+    elif fault == "wrong_step":
+        trial["terminal_frame"]["step"] -= 1
+    else:
+        trial["terminal_frame"]["action"] = [0] * 27
+    path.write_text(json.dumps(raw))
+    with pytest.raises(ValueError, match="terminal|motion"):
+        campaign_report(formal_plan)
