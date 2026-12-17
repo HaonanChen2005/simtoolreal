@@ -3,9 +3,11 @@
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import subprocess
 from pathlib import Path
+from zipfile import BadZipFile, ZipFile
 
 import numpy as np
 from scipy.spatial.transform import Rotation
@@ -23,6 +25,8 @@ from dextoolbench.reprocess_official import (
     DEFAULT_VERSION,
     HAMMER,
     HAMMER_CALIBRATION,
+    TRACKING_RUN,
+    TRAJECTORY_RUN,
     read_json,
     write_new_json,
 )
@@ -65,6 +69,7 @@ def check_world_frame(trajectory: dict, camera: dict) -> None:
     if (
         frames.ndim != 1
         or frames.size == 0
+        or not np.issubdtype(frames.dtype, np.integer)
         or frames[0] < 0
         or frames[-1] >= len(world)
         or np.any(np.diff(frames) <= 0)
@@ -73,10 +78,23 @@ def check_world_frame(trajectory: dict, camera: dict) -> None:
     np.testing.assert_array_equal(trajectory["start_pose"], world[0])
     np.testing.assert_array_equal(trajectory["goals"], world[frames])
     timestamps = np.asarray(camera["timestamps_s"])
+    if (
+        timestamps.shape != (len(world),)
+        or not np.isfinite(timestamps).all()
+        or np.any(np.diff(timestamps) <= 0)
+    ):
+        raise ValueError("Expected increasing timestamps for every source frame")
     np.testing.assert_array_equal(trajectory["goal_timestamps_s"], timestamps[frames])
+    first_time = timestamps[frames[0]]
+    count = int(np.floor((timestamps[-1] - first_time) * 3 + 1e-9)) + 1
+    grid = first_time + np.arange(count) / 3
+    nearest = np.abs(timestamps[None, :] - grid[:, None]).argmin(axis=1)
+    np.testing.assert_array_equal(
+        frames, nearest, err_msg="Incorrect 3 Hz source frames"
+    )
     np.testing.assert_allclose(
         trajectory["goal_grid_s"],
-        timestamps[frames[0]] + np.arange(len(frames)) / 3,
+        grid,
         atol=1e-9,
         rtol=0,
     )
@@ -114,11 +132,26 @@ def verify_task(root: Path, work: Path, task: str, track: Path, path: Path) -> d
     source = read_json(source_path)
     source_sha = sha256(source_path)
     official_data = OFFICIAL_DATA / task
-    for name, digest in source["sha256"].items():
-        if sha256(official_data / name) != digest:
-            raise ValueError(f"Official source changed: {task}/{name}")
+    official_poses = official_data / "poses.json"
+    archive = OFFICIAL_ARCHIVES / "dextoolbench/data" / f"{task}.zip"
+    with ZipFile(archive) as zipped:
+        for name, digest in source["sha256"].items():
+            archived = hashlib.sha256(
+                zipped.read(f"{official_data.name}/{name}")
+            ).hexdigest()
+            if archived != digest or sha256(official_data / name) != digest:
+                raise ValueError(
+                    f"Official archive or extracted source changed: {task}/{name}"
+                )
+        reference_bytes = zipped.read(f"{official_data.name}/poses.json")
+        if official_poses.read_bytes() != reference_bytes:
+            raise ValueError(
+                f"Official reference poses differ from archive: {official_poses}"
+            )
 
     poses_path = track / "poses.json"
+    run_path = track / "run.json"
+    run = read_json(run_path)
     camera = read_json(poses_path)
     trajectory = read_json(path)
     asset = reconstruction_source(work)
@@ -128,7 +161,9 @@ def verify_task(root: Path, work: Path, task: str, track: Path, path: Path) -> d
         or source["version"] != work.name
         or camera["inputs"] != inputs
         or trajectory["sources_sha256"] != source_sha
-        or sha256(poses_path) != trajectory["tracking_poses_sha256"]
+        or run["poses_sha256"] != trajectory["tracking_poses_sha256"]
+        or sha256(poses_path) != run["poses_sha256"]
+        or trajectory["tracking_run"] != track.name
         or camera["lost_frames"]
         or len(camera["poses_cam"]) != source["frame_count"]
         or camera["inputs"]["mesh_sha256"] != trajectory["mesh_sha256"]
@@ -167,8 +202,7 @@ def verify_task(root: Path, work: Path, task: str, track: Path, path: Path) -> d
         task, object_urdf=tool, grasp_box=grasp, trajectory_path=path, z_offset=0
     )
     official = resolve_inputs(task, z_offset=0)
-    official_poses = official_data / "poses.json"
-    reference = np.asarray(json.loads(official_poses.read_text()))
+    reference = np.asarray(json.loads(reference_bytes))
     robot = np.asarray(trajectory["poses_robot"])
     if reference.shape != robot.shape:
         raise ValueError(f"Official pose count or format differs: {official_poses}")
@@ -217,9 +251,7 @@ def verify_task(root: Path, work: Path, task: str, track: Path, path: Path) -> d
         "official_collision_parts": len(official.collision_meshes),
         "extrinsic_status": trajectory["calibration"]["extrinsic_status"],
         "files": {
-            "raw_archive": record(
-                OFFICIAL_ARCHIVES / "dextoolbench/data" / f"{task}.zip"
-            ),
+            "raw_archive": record(archive),
             "source_manifest": record(source_path),
             "segmentation": record(work / "demo/masks/segment.json"),
             "reconstruction": record(asset / "reconstruction/reconstruction.json"),
@@ -238,7 +270,7 @@ def verify_task(root: Path, work: Path, task: str, track: Path, path: Path) -> d
                 record(Path(part.path)) for part in evaluation.collision_meshes
             ],
             "grasp_box": record(grasp),
-            "tracking_run": record(track / "run.json"),
+            "tracking_run": record(run_path),
             "tracking": record(poses_path),
             "reprojection": record(track / "reprojection.json"),
             "replay": record(movie),
@@ -266,43 +298,44 @@ def audit(root: Path, tasks: list[str], version: str, versions: dict) -> dict:
         track = (
             work
             / "tracking"
-            / ("fp-03" if task == HAMMER and work.name == "v1" else "fp-01")
+            / ("fp-03" if task == HAMMER and work.name == "v1" else TRACKING_RUN)
         )
-        path = work / "trajectories/world-01.json"
+        path = work / "trajectories" / f"{TRAJECTORY_RUN}.json"
         if not work.exists():
             results[task] = {"status": "not_started"}
             continue
-        if not path.is_file():
-            poses = track / "poses.json"
-            result = {
-                "status": "incomplete",
-                "version": work.name,
-                "published_stages": [
-                    name
-                    for name in (
-                        "demo",
-                        "demo/masks",
-                        "reconstruction",
-                        "orbit",
-                        "mesh",
-                        "mesh_source.json",
-                        "tracking",
-                    )
-                    if (work / name).exists()
-                ],
-            }
-            if poses.is_file():
-                losses = read_json(poses)["lost_frames"]
-                result["tracking_lost_frames"] = len(losses)
-                if losses:
-                    result["first_tracking_loss"] = losses[0]
-                    result["status"] = "failed"
-            results[task] = result
-            continue
         try:
+            if not path.is_file():
+                poses = track / "poses.json"
+                result = {
+                    "status": "incomplete",
+                    "version": work.name,
+                    "published_stages": [
+                        name
+                        for name in (
+                            "demo",
+                            "demo/masks",
+                            "reconstruction",
+                            "orbit",
+                            "mesh",
+                            "mesh_source.json",
+                            "tracking",
+                        )
+                        if (work / name).exists()
+                    ],
+                }
+                if poses.is_file():
+                    losses = read_json(poses)["lost_frames"]
+                    result["tracking_lost_frames"] = len(losses)
+                    if losses:
+                        result["first_tracking_loss"] = losses[0]
+                        result["status"] = "failed"
+                results[task] = result
+                continue
             results[task] = verify_task(root, work, task, track, path)
         except (
             AssertionError,
+            BadZipFile,
             ValueError,
             OSError,
             KeyError,
@@ -337,8 +370,11 @@ def main() -> None:
         parser.error(str(error))
     if not isinstance(versions, dict) or versions.keys() - set(TASKS):
         parser.error("Version map must be an object keyed by known DexToolBench tasks")
-    for name in (args.version, args.publish, *versions.values()):
-        if name is not None and (
+    names = [args.version, *versions.values()]
+    if args.publish is not None:
+        names.append(args.publish)
+    for name in names:
+        if (
             not isinstance(name, str)
             or name in ("", ".", "..")
             or Path(name).name != name

@@ -6,6 +6,15 @@
 
 [官方任务目录](../dextoolbench/metadata.py)列出 6 类、12 件工具实例，每件工具有两个动作。[官方数据审计](../.scratch/simtoolreal-reproduction/evidence/09-official.py)核对样本包与解压件、原始位姿与随仓库发布的目标、视觉与碰撞网格、抓取框尺度及场景。官方帧、掩码、位姿、目标和资产保留原样。B 的工作副本只包含原始 RGB-D 和内参。
 
+从 Stanford 下载 [24 个固定来源](../.scratch/simtoolreal-reproduction/evidence/09-sources.tsv)。下载器会续传已有的部分归档，再校验大小和 CRC。已发布的归档与解压目录原样保留。
+
+```bash
+E=.scratch/simtoolreal-reproduction/evidence
+PY="$HOME/.venvs/isaac3/bin/python"
+PYTHONPATH=. "$PY" "$E/09-fetch.py" --workers 4
+PYTHONPATH=. "$PY" "$E/09-official.py"
+```
+
 [提示点](../dextoolbench/prompts/issue09/)来自每段原始首帧的可见工具。原始首帧文件的 SHA-256 与提示点保存在同一记录。桌面区域以像素记载。预览用的抬起帧是人工选取的示例，实际截取由实测深度和位姿判定。
 
 每段演示重新分割整件工具并独立跟踪。每件工具从其中一段演示重建米制网格、抓取区域和碰撞体。同一件工具的另一段演示可引用这份 B 资产。引用记录固定重建来源、视觉网格、纹理、碰撞体和抓取框的散列。跟踪仍使用当前演示的相机内参、RGB-D 和首帧掩码。通过重投影检查同一资产是否适合两段演示。羊角锤使用 [Issue 04 的 v1 网格](reproduction_mesh.md)。
@@ -31,9 +40,9 @@ ASSET=hammer/claw_hammer/swing_down
 ## 核对与固定版本
 
 ```bash
-scripts/isaac3.sh -m dextoolbench.official_b_release
-scripts/isaac3.sh -m dextoolbench.official_b_release --task hammer/claw_hammer/swing_side
-scripts/isaac3.sh -m dextoolbench.official_b_release --publish b09-v1
+"$HOME/.venvs/isaac3/bin/python" -m dextoolbench.official_b_release
+"$HOME/.venvs/isaac3/bin/python" -m dextoolbench.official_b_release --task hammer/claw_hammer/swing_side
+"$HOME/.venvs/isaac3/bin/python" -m dextoolbench.official_b_release --publish b09-v1
 ```
 
 审计将世界系位姿逆变换到机器人系和相机光学系，核对三系位置、朝向、起点、首个抬升目标、采样时间和回放帧数。用评估入口核对网格、碰撞体、抓取框和目标能作为同一组选用。报告逐任务给出与官方机器人位姿的位置和朝向差、官方与 B 目标数、抓取框尺寸、碰撞体数量、重投影交并比和深度偏差。位置和角度也是两套网格及其局部坐标差异的结果。对称形状的绕轴角差需要结合重投影判断。

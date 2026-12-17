@@ -1,0 +1,8 @@
+{
+  "task": "marker/staples_marker/write_c",
+  "align_to_official": true,
+  "object": [[695, 347, 1], [746, 338, 1]],
+  "table_roi_xyxy_px": [570, 368, 643, 410],
+  "lift_frame": 140,
+  "first_rgb_sha256": "847d21efd30f5db42a3ab245f38adce9f589dea75cbbb6c383c92a4019dd21f1"
+}

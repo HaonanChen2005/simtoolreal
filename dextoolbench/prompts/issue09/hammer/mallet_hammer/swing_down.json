@@ -1,0 +1,8 @@
+{
+  "task": "hammer/mallet_hammer/swing_down",
+  "align_to_official": true,
+  "object": [[643, 348, 1], [760, 321, 1]],
+  "table_roi_xyxy_px": [680, 390, 830, 450],
+  "lift_frame": 150,
+  "first_rgb_sha256": "8c32d5201a5f994dc1c62ed892e416ebd41c90ad0950d68c5b6fd8febd3875f3"
+}

@@ -1,0 +1,8 @@
+{
+  "task": "brush/blue_brush/sweep_forward",
+  "align_to_official": true,
+  "object": [[643, 341, 1], [759, 316, 1]],
+  "table_roi_xyxy_px": [531, 372, 581, 425],
+  "lift_frame": 150,
+  "first_rgb_sha256": "900c33f50e6bc7558391ba6ae36948785b950098077b8f4aed9494030e36a6b0"
+}

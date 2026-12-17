@@ -1,0 +1,9 @@
+{
+  "task": "eraser/handle_eraser/wipe_smile",
+  "align_to_official": true,
+  "object": [[738, 300, 1], [724, 361, 1]],
+  "table_roi_xyxy_px": [561, 375, 642, 422],
+  "lift_frame": 300,
+  "first_rgb_file": "frame_0000.png",
+  "first_rgb_sha256": "0b2a402f2ddf8ef2627433a0334e5a62aaf7755e8c53044bf4d32974c5adf282"
+}

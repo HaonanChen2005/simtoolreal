@@ -1,0 +1,8 @@
+{
+  "task": "spatula/spoon_spatula/flip_over",
+  "align_to_official": true,
+  "object": [[647, 362, 1], [791, 331, 1]],
+  "table_roi_xyxy_px": [734, 378, 854, 428],
+  "lift_frame": 155,
+  "first_rgb_sha256": "fa15f1b59f07baed9c9e1a4bea2e585581ca0107dd1c5f2497a5cbb03f75e3c5"
+}

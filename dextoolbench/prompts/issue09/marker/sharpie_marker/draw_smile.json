@@ -1,0 +1,8 @@
+{
+  "task": "marker/sharpie_marker/draw_smile",
+  "align_to_official": true,
+  "object": [[688, 352, 1], [732, 344, 1]],
+  "table_roi_xyxy_px": [560, 364, 633, 406],
+  "lift_frame": 150,
+  "first_rgb_sha256": "fd964cdcc80813998a0cc40440ea1e51af19d1193fc095bea5785f459b48cb95"
+}

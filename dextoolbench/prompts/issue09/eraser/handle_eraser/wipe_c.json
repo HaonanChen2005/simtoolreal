@@ -1,0 +1,8 @@
+{
+  "task": "eraser/handle_eraser/wipe_c",
+  "align_to_official": true,
+  "object": [[744, 293, 1], [716, 361, 1]],
+  "table_roi_xyxy_px": [555, 376, 650, 417],
+  "lift_frame": 135,
+  "first_rgb_sha256": "f81fb265c90bab3f833ba5aa9e44cb0d3a4eaf7b76d237085d8727c979ae595d"
+}

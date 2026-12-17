@@ -25,6 +25,8 @@ HAMMER = "hammer/claw_hammer/swing_down"
 HAMMER_CALIBRATION = REPO / "dextoolbench/calibration/claw_hammer_swing_down.json"
 PROMPTS = REPO / "dextoolbench/prompts/issue09"
 DEFAULT_VERSION = "b09-v1"
+TRACKING_RUN = "fp-01"
+TRAJECTORY_RUN = "world-01"
 
 
 def read_json(path: Path) -> dict:
@@ -169,7 +171,7 @@ def reprocess(
                 REPO / "scripts/track_poses.sh",
                 *common,
                 "--run",
-                "fp-01",
+                TRACKING_RUN,
                 "--lift-frame",
                 str(prompts["lift_frame"]),
             ],
@@ -184,7 +186,9 @@ def reprocess(
             raise ValueError(f"Different support evidence: {calibration}")
     else:
         write_new_json(calibration, record)
-    print(export_trajectory(work / "tracking/fp-01", calibration, "world-01"))
+    print(
+        export_trajectory(work / "tracking" / TRACKING_RUN, calibration, TRAJECTORY_RUN)
+    )
 
 
 def main() -> None:
