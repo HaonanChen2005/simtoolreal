@@ -119,3 +119,5 @@ python3 -m dextoolbench.local_recordings validate --recording /path/to/reproduct
 - 使用 `task`、`recording_id` 和原件 `manifest.json` 的 SHA-256 标识输入。逐文件散列见 `sha256`，相对路径以录制目录为根。将 `rgb/`、`depth/` 和 `cam_K.txt` 复制到 `C/derived/<类别>/<工具>/<任务>/<版本>/demo/`，再在副本上分割、重建和跟踪。
 - `frame_count`、`first_frame`、`last_frame`、`size_wh`、`K` 和 `depth_unit` 与 B 阶段准备入口语义相同。`timestamps_s` 为相对首个 RGB 采集时刻的实测秒数。它和连续帧号一一对应。`timebase` 还给出实际最大配对时间差与两路最大帧间隔。
 - `calibration` 提供本次安装的矩阵、桌面高度和证据路径。对相机系工具位姿 $T_{CH}$，应用 $T_{WH}=T_{WR}T_{RC}T_{CH}$。Issue 25 可将 `task` 和派生版本的 `sources_sha256` 加入轨迹导出标定副本，并给既有导出器传入零历史偏移。时间采样使用本次 `timestamps_s`。记录首帧、抬起和末帧的回放检查。
+
+详细步骤见[自录演示离线处理与回放](reproduction_c_processing.md)。

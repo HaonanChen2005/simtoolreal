@@ -432,7 +432,16 @@ def test_verified_diagnostic_replay_from_the_visual_models():
     assert sha256(manifest) == before
 
 
-def test_changed_grasp_box_after_tracking_cannot_be_exported(tmp_path):
+@pytest.mark.parametrize(
+    ("change", "error"),
+    [
+        ("grasp", "different inputs"),
+        ("collision", "different inputs"),
+        ("replay", "Replay files changed"),
+        ("review", "artifacts changed"),
+    ],
+)
+def test_modified_assets_or_replay_fail_the_local_release(tmp_path, change, error):
     """Overlay a modified copy in an isolated mount namespace. Keep the run intact."""
     import os
     import shutil
@@ -446,11 +455,22 @@ def test_changed_grasp_box_after_tracking_cannot_be_exported(tmp_path):
     assert raw["capture"]["diagnostic_only"] is True
     work = recording.parents[4] / "derived" / raw["task"] / "diag-v3"
     copy = tmp_path / "diagnostic"
-    shutil.copytree(work, copy, ignore=shutil.ignore_patterns("trajectories"))
-    path = copy / "mesh/grasp_box.json"
-    box = json.loads(path.read_text())
-    box["center_m"] = [0.3, 0.0, 0.0]
-    path.write_text(json.dumps(box))
+    stage = "verify" if change == "review" else "export"
+    ignore = None if change == "review" else shutil.ignore_patterns("trajectories")
+    shutil.copytree(work, copy, ignore=ignore)
+    if change == "grasp":
+        path = copy / "mesh/grasp_box.json"
+        box = json.loads(path.read_text())
+        box["center_m"] = [0.3, 0.0, 0.0]
+        path.write_text(json.dumps(box))
+    elif change == "collision":
+        (
+            copy / "mesh/mesh_handle_frame/mesh_handle_frame_collision/decomp_0.obj"
+        ).write_bytes(b"wrong hull")
+    elif change == "replay":
+        (copy / "tracking/fp-01/reprojection.mp4").write_bytes(b"changed")
+    else:
+        (copy / "trajectories/review_0015.png").write_bytes(b"changed")
     attempt = run(
         [
             "bwrap",
@@ -466,7 +486,7 @@ def test_changed_grasp_box_after_tracking_cannot_be_exported(tmp_path):
             sys.executable,
             "-m",
             "dextoolbench.reprocess_local",
-            "export",
+            stage,
             "--recording",
             str(recording),
             "--version",
@@ -477,8 +497,11 @@ def test_changed_grasp_box_after_tracking_cannot_be_exported(tmp_path):
         check=False,
     )
     assert attempt.returncode == 2, attempt.stderr
-    assert "different inputs" in attempt.stderr
-    assert not (copy / "trajectories").exists()
+    assert error in attempt.stderr
+    if stage == "export":
+        assert not (copy / "trajectories").exists()
+    else:
+        assert (copy / "trajectories/review_0015.png").read_bytes() == b"changed"
 
 
 @pytest.mark.parametrize("camera_track", ["rounded"], indirect=True)
