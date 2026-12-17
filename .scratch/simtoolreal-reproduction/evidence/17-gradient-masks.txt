@@ -1,0 +1,29 @@
+none-initial 96819be702cbc16e1ca54efbfa280ba25728e881c955153e170c0688fc7b882e
+peak MiB critic=4757.809 critic_reserved=5494.0 actor=6968.445 actor_reserved=8604.0
+e04-none 22bb81a52fadcc131080d5ed065d1293c9ea77ccf295d691ceab90b7002e0191
+peak MiB critic=3998.34 critic_reserved=4194.0 actor=5934.851 actor_reserved=7582.0
+sha256 matched 25 samples
+actor_grads 20 matched
+critic_grads 11 matched
+actor_stats 6 matched
+critic_stats 6 matched
+
+dense-initial 0efb0512b8f4c972873f121f25fed97ec29d24bdd49bdfcb67d6801518047d34
+peak MiB critic=4757.807 critic_reserved=5474.0 actor=5779.623 actor_reserved=5924.0
+e04-dense 0810dfc1227fff188772ffd3b8826c300baa11c65febe5a48cc4f80d646118cc
+peak MiB critic=3998.338 critic_reserved=4534.0 actor=3899.901 actor_reserved=4942.0
+sha256 matched 25 samples
+actor_grads 20 matched
+critic_grads 11 matched
+actor_stats 6 matched
+critic_stats 6 matched
+
+gradient-final faa63d6e27822c59b1184729adbd1adbac6603317011e12f37d8eca858c72993
+peak MiB critic=4710.059 critic_reserved=4894.0 actor=5592.954 actor_reserved=6304.0
+e04-sparse a5b35331b7444c85c4023a9728d3b92d95a33113f1067457c48346597d596aa3
+peak MiB critic=3998.34 critic_reserved=4494.0 actor=4606.485 actor_reserved=4702.0
+sha256 matched 25 samples
+actor_grads 20 matched
+critic_grads 11 matched
+actor_stats 6 matched
+critic_stats 6 matched

@@ -1,0 +1,89 @@
+{
+  "agent": "rl_games_sapg_cfg_entry_point",
+  "asset_sha256": "e5464f4f2e4baa18da1490694b184723833d0e17f2d0b707af580a36da618873",
+  "check_only": false,
+  "checkpoint": "/home/daisy/Desktop/simtoolreal-integration/outputs/spec-tickets/17/m6s-20261218-03/verified/epoch-000016-best/m6s-20261218-03/0_m6s_wuji_sapg/nn/0_m6s_wuji_sapg.pth",
+  "checkpoint_load_mode": "resume",
+  "checkpoint_sha256": "b071e0eeed1443c50acfb1add259ba0ca50419d53620c7a72ba5e8439f2deae8",
+  "checkpoints": [
+    "0_m6s_wuji_sapg/best/model.pth",
+    "0_m6s_wuji_sapg/last/model.pth",
+    "0_m6s_wuji_sapg/nn/0_m6s_wuji_sapg.pth",
+    "0_m6s_wuji_sapg/recovery/model.pth",
+    "verified/epoch-000022-best/m6s-20261218-04/0_m6s_wuji_sapg/nn/0_m6s_wuji_sapg.pth",
+    "verified/epoch-000200-last/m6s-20261218-04/0_m6s_wuji_sapg/last/model.pth"
+  ],
+  "commit": "1301e4f5b1af2faca7ee0a4b08098fbe4a575e18",
+  "config_sha256": "4545956c06711f7c2268a2260eaa2a0f26c09dcf1df3c7776dcedfb4fd4732f8",
+  "console_sha256": "096e5c2d82d91a9ccf248649126c1f7832a5d2229d2d13ad2e07d048a0629b88",
+  "experiment": "0_m6s_wuji_sapg",
+  "file_records": 0,
+  "finished": "2026-12-18T03:22:48.807871",
+  "history_records": 15052,
+  "memory_events": {
+    "high": "0",
+    "low": "0",
+    "max": "0",
+    "oom": "0",
+    "oom_group_kill": "0",
+    "oom_kill": "0"
+  },
+  "memory_max_bytes": 47947689984,
+  "memory_peak_bytes": 46654144512,
+  "model_sha256": "802c3f8d6d62691991dd003db145e6596c2772eb2351ccc2bad1d964fc5124e2",
+  "project": "simtoolreal",
+  "record_sha256": "797deea7f27601813067bd34b71a598cb3095f45f653bf175347d7085526f4ee",
+  "resources_sha256": "cf7551f346208180cea5f191851c05e31a5c2525b5aaab208a922b737a844363",
+  "returncode": 0,
+  "run_id": "m6s-20261218-04",
+  "sample_extrema": {
+    "available_kib": [
+      6175420,
+      "2026-12-18T03:18:01.358296"
+    ],
+    "cgroup_bytes": [
+      46619295744,
+      "2026-12-18T03:21:17.020574"
+    ],
+    "gpu_free_mib": [
+      76,
+      "2026-12-18T03:19:40.198134"
+    ],
+    "gpu_process_mib": [
+      21928,
+      "2026-12-18T03:19:40.198134"
+    ],
+    "gpu_used_mib": [
+      24016,
+      "2026-12-18T03:19:40.198134"
+    ],
+    "gpu_util_percent": [
+      100,
+      "2026-12-18T02:59:32.396089"
+    ],
+    "rss_kib": [
+      45991548,
+      "2026-12-18T03:21:17.020574"
+    ]
+  },
+  "samples": 1730,
+  "sdk_exit": 0,
+  "started": "2026-12-18T02:52:49.695809",
+  "stats_records": 119,
+  "task": "Isaacsimenvs-SimToolReal-M6S-Direct-v0",
+  "tensorboard_files": [
+    "0_m6s_wuji_sapg/summaries/events.out.tfevents.1797533964.daisy-System-Product-Name"
+  ],
+  "tracking_matched": true,
+  "versions": {
+    "isaaclab": "28.0.0",
+    "isaacsim": "6.2.0.0",
+    "numpy": "2.3.1",
+    "python": "3.12.14",
+    "torch": "2.11.0+cu130",
+    "wandb": "0.26.1"
+  },
+  "wandb_dir": "wandb/offline-run-20261218_025251-m6s-20261218-04",
+  "wandb_mode": "offline",
+  "wandb_url": null
+}
