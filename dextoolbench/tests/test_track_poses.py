@@ -1,0 +1,368 @@
+"""Public boundaries of the offline camera-frame tracking pipeline."""
+
+from __future__ import annotations
+
+import json
+
+import numpy as np
+import pytest
+from PIL import Image
+
+from dextoolbench.prepare_sources import prepare_demo
+
+
+@pytest.fixture
+def work(tmp_path):
+    task = "hammer/claw_hammer/swing_down"
+    raw = tmp_path / "official" / task
+    for stream in ("rgb", "depth"):
+        (raw / stream).mkdir(parents=True)
+    (raw / "cam_K.txt").write_text("50 0 3\n0 50 2\n0 0 1\n")
+    for i in range(3):
+        name = f"frame_{i:04d}.png"
+        Image.new("RGB", (6, 4), (42, 0, i)).save(raw / "rgb" / name)
+        Image.fromarray(np.full((4, 6), 875 + i, dtype=np.uint16)).save(
+            raw / "depth" / name
+        )
+    return prepare_demo(tmp_path / "official", tmp_path / "work", task, "v1")
+
+
+def test_changed_depth_is_rejected_before_tracking(work):
+    from dextoolbench.track_poses import tracking_inputs
+
+    Image.new("I;16", (6, 4), 1234).save(work / "demo/depth/frame_0001.png")
+    with pytest.raises(ValueError, match="frame_0001"):
+        tracking_inputs(work)
+
+
+@pytest.mark.parametrize("field", ["version", "depth_unit", "task", "K", "output"])
+def test_different_source_version_or_units_cannot_be_published(work, field):
+    from dextoolbench.track_poses import tracking_inputs
+
+    path = work / "sources.json"
+    record = json.loads(path.read_text())
+    record[field] = "different"
+    path.write_text(json.dumps(record))
+    with pytest.raises(ValueError, match=field):
+        tracking_inputs(work)
+
+
+@pytest.fixture
+def reconstructed(work):
+    trimesh = pytest.importorskip("trimesh")
+    from trimesh.visual import TextureVisuals
+
+    from dextoolbench.prepare_sources import sha256
+    from dextoolbench.reconstruct_mesh import REVISIONS, SAM2, SAM2_SHA256
+
+    demo = work / "demo"
+    masks = demo / "masks"
+    masks.mkdir()
+    for png in (demo / "rgb").glob("*.png"):
+        Image.new("L", (6, 4), 255).save(masks / png.name)
+    segment = masks / "segment.json"
+    segment.write_text(
+        json.dumps(
+            {
+                "frame": "frame_0000",
+                "commit": REVISIONS[SAM2],
+                "checkpoint_sha256": SAM2_SHA256,
+                "size_wh": [6, 4],
+                "sha256": {p.name: sha256(p) for p in masks.glob("*.png")},
+            }
+        )
+    )
+    raw = work / "reconstruction/mesh/mesh.obj"
+    obj = work / "mesh/mesh_handle_frame/mesh_handle_frame.obj"
+    mesh = trimesh.creation.box(extents=[0.12, 0.08, 0.05])
+    mesh.visual = TextureVisuals(
+        uv=np.zeros((8, 2)), image=Image.new("RGB", (4, 4), "red")
+    )
+    for target in (raw, obj):
+        target.parent.mkdir(parents=True)
+        mesh.export(target)
+    (work / "reconstruction/reconstruction.json").write_text(
+        json.dumps(
+            {
+                "frame": "frame_0000",
+                "depth_unit": "mm",
+                "mesh_sha256": sha256(raw),
+                "K_px": np.loadtxt(demo / "cam_K.txt").tolist(),
+                "segmentation_sha256": sha256(segment),
+            }
+        )
+    )
+    (work / "mesh/grasp_box.json").write_text(
+        json.dumps(
+            {
+                "frame": "H",
+                "mesh_sha256": sha256(obj),
+                "T_W_H": np.eye(4).tolist(),
+                "head_center_W_m": [0.04, 0, 0],
+                "reference_urdf": "claw_hammer_decomposed.urdf",
+            }
+        )
+    )
+    return work
+
+
+def test_camera_tracking_identifies_the_complete_handle_frame_mesh(reconstructed):
+    from dextoolbench.prepare_sources import sha256
+    from dextoolbench.track_poses import tracking_inputs
+
+    data = tracking_inputs(reconstructed)
+    assert data["frame_count"] == 3 and data["depth_unit"] == "mm"
+    assert data["tool_frame"] == "H"
+    assert data["mesh_sha256"] == sha256(
+        reconstructed / "mesh/mesh_handle_frame/mesh_handle_frame.obj"
+    )
+    assert data["initial_mask_sha256"] == sha256(
+        reconstructed / "demo/masks/frame_0000.png"
+    )
+
+
+@pytest.mark.parametrize(
+    ("relative", "key", "wrong"),
+    [
+        ("demo/masks/segment.json", "frame", "frame_0001"),
+        ("reconstruction/reconstruction.json", "segmentation_sha256", "other-mask"),
+        ("reconstruction/reconstruction.json", "K_px", np.eye(3).tolist()),
+        ("reconstruction/reconstruction.json", "depth_unit", "m"),
+        ("mesh/grasp_box.json", "mesh_sha256", "other-mesh"),
+        ("mesh/grasp_box.json", "frame", "H0"),
+        ("mesh/grasp_box.json", "head_center_W_m", [-0.04, 0, 0]),
+        ("mesh/grasp_box.json", "reference_urdf", "mallet_hammer_decomposed.urdf"),
+    ],
+)
+def test_registration_rejects_inconsistent_exports(reconstructed, relative, key, wrong):
+    from dextoolbench.track_poses import tracking_inputs
+
+    path = reconstructed / relative
+    data = json.loads(path.read_text())
+    data[key] = wrong
+    path.write_text(json.dumps(data))
+    with pytest.raises(ValueError, match=path.name):
+        tracking_inputs(reconstructed)
+
+
+@pytest.mark.parametrize("name", ["other_mesh", "other_texture", "shift", "mirrored"])
+def test_tool_must_be_the_same_textured_rigid_reconstruction(reconstructed, name):
+    from dextoolbench.prepare_sources import sha256
+    from dextoolbench.track_poses import tracking_inputs
+
+    folder = reconstructed / "mesh"
+    obj = folder / "mesh_handle_frame/mesh_handle_frame.obj"
+    grasp = folder / "grasp_box.json"
+    box = json.loads(grasp.read_text())
+    if name == "other_mesh":
+        obj.write_text(obj.read_text().replace("0.06000000", "0.16000000"))
+        box["mesh_sha256"] = sha256(obj)
+    elif name == "other_texture":
+        Image.new("RGB", (4, 4), "blue").save(obj.with_name("material_0.png"))
+    elif name == "shift":
+        box["T_W_H"][2][3] = 0.02
+    else:
+        box["T_W_H"][1][1] = -1
+    grasp.write_text(json.dumps(box))
+    with pytest.raises(ValueError, match="mesh|texture|rigid"):
+        tracking_inputs(reconstructed)
+
+
+class DepthTracker:
+    """FoundationPose boundary with a known 90 degree rotation about optical +Z."""
+
+    pose_last: np.ndarray | None = np.eye(4)
+
+    def register(self, *, K, rgb, depth, ob_mask, iteration):
+        return self.track_one(K=K, rgb=rgb, depth=depth * ob_mask, iteration=iteration)
+
+    def track_one(self, *, K, rgb, depth, iteration):
+        T = np.eye(4)
+        T[:2, :2] = [[0, -1], [1, 0]]
+        T[:3, 3] = [rgb[0, 0, 0] / 1000.0, rgb[0, 0, 2] / 1000.0, depth[0, 0]]
+        return T
+
+
+def test_camera_poses_are_metric_xyzw_at_original_frame_times(reconstructed):
+    from dextoolbench.track_poses import track_frames
+
+    result = track_frames(reconstructed / "demo", DepthTracker(), fps=30)
+    assert result["timebase"] == {"source": "nominal_fps", "fps": 30}
+    assert result["timestamps_s"] == pytest.approx([0, 1 / 30, 2 / 30])
+    assert result["poses_cam"][0] == pytest.approx(
+        [0.042, 0, 0.875, 0, 0, 0.707107, 0.707107]
+    )
+    assert result["poses_cam"][2] == pytest.approx(
+        [0.042, 0.002, 0.877, 0, 0, 0.707107, 0.707107]
+    )
+    assert result["lost_frames"] == []
+    assert "poses_robot" not in result
+
+
+@pytest.mark.parametrize(
+    "bad", [None, np.full((4, 4), np.nan), np.diag([-1, 1, 1, 1]), np.eye(4)]
+)
+def test_lost_tracking_keeps_the_frame_and_never_substitutes_a_pose(reconstructed, bad):
+    from dextoolbench.track_poses import track_frames
+
+    demo = reconstructed / "demo"
+    (demo / "poses.json").write_text(json.dumps([[10, 20, 30, 0, 0, 0, 1]] * 3))
+
+    class Lost(DepthTracker):
+        def track_one(self, *, rgb, **kwargs):
+            if rgb[0, 0, 2] == 1:
+                return bad
+            return super().track_one(rgb=rgb, **kwargs)
+
+    result = track_frames(demo, Lost(), fps=25)
+    assert result["timestamps_s"] == pytest.approx([0, 0.04, 0.08])
+    assert result["poses_cam"][1] is None
+    assert result["lost_frames"][0]["frame"] == 1
+    assert result["lost_frames"][0]["reason"]
+    assert all(p is None or p[0] != 10 for p in result["poses_cam"])
+    json.dumps(result, allow_nan=False)
+
+
+@pytest.mark.parametrize("fps", [0, -1, float("inf"), float("nan")])
+def test_invalid_nominal_timebase_is_rejected(reconstructed, fps):
+    from dextoolbench.track_poses import track_frames
+
+    with pytest.raises(ValueError, match="fps"):
+        track_frames(reconstructed / "demo", DepthTracker(), fps=fps)
+
+
+@pytest.mark.parametrize("kind", ["empty", "no_support", "uninitialized"])
+def test_guessed_translation_is_not_a_valid_registration(reconstructed, kind):
+    from dextoolbench.track_poses import track_frames
+
+    demo = reconstructed / "demo"
+    tracker = DepthTracker()
+    if kind == "empty":
+        Image.new("L", (6, 4)).save(demo / "masks/frame_0000.png")
+    if kind == "no_support":
+        Image.new("I;16", (6, 4)).save(demo / "depth/frame_0000.png")
+    if kind == "uninitialized":
+        # The upstream estimator can return a translation without a tracking state.
+        tracker.pose_last = None
+    result = track_frames(demo, tracker, fps=30)
+    assert result["poses_cam"] == [None, None, None]
+    assert result["lost_frames"][0] == {"frame": 0, "reason": "registration_failed"}
+    assert result["lost_frames"][2] == {"frame": 2, "reason": "no_tracking_state"}
+
+
+def test_reprojection_uses_the_first_visible_surface_and_valid_mask_depth_only(
+    reconstructed,
+):
+    pytest.importorskip("open3d")
+    from dextoolbench.pose_review import CameraView
+
+    # The camera looks straight at the front face, 25 mm ahead of the origin.
+    camera = CameraView(
+        reconstructed / "mesh/mesh_handle_frame/mesh_handle_frame.obj",
+        np.loadtxt(reconstructed / "demo/cam_K.txt"),
+        (4, 6),
+    )
+    mask = np.ones((4, 6), bool)
+    mask[:, 0] = False
+    depth = np.full((4, 6), 0.870)
+    depth[0, 1] = 0
+    rendered, measurements = camera.compare([0, 0, 0.9, 0, 0, 0, 1], depth, mask)
+    assert np.allclose(rendered, 0.875)
+    assert measurements["overlap_pixels"] == 19
+    assert measurements["iou"] == pytest.approx(5 / 6)
+    assert measurements["median_abs_z_mm"] == pytest.approx(5, abs=0.001)
+    assert measurements["p95_abs_z_mm"] == pytest.approx(5, abs=0.001)
+
+
+@pytest.mark.parametrize(
+    ("x", "z", "reason"),
+    [
+        (2, 0.875, "no_mask_overlap"),
+        (0, 0, "insufficient_depth"),
+        (0, 2, "inconsistent_depth"),
+    ],
+)
+def test_valid_matrix_can_still_lose_the_tool(reconstructed, x, z, reason):
+    pytest.importorskip("open3d")
+    from dextoolbench.pose_review import CameraView
+
+    camera = CameraView(
+        reconstructed / "mesh/mesh_handle_frame/mesh_handle_frame.obj",
+        np.loadtxt(reconstructed / "demo/cam_K.txt"),
+        (4, 6),
+    )
+    _, measurements = camera.compare(
+        [x, 0, 0.9, 0, 0, 0, 1], np.full((4, 6), z), np.ones((4, 6), bool)
+    )
+    assert measurements["loss"] == reason
+    json.dumps(measurements, allow_nan=False)
+
+
+def test_replay_keeps_time_and_marks_an_offscreen_prediction(reconstructed, tmp_path):
+    pytest.importorskip("open3d")
+    from dextoolbench.pose_review import replay
+
+    data = {
+        "timebase": {"source": "nominal_fps", "fps": 30},
+        "timestamps_s": [0, 1 / 30, 2 / 30],
+        "poses_cam": [[x, 0, 0.9, 0, 0, 0, 1] for x in (0, 2, 0)],
+        "lost_frames": [],
+    }
+    out = tmp_path / "replay"
+    out.mkdir()
+    summary = replay(reconstructed, data, out, lift_frame=1)
+    assert summary["lost_frames"] == [{"frame": 1, "reason": "no_mask_overlap"}]
+    assert summary["poses_cam"][1] is None
+    assert summary["poses_cam"][2] == [0, 0, 0.9, 0, 0, 0, 1]
+    assert summary["timestamps_s"][1] == pytest.approx(1 / 30)
+    checks = json.loads((out / "reprojection.json").read_text())
+    assert checks[0]["median_abs_z_mm"] == pytest.approx(0, abs=0.001)
+    assert checks[1]["loss"] == "no_mask_overlap"
+    assert (out / "reprojection.mp4").stat().st_size > 0
+    assert {p.name for p in out.glob("*.png")} == {
+        f"frame_{i:04d}.png" for i in range(3)
+    }
+
+
+@pytest.mark.parametrize(
+    "fault", ["link", "existing", "traversal", "missing_frame", "wrong_lift"]
+)
+def test_tracking_never_overwrites_inputs_or_publishes_partial_data(
+    reconstructed, tmp_path, fault
+):
+    from dextoolbench.track_poses import run_tracking
+
+    work = reconstructed
+    target = work / "tracking/first"
+    run = "first"
+    lift = 1
+    if fault == "existing":
+        target.mkdir(parents=True)
+        (target / "poses.json").write_text("existing")
+    elif fault == "link":
+        (work / "tracking").symlink_to(tmp_path / "official", target_is_directory=True)
+    elif fault == "traversal":
+        run = "../../demo"
+    elif fault == "missing_frame":
+        (work / "demo/depth/frame_0001.png").unlink()
+    else:
+        lift = 4
+    with pytest.raises((ValueError, FileExistsError)):
+        run_tracking(work, run=run, lift_frame=lift, fps=30, foundationpose=tmp_path)
+    if fault == "existing":
+        assert (target / "poses.json").read_text() == "existing"
+    else:
+        assert not target.exists()
+    assert not list((tmp_path / "official").rglob("poses.json"))
+
+
+@pytest.mark.parametrize("stream", ["masks", "depth", "rgb"])
+def test_linked_original_cannot_become_a_tracking_input(reconstructed, stream):
+    from dextoolbench.track_poses import tracking_inputs
+
+    path = reconstructed / "demo" / stream / "frame_0000.png"
+    elsewhere = reconstructed.parent / "outside.png"
+    path.rename(elsewhere)
+    path.symlink_to(elsewhere)
+    with pytest.raises(ValueError, match="Linked"):
+        tracking_inputs(reconstructed)

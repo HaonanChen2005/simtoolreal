@@ -1,0 +1,72 @@
+B v1 495 aligned RGB-D, masks, timestamps and xyz+xyzw camera poses. Loss flags: 0
+Timebase {'source': 'nominal_fps', 'fps': 30.0} first/last (s) 0.0 16.466666666666665
+Source hashes and input identity {
+  "frame_count": 495,
+  "first_frame": "frame_0000",
+  "last_frame": "frame_0494",
+  "size_wh": [
+    960,
+    540
+  ],
+  "depth_unit": "mm",
+  "K": [
+    [
+      693.6513671875,
+      0.0,
+      480.1080322265625
+    ],
+    [
+      0.0,
+      693.6513671875,
+      282.767578125
+    ],
+    [
+      0.0,
+      0.0,
+      1.0
+    ]
+  ],
+  "task": "hammer/claw_hammer/swing_down",
+  "version": "v1",
+  "output": "/home/daisy/Desktop/simtoolreal/outputs/reproduction/B/derived/hammer/claw_hammer/swing_down/v1",
+  "sources_sha256": "5ff1fefeeb9c063ad0c24ee193d9007bedd37ecbe0cccc9458777d8c3b1c08b7",
+  "tool_frame": "H",
+  "mesh_sha256": "b020a2df3350694017bdfdc9af767b57ed64f8d86bf27da610d46c1f52ad8feb",
+  "material_sha256": {
+    "material.mtl": "ca4deadbb314a7d180f552345fc0411e5becebcbb61fac04171a2f364eb9f396",
+    "material_0.png": "8fb8edf42671529d56933392214702e05b4916fb35a8de2f3721b5a54a39dc1d"
+  },
+  "segmentation_sha256": "5fe971c42cef7e001277b94acf6ae37c2c4a9572ab8d3bbf59e0a92eeb5f9673",
+  "initial_mask_sha256": "7d5fb06045d10ced8181e5f2feed68a3bf1317e600c440c353836ba920320d30"
+}
+FoundationPose {
+  "commit": "75d331c71e5e2f94825a4eb4ecd5733be5a6d390",
+  "weights_sha256": {
+    "2023-10-28-18-33-37/config.yml": "28a6ba94a33230ee5fc3c51939486281578b0972542bd9e38ca6123e75605686",
+    "2023-10-28-18-33-37/model_best.pth": "774700586ddc435d408fc01c9809c43e151232936369dfbea0f0f964ba471d60",
+    "2024-01-11-20-02-45/config.yml": "a79db4de3b95885dd5ae86833b37b8698a75dad81e87d1086cd50b2fcd8dda3f",
+    "2024-01-11-20-02-45/model_best.pth": "81924d384bf5c26c646ee4783104982ae3d1e049c181c36641b6a7aeae494c26"
+  },
+  "seed": 0,
+  "register_iterations": 5,
+  "track_iterations": 2
+}
+0e38a8f955b03edfcaac0b47efaa52b3ebeacbf3606f0a40648951814c00ff85 frame_0000.png
+8cb3ad7696440beaf7d46314d719b320e8be32817242a6bf02142f46291d0533 frame_0140.png
+04621aa5596a30ae336553b89c4ec43de74f9d74ad27c0c0c113f4cbbf22b53f frame_0494.png
+bb2e19074507b2059e2afb00bf739de4bc6b028338e76bce003dbabc1d452a75 poses.json
+ccd724e4015816ca85e43f1af66ddf3426178a8f8a432188039df8eb719c73d8 reprojection.json
+864b6a89288199f4aaf93c29c97e6f6cb63651eb57dcd26ec7296eeef933e52b reprojection.mp4
+Decoded {'codec_name': 'h264', 'width': 960, 'height': 540, 'avg_frame_rate': '30/1', 'duration': '16.500000', 'nb_read_frames': '495'}
+iou min / median / max [0.37709794 0.52934295 0.82900714]
+overlap_pixels min / median / max [1212. 2181. 2555.]
+median_abs_z_mm min / median / max [ 2.28598738  5.08151078 12.72262287]
+p95_abs_z_mm min / median / max [ 14.22667847  26.24518509 602.34806883]
+04 visible surface IoU, median |dz| mm 0.746011486917677 2.8113889694214023
+05 minus 04 in C (mm) [ 9.90967798  0.25962543 -7.43617859] norm mm 12.392169911430107 rotation deg 4.798574695208495
+0000  IoU=0.758979  overlap=2409  median |dz|=7.4142 mm  signed median=-4.8394 mm  P95=14.2267 mm  |dz|>100 mm=0 (within 3 px of SAM boundary=0)
+0140  IoU=0.498389  overlap=1328  median |dz|=5.8644 mm  signed median=-0.0889 mm  P95=25.1076 mm  |dz|>100 mm=18 (within 3 px of SAM boundary=18)
+0494  IoU=0.525040  overlap=2186  median |dz|=3.6648 mm  signed median=-1.7290 mm  P95=294.8162 mm  |dz|>100 mm=233 (within 3 px of SAM boundary=98)
+0432  IoU=0.377098  overlap=1506  median |dz|=3.3991 mm  signed median=1.1239 mm  P95=30.2331 mm  |dz|>100 mm=50 (within 3 px of SAM boundary=48)
+0064  IoU=0.764667  overlap=2333  median |dz|=12.7226 mm  signed median=-10.4647 mm  P95=17.7641 mm  |dz|>100 mm=0 (within 3 px of SAM boundary=0)
+0439  IoU=0.393701  overlap=1460  median |dz|=3.4604 mm  signed median=0.0886 mm  P95=602.3481 mm  |dz|>100 mm=105 (within 3 px of SAM boundary=104)

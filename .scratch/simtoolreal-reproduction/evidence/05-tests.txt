@@ -1,0 +1,35 @@
+Issue 05 / offline camera tracking / B hammer/claw_hammer/swing_down v1
+Python 3.11, local vision environment with test-only dependencies
+............................................                             [100%]
+44 passed in 1.63s
+Python 3.12, local Isaac environment with test-only dependencies
+............................................                             [100%]
+44 passed in 1.59s
+ty (tracker, replay, regression tests, independent audit)
+All checks passed!
+All checks passed!
+4 files already formatted
+Runs executed locally
+scripts/track_poses.sh --version v1 --run fp-01 --lift-frame 140 --fps 30
+Verified 495 RGB-D frames and H mesh b020a2df3350694017bdfdc9af767b57ed64f8d86bf27da610d46c1f52ad8feb
+Reprojecting 495 camera poses
+Lost frames: 0
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:43.33
+	Exit status: 0
+scripts/track_poses.sh --run fp-02
+Verified 495 RGB-D frames and H mesh b020a2df3350694017bdfdc9af767b57ed64f8d86bf27da610d46c1f52ad8feb
+Reprojecting 495 camera poses
+Lost frames: 0
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:38.21
+	Exit status: 0
+Two complete runs: all six files byte-identical.
+Attempt to reuse the first output directory: nonzero exit
+track_poses.py: error: Existing or linked tracking output: /home/daisy/Desktop/simtoolreal/outputs/reproduction/B/derived/hammer/claw_hammer/swing_down/v1/tracking/fp-01
+Pre-run SHA-256 checks (v1 through Issue 04, official sample, trajectories, tool URDF trees and policy):
+4798
+15b9af5e0dfa084e50cb473aa31c8f4bbed83bcd8a9c0edecb508963ce0bf576
+Unchanged dependency snapshots (uv pip freeze)
+30af8179869b108ee3160910cb243303ae70a3b1a0829484cf14826c97880250  before-packages.txt
+8345d43a1da69801f66871e472fe7f454ebd4bf320ea371ac662c62a8b67757a  before-sam3d.txt
+30af8179869b108ee3160910cb243303ae70a3b1a0829484cf14826c97880250  after-packages.txt
+8345d43a1da69801f66871e472fe7f454ebd4bf320ea371ac662c62a8b67757a  after-sam3d.txt

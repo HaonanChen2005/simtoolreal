@@ -1,0 +1,303 @@
+"""Track an independently reconstructed tool in the original optical frame."""
+
+from __future__ import annotations
+
+import argparse
+import json
+import logging
+import subprocess
+import sys
+from pathlib import Path
+from tempfile import TemporaryDirectory
+
+import numpy as np
+from PIL import Image
+from scipy.spatial.transform import Rotation
+
+from dextoolbench.data_paths import REPO, WORK_ROOT, check_output
+from dextoolbench.mesh_geometry import transform
+from dextoolbench.prepare_sources import TASKS, inspect_demo, sha256
+from dextoolbench.reconstruct_mesh import verify_object
+
+MESH = Path("mesh/mesh_handle_frame/mesh_handle_frame.obj")
+DEFAULT_TASK = "hammer/claw_hammer/swing_down"
+REVISION = "75d331c71e5e2f94825a4eb4ecd5733be5a6d390"
+WEIGHTS = {
+    "2023-10-28-18-33-37/config.yml": "28a6ba94a33230ee5fc3c51939486281578b0972542bd9e38ca6123e75605686",
+    "2023-10-28-18-33-37/model_best.pth": "774700586ddc435d408fc01c9809c43e151232936369dfbea0f0f964ba471d60",
+    "2024-01-11-20-02-45/config.yml": "a79db4de3b95885dd5ae86833b37b8698a75dad81e87d1086cd50b2fcd8dda3f",
+    "2024-01-11-20-02-45/model_best.pth": "81924d384bf5c26c646ee4783104982ae3d1e049c181c36641b6a7aeae494c26",
+}
+
+
+def _rigid(T: np.ndarray) -> bool:
+    R = T[:3, :3] if T.shape == (4, 4) else None
+    return bool(
+        R is not None
+        and np.isfinite(T).all()
+        and np.allclose(T[3], [0, 0, 0, 1], atol=1e-6)
+        and np.allclose(R.T @ R, np.eye(3), atol=1e-4)
+        and np.linalg.det(R) > 0
+    )
+
+
+def _verify_mesh(work: Path, T_W_H: np.ndarray) -> dict:
+    import trimesh
+
+    original = work / "reconstruction/mesh"
+    full = work / MESH
+    materials = {}
+    for name in ("material.mtl", "material_0.png"):
+        materials[name] = sha256(full.with_name(name))
+        if materials[name] != sha256(original / name):
+            raise ValueError(f"Different mesh texture: {full.with_name(name)}")
+    # The export transforms vertices in place. Topology and UVs must be identical.
+    raw = trimesh.load_mesh(original / "mesh.obj", process=False)
+    mesh = trimesh.load_mesh(full, process=False)
+    if (
+        not _rigid(T_W_H)
+        or not np.array_equal(raw.faces, mesh.faces)
+        or not np.array_equal(raw.visual.uv, mesh.visual.uv)
+        or raw.vertices.shape != mesh.vertices.shape
+        or not np.allclose(
+            raw.vertices, transform(T_W_H, mesh.vertices), atol=1e-6, rtol=0
+        )
+    ):
+        raise ValueError(f"Expected full rigid mesh from this reconstruction: {full}")
+    return materials
+
+
+def tracking_inputs(work: Path) -> dict:
+    """Verify the working frames against the manifest without reading reference poses."""
+    for folder in ("demo", "mesh", "reconstruction"):
+        root = work / folder
+        for path in (root, *root.rglob("*")):
+            if path.is_symlink() or (path.is_file() and path.stat().st_nlink > 1):
+                raise ValueError(f"Linked tracking input: {path}")
+    sources = json.loads((work / "sources.json").read_text())
+    raw = inspect_demo(work / "demo")
+    for name, digest in raw["sha256"].items():
+        if sources["sha256"].get(name) != digest:
+            raise ValueError(f"Changed tracking input: {work / 'demo' / name}")
+    task = "/".join(work.parts[-4:-1])
+    if task not in TASKS:
+        raise ValueError(f"Unknown task: {task}")
+    raw.update(task=task, version=work.name, output=str(work.resolve()))
+    del raw["source"]
+    for key, value in raw.items():
+        if sources.get(key) != value:
+            raise ValueError(f"Inconsistent {key} in {work / 'sources.json'}")
+    del raw["sha256"]
+    masks = verify_object(work / "demo")
+    segment = work / "demo/masks/segment.json"
+    if masks["frame"] != raw["first_frame"] or masks["size_wh"] != raw["size_wh"]:
+        raise ValueError(f"First mask frame or size differs: {segment}")
+    reconstruction = work / "reconstruction/reconstruction.json"
+    model = json.loads(reconstruction.read_text())
+    for key, expected in {
+        "frame": raw["first_frame"],
+        "depth_unit": raw["depth_unit"],
+        "K_px": raw["K"],
+        "segmentation_sha256": sha256(segment),
+        "mesh_sha256": sha256(work / "reconstruction/mesh/mesh.obj"),
+    }.items():
+        if model.get(key) != expected:
+            raise ValueError(f"Inconsistent {key} in {reconstruction}")
+
+    grasp = work / "mesh/grasp_box.json"
+    box = json.loads(grasp.read_text())
+    T_W_H = np.asarray(box["T_W_H"])
+    head = np.asarray(box["head_center_W_m"]) - T_W_H[:3, 3]
+    if (
+        box["frame"] != "H"
+        or box["mesh_sha256"] != sha256(work / MESH)
+        or not (head @ T_W_H[:3, 0] > 0)
+        or box.get("reference_urdf") != f"{work.parts[-3]}_decomposed.urdf"
+    ):
+        raise ValueError(f"Mesh or tool frame differs from {grasp}")
+    return {
+        **raw,
+        "sources_sha256": sha256(work / "sources.json"),
+        "tool_frame": box["frame"],
+        "mesh_sha256": box["mesh_sha256"],
+        "material_sha256": _verify_mesh(work, T_W_H),
+        "segmentation_sha256": model["segmentation_sha256"],
+        "initial_mask_sha256": masks["sha256"]["frame_0000.png"],
+    }
+
+
+def track_frames(demo: Path, estimator, *, fps: float) -> dict:
+    """Register once with the B mask. Subsequent predictions use only RGB-D and K."""
+    if not np.isfinite(fps) or fps <= 0:
+        raise ValueError("Expected a positive finite nominal fps")
+    K = np.loadtxt(demo / "cam_K.txt")
+    poses: list[list[float] | None] = []
+    losses = []
+    for i, path in enumerate(sorted((demo / "rgb").glob("*.png"))):
+        if losses:
+            # A bad recurrent state is not a valid seed for the next image.
+            poses.append(None)
+            losses.append({"frame": i, "reason": "no_tracking_state"})
+            continue
+        with Image.open(path) as image:
+            rgb = np.array(image.convert("RGB"))
+        with Image.open(demo / "depth" / path.name) as image:
+            depth = np.asarray(image) / 1000.0
+        if i == 0:
+            with Image.open(demo / "masks" / path.name) as image:
+                mask = np.asarray(image.convert("L")) > 0
+            T = None
+            if np.count_nonzero(mask & (depth > 0)) >= 4:
+                T = estimator.register(
+                    K=K, rgb=rgb, depth=depth, ob_mask=mask, iteration=5
+                )
+            # With fewer than four valid pixels after depth filtering the
+            # upstream register() returns a guess but leaves pose_last unset.
+            if T is None or estimator.pose_last is None:
+                losses.append({"frame": i, "reason": "registration_failed"})
+                poses.append(None)
+                continue
+        else:
+            T = estimator.track_one(K=K, rgb=rgb, depth=depth, iteration=2)
+        if T is None or not _rigid(T) or T[2, 3] <= 0:
+            losses.append({"frame": i, "reason": "invalid_camera_pose"})
+            poses.append(None)
+            continue
+        quat = Rotation.from_matrix(T[:3, :3]).as_quat()
+        poses.append(T[:3, 3].tolist() + quat.tolist())
+    return {
+        "timebase": {"source": "nominal_fps", "fps": fps},
+        "timestamps_s": [i / fps for i in range(len(poses))],
+        "poses_cam": poses,
+        "lost_frames": losses,
+    }
+
+
+def _estimator(repo: Path, mesh_path: Path, scratch: Path):
+    """Load the verified offline branch, without its GUI or calibration code."""
+    revision = subprocess.check_output(
+        ["git", "rev-parse", "HEAD"], cwd=repo, text=True
+    ).strip()
+    if (
+        revision != REVISION
+        or subprocess.run(
+            ["git", "diff", "--quiet", "HEAD", "--"], cwd=repo, check=False
+        ).returncode
+    ):
+        raise ValueError(f"Expected unmodified FoundationPose {REVISION} in {repo}")
+    for name, digest in WEIGHTS.items():
+        path = repo / "weights" / name
+        if sha256(path) != digest:
+            raise ValueError(f"Unexpected FoundationPose file: {path}")
+    sys.path.insert(0, str(repo.resolve()))
+    import nvdiffrast.torch as dr
+    import trimesh
+    from estimater import FoundationPose, PoseRefinePredictor, ScorePredictor, set_seed
+
+    logging.getLogger().setLevel(logging.WARNING)
+    set_seed(0)
+    mesh = trimesh.load_mesh(mesh_path, process=False)
+    return FoundationPose(
+        model_pts=mesh.vertices,
+        model_normals=mesh.vertex_normals,
+        mesh=mesh,
+        scorer=ScorePredictor(),
+        refiner=PoseRefinePredictor(),
+        glctx=dr.RasterizeCudaContext(),
+        debug=0,
+        debug_dir=str(scratch),
+    )
+
+
+def run_tracking(
+    work: Path, *, run: str, lift_frame: int, fps: float, foundationpose: Path
+) -> Path:
+    """Publish a complete camera track and replay together under the B version."""
+    from dextoolbench.pose_review import replay
+
+    if not run or run in (".", "..") or Path(run).name != run:
+        raise ValueError(f"Invalid tracking run name: {run!r}")
+    dest = work / "tracking" / run
+    check_output(dest, work / "demo")
+    if dest.exists() or dest.resolve() != dest.absolute():
+        raise FileExistsError(f"Existing or linked tracking output: {dest}")
+    inputs = tracking_inputs(work)
+    if not 0 < lift_frame < inputs["frame_count"] - 1:
+        raise ValueError(f"Invalid lift frame: {lift_frame}")
+    print(
+        f"Verified {inputs['frame_count']} RGB-D frames and H mesh {inputs['mesh_sha256']}"
+    )
+    with TemporaryDirectory(dir=work) as tmp:
+        stage = Path(tmp) / "track"
+        stage.mkdir()
+        model = _estimator(foundationpose, work / MESH, Path(tmp))
+        poses = track_frames(work / "demo", model, fps=fps)
+        print(f"Reprojecting {len(poses['poses_cam'])} camera poses")
+        result = replay(work, poses, stage, lift_frame=lift_frame)
+        result.update(
+            inputs=inputs,
+            transform="T_C_H",
+            position_unit="m",
+            quaternion_order="xyzw",
+            lift_frame=lift_frame,
+            foundationpose={
+                "commit": REVISION,
+                "weights_sha256": WEIGHTS,
+                "seed": 0,
+                "register_iterations": 5,
+                "track_iterations": 2,
+            },
+        )
+        (stage / "poses.json").write_text(
+            json.dumps(result, indent=2, allow_nan=False) + "\n"
+        )
+        print(f"Lost frames: {len(result['lost_frames'])}")
+        dest.parent.mkdir(exist_ok=True)
+        stage.rename(dest)
+    return dest
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument(
+        "--task", choices=TASKS, default=DEFAULT_TASK, metavar="CATEGORY/TOOL/TASK"
+    )
+    parser.add_argument("--version", default="v1")
+    parser.add_argument("--root", type=Path, default=WORK_ROOT)
+    parser.add_argument("--run", default="fp-01")
+    parser.add_argument(
+        "--fps",
+        type=float,
+        default=30.0,
+        help="Nominal replay rate, not measured capture time.",
+    )
+    parser.add_argument(
+        "--lift-frame", type=int, help="Visually selected lifted frame for review."
+    )
+    parser.add_argument(
+        "--foundationpose", type=Path, default=REPO / ".cache/issue05/FoundationPose"
+    )
+    args = parser.parse_args()
+    if args.version in ("", ".", "..") or Path(args.version).name != args.version:
+        parser.error("Expected a single version directory name")
+    if args.lift_frame is None:
+        if args.task != DEFAULT_TASK:
+            parser.error("Select a lifted frame for this demo with --lift-frame")
+        args.lift_frame = 140
+    work = args.root / "B/derived" / args.task / args.version
+    try:
+        print(
+            run_tracking(
+                work,
+                run=args.run,
+                lift_frame=args.lift_frame,
+                fps=args.fps,
+                foundationpose=args.foundationpose,
+            )
+        )
+    except (OSError, ValueError) as error:
+        parser.error(str(error))
+
+
+if __name__ == "__main__":
+    main()
