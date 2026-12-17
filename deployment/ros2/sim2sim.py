@@ -246,7 +246,7 @@ def launch(selection, output):
     ])
     _write(output / "selection.json", selection.record)
     cfg = scene_config(selection.inputs)
-    options = dict(headless=True, visualizer=[], physics="isaacsim_physx")
+    options = dict(headless=True, visualizer=[])
     with launch_simulation(cfg, options), gym.make("Isaacsimenvs-SimToolReal-M6S-Direct-v0", cfg=cfg) as env:
         for scenario in ("task", "switch", *FAULTS):
             plant = IsaacPlant(env, selection)
