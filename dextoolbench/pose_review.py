@@ -13,6 +13,7 @@ from PIL import Image
 from scipy.spatial.transform import Rotation
 
 from dextoolbench.mesh_geometry import project
+from dextoolbench.reconstruct_mesh import FULL_MESH, read_mask, read_rgbd
 
 
 class CameraView:
@@ -110,9 +111,7 @@ def replay(work: Path, result: dict, out: Path, *, lift_frame: int) -> dict:
     K = np.loadtxt(demo / "cam_K.txt")
     with Image.open(demo / "rgb/frame_0000.png") as image:
         w, h = image.size
-    camera = CameraView(
-        work / "mesh/mesh_handle_frame/mesh_handle_frame.obj", K, (h, w)
-    )
+    camera = CameraView(work / FULL_MESH, K, (h, w))
     poses = result["poses_cam"].copy()
     losses = {row["frame"]: row["reason"] for row in result["lost_frames"]}
     measurements = []
@@ -149,16 +148,12 @@ def replay(work: Path, result: dict, out: Path, *, lift_frame: int) -> dict:
         assert encoder.stdin is not None
         for i, pose in enumerate(poses):
             name = f"frame_{i:04d}.png"
-            with Image.open(demo / "rgb" / name) as image:
-                rgb = np.array(image.convert("RGB"))
-            with Image.open(demo / "masks" / name) as image:
-                mask = np.asarray(image.convert("L")) > 0
+            rgb, depth = read_rgbd(demo, name)
+            mask = read_mask(demo, name)
             if pose is None:
                 hit = np.zeros_like(mask)
                 row = {"loss": losses[i]}
             else:
-                with Image.open(demo / "depth" / name) as image:
-                    depth = np.asarray(image) / 1000.0
                 z, row = camera.compare(pose, depth, mask)
                 hit = np.isfinite(z)
                 if row["loss"]:

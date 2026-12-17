@@ -66,6 +66,7 @@ def reconstructed(work):
             {
                 "frame": "frame_0000",
                 "commit": REVISIONS[SAM2],
+                "sources_sha256": sha256(work / "sources.json"),
                 "checkpoint_sha256": SAM2_SHA256,
                 "size_wh": [6, 4],
                 "sha256": {p.name: sha256(p) for p in masks.glob("*.png")},
@@ -86,6 +87,7 @@ def reconstructed(work):
             {
                 "frame": "frame_0000",
                 "depth_unit": "mm",
+                "depth_median_m": 0.875,
                 "mesh_sha256": sha256(raw),
                 "K_px": np.loadtxt(demo / "cam_K.txt").tolist(),
                 "segmentation_sha256": sha256(segment),
@@ -128,6 +130,7 @@ def test_camera_tracking_identifies_the_complete_handle_frame_mesh(reconstructed
         ("reconstruction/reconstruction.json", "segmentation_sha256", "other-mask"),
         ("reconstruction/reconstruction.json", "K_px", np.eye(3).tolist()),
         ("reconstruction/reconstruction.json", "depth_unit", "m"),
+        ("reconstruction/reconstruction.json", "depth_median_m", 1.875),
         ("mesh/grasp_box.json", "mesh_sha256", "other-mesh"),
         ("mesh/grasp_box.json", "frame", "H0"),
         ("mesh/grasp_box.json", "head_center_W_m", [-0.04, 0, 0]),
@@ -365,4 +368,41 @@ def test_linked_original_cannot_become_a_tracking_input(reconstructed, stream):
     path.rename(elsewhere)
     path.symlink_to(elsewhere)
     with pytest.raises(ValueError, match="Linked"):
+        tracking_inputs(reconstructed)
+
+
+@pytest.mark.parametrize("changed", ["rgb", "depth", "same_frames"])
+def test_moving_a_complete_export_to_another_demo_is_rejected(
+    reconstructed, tmp_path, changed
+):
+    import shutil
+
+    from dextoolbench.track_poses import tracking_inputs
+
+    task = "hammer/claw_hammer/swing_down"
+    raw = tmp_path / "official" / task
+    if changed == "rgb":
+        Image.new("RGB", (6, 4), "red").save(raw / "rgb/frame_0000.png")
+    if changed == "depth":
+        Image.new("I;16", (6, 4), 1875).save(raw / "depth/frame_0000.png")
+    other = prepare_demo(tmp_path / "official", tmp_path / "work", task, "v2")
+    for folder in ("demo/masks", "mesh", "reconstruction"):
+        shutil.copytree(reconstructed / folder, other / folder)
+    with pytest.raises(ValueError, match="sources.json"):
+        tracking_inputs(other)
+
+
+def test_an_unbound_segmentation_cannot_be_treated_as_verified_v1(reconstructed):
+    from dextoolbench.prepare_sources import sha256
+    from dextoolbench.track_poses import tracking_inputs
+
+    masks = reconstructed / "demo/masks/segment.json"
+    data = json.loads(masks.read_text())
+    del data["sources_sha256"]
+    masks.write_text(json.dumps(data))
+    record = reconstructed / "reconstruction/reconstruction.json"
+    model = json.loads(record.read_text())
+    model["segmentation_sha256"] = sha256(masks)
+    record.write_text(json.dumps(model))
+    with pytest.raises(ValueError, match="sources.json"):
         tracking_inputs(reconstructed)

@@ -16,7 +16,8 @@ from scipy.spatial.transform import Rotation
 
 from dextoolbench.data_paths import WORK_ROOT, check_output
 from dextoolbench.prepare_sources import sha256
-from dextoolbench.track_poses import DEFAULT_TASK, MESH, tracking_inputs
+from dextoolbench.reconstruct_mesh import FULL_MESH
+from dextoolbench.track_poses import DEFAULT_TASK, tracking_inputs
 
 ROOT = WORK_ROOT / "B/derived" / DEFAULT_TASK / "v1"
 EVIDENCE = Path(__file__).resolve().parent
@@ -74,7 +75,7 @@ def draw(poses, checks, samples, figure):
     # Full-frame rays from the earlier independent review, without the tracking
     # implementation's image crop. Do not run the fitting step or change a pose.
     original = runpy.run_path(str(EVIDENCE / "04-depth.py"))
-    scene = original["scene_for"](trimesh.load_mesh(ROOT / MESH, process=False))
+    scene = original["scene_for"](trimesh.load_mesh(ROOT / FULL_MESH, process=False))
     demo = ROOT / "demo"
     K = np.loadtxt(demo / "cam_K.txt")
     v, u = np.indices((540, 960))
@@ -170,11 +171,19 @@ def draw(poses, checks, samples, figure):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--run", default="fp-01")
+    parser.add_argument("--run", default="fp-03")
     parser.add_argument("--figure", type=Path)
     args = parser.parse_args()
     run = ROOT / "tracking" / args.run
     data, checks = load(run / "poses.json"), load(run / "reprojection.json")
+    metadata = load(run / "run.json")
+    assert metadata["output_dir"] == str(run)
+    assert metadata["poses_sha256"] == sha256(run / "poses.json")
+    assert (
+        metadata["git_commit"]
+        and metadata["code_sha256"]["dextoolbench/track_poses.py"]
+    )
+    print("Tracking run", json.dumps(metadata, indent=2))
     assert data["inputs"] == tracking_inputs(ROOT)
     assert data["timebase"] == {"source": "nominal_fps", "fps": 30}
     assert (data["transform"], data["position_unit"], data["quaternion_order"]) == (

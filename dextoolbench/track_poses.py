@@ -11,15 +11,20 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 
 import numpy as np
-from PIL import Image
 from scipy.spatial.transform import Rotation
 
 from dextoolbench.data_paths import REPO, WORK_ROOT, check_output
 from dextoolbench.mesh_geometry import transform
-from dextoolbench.prepare_sources import TASKS, inspect_demo, sha256
-from dextoolbench.reconstruct_mesh import verify_object
+from dextoolbench.prepare_sources import TASKS, inspect_demo, run_metadata, sha256
+from dextoolbench.reconstruct_mesh import (
+    FULL_MESH,
+    read_first_frame,
+    read_mask,
+    read_rgbd,
+    verify_object,
+)
 
-MESH = Path("mesh/mesh_handle_frame/mesh_handle_frame.obj")
+SETTINGS = {"seed": 0, "register_iterations": 5, "track_iterations": 2}
 DEFAULT_TASK = "hammer/claw_hammer/swing_down"
 REVISION = "75d331c71e5e2f94825a4eb4ecd5733be5a6d390"
 WEIGHTS = {
@@ -45,7 +50,7 @@ def _verify_mesh(work: Path, T_W_H: np.ndarray) -> dict:
     import trimesh
 
     original = work / "reconstruction/mesh"
-    full = work / MESH
+    full = work / FULL_MESH
     materials = {}
     for name in ("material.mtl", "material_0.png"):
         materials[name] = sha256(full.with_name(name))
@@ -94,9 +99,11 @@ def tracking_inputs(work: Path) -> dict:
         raise ValueError(f"First mask frame or size differs: {segment}")
     reconstruction = work / "reconstruction/reconstruction.json"
     model = json.loads(reconstruction.read_text())
+    _, mask, depth, _ = read_first_frame(work / "demo")
     for key, expected in {
         "frame": raw["first_frame"],
         "depth_unit": raw["depth_unit"],
+        "depth_median_m": float(np.median(depth[mask & (depth > 0)])),
         "K_px": raw["K"],
         "segmentation_sha256": sha256(segment),
         "mesh_sha256": sha256(work / "reconstruction/mesh/mesh.obj"),
@@ -110,7 +117,7 @@ def tracking_inputs(work: Path) -> dict:
     head = np.asarray(box["head_center_W_m"]) - T_W_H[:3, 3]
     if (
         box["frame"] != "H"
-        or box["mesh_sha256"] != sha256(work / MESH)
+        or box["mesh_sha256"] != sha256(work / FULL_MESH)
         or not (head @ T_W_H[:3, 0] > 0)
         or box.get("reference_urdf") != f"{work.parts[-3]}_decomposed.urdf"
     ):
@@ -139,17 +146,17 @@ def track_frames(demo: Path, estimator, *, fps: float) -> dict:
             poses.append(None)
             losses.append({"frame": i, "reason": "no_tracking_state"})
             continue
-        with Image.open(path) as image:
-            rgb = np.array(image.convert("RGB"))
-        with Image.open(demo / "depth" / path.name) as image:
-            depth = np.asarray(image) / 1000.0
+        rgb, depth = read_rgbd(demo, path.name)
         if i == 0:
-            with Image.open(demo / "masks" / path.name) as image:
-                mask = np.asarray(image.convert("L")) > 0
+            mask = read_mask(demo, path.name)
             T = None
             if np.count_nonzero(mask & (depth > 0)) >= 4:
                 T = estimator.register(
-                    K=K, rgb=rgb, depth=depth, ob_mask=mask, iteration=5
+                    K=K,
+                    rgb=rgb,
+                    depth=depth,
+                    ob_mask=mask,
+                    iteration=SETTINGS["register_iterations"],
                 )
             # With fewer than four valid pixels after depth filtering the
             # upstream register() returns a guess but leaves pose_last unset.
@@ -158,7 +165,9 @@ def track_frames(demo: Path, estimator, *, fps: float) -> dict:
                 poses.append(None)
                 continue
         else:
-            T = estimator.track_one(K=K, rgb=rgb, depth=depth, iteration=2)
+            T = estimator.track_one(
+                K=K, rgb=rgb, depth=depth, iteration=SETTINGS["track_iterations"]
+            )
         if T is None or not _rigid(T) or T[2, 3] <= 0:
             losses.append({"frame": i, "reason": "invalid_camera_pose"})
             poses.append(None)
@@ -195,7 +204,7 @@ def _estimator(repo: Path, mesh_path: Path, scratch: Path):
     from estimater import FoundationPose, PoseRefinePredictor, ScorePredictor, set_seed
 
     logging.getLogger().setLevel(logging.WARNING)
-    set_seed(0)
+    set_seed(SETTINGS["seed"])
     mesh = trimesh.load_mesh(mesh_path, process=False)
     return FoundationPose(
         model_pts=mesh.vertices,
@@ -222,6 +231,17 @@ def run_tracking(
     if dest.exists() or dest.resolve() != dest.absolute():
         raise FileExistsError(f"Existing or linked tracking output: {dest}")
     inputs = tracking_inputs(work)
+    metadata = run_metadata(
+        dest,
+        [
+            "scripts/track_poses.sh",
+            "dextoolbench/track_poses.py",
+            "dextoolbench/pose_review.py",
+            "dextoolbench/prepare_sources.py",
+            "dextoolbench/reconstruct_mesh.py",
+            "dextoolbench/mesh_geometry.py",
+        ],
+    )
     if not 0 < lift_frame < inputs["frame_count"] - 1:
         raise ValueError(f"Invalid lift frame: {lift_frame}")
     print(
@@ -230,7 +250,7 @@ def run_tracking(
     with TemporaryDirectory(dir=work) as tmp:
         stage = Path(tmp) / "track"
         stage.mkdir()
-        model = _estimator(foundationpose, work / MESH, Path(tmp))
+        model = _estimator(foundationpose, work / FULL_MESH, Path(tmp))
         poses = track_frames(work / "demo", model, fps=fps)
         print(f"Reprojecting {len(poses['poses_cam'])} camera poses")
         result = replay(work, poses, stage, lift_frame=lift_frame)
@@ -243,14 +263,14 @@ def run_tracking(
             foundationpose={
                 "commit": REVISION,
                 "weights_sha256": WEIGHTS,
-                "seed": 0,
-                "register_iterations": 5,
-                "track_iterations": 2,
+                **SETTINGS,
             },
         )
         (stage / "poses.json").write_text(
             json.dumps(result, indent=2, allow_nan=False) + "\n"
         )
+        metadata["poses_sha256"] = sha256(stage / "poses.json")
+        (stage / "run.json").write_text(json.dumps(metadata, indent=2) + "\n")
         print(f"Lost frames: {len(result['lost_frames'])}")
         dest.parent.mkdir(exist_ok=True)
         stage.rename(dest)

@@ -15,22 +15,50 @@ from dextoolbench.data_paths import (
     OFFICIAL_DATA,
     OFFICIAL_POLICY,
     OFFICIAL_TRAJECTORIES,
+    REPO,
     check_output,
 )
 from dextoolbench.mesh_geometry import OBJECT_BASE_SIZE_M
 from dextoolbench.prepare_sources import TASKS, sha256
 
+TASK_CONFIG = REPO / "isaacsimenvs/cfg/task/SimToolReal.yaml"
+ACTOR_DIM = 140
+CRITIC_DIM = 162
+ACTION_DIM = 29
+
+TABLE_URDF = "assets/urdf/table_narrow.urdf"
+TABLE_WHITEBOARD_URDF = "assets/urdf/table_narrow_whiteboard.urdf"
+TABLE_NAIL_URDF = "assets/urdf/table_narrow_nail.urdf"
+TABLE_BOWL_PLATE_URDF = "assets/urdf/table_narrow_bowl_plate.urdf"
+
+OBJECT_CATEGORY_TO_TABLE_URDF = {
+    "hammer": TABLE_NAIL_URDF,
+    "spatula": TABLE_BOWL_PLATE_URDF,
+    "eraser": TABLE_WHITEBOARD_URDF,
+    "screwdriver": TABLE_URDF,
+    "marker": TABLE_WHITEBOARD_URDF,
+    "brush": TABLE_URDF,
+}
+
 
 def check_evaluation_output(
     directory: Path | str | None, *, capture_video: bool
 ) -> None:
-    """Reserve only fresh result paths, including an optional video directory."""
+    """Keep evaluation results separate from protected data and checkpoints."""
     if capture_video and not directory:
         raise ValueError("--capture_video requires --output_dir")
     if directory is None:
         return
     output = Path(directory)
     check_output(output, OFFICIAL_DATA)
+    for path in (output.absolute(), output.resolve()):
+        for parent in (path, *path.parents):
+            if (parent.name == "derived" and parent.parent.name in ("B", "C")) or (
+                parent.name == "checkpoints" and "runs" in parent.parts
+            ):
+                raise ValueError(
+                    f"Evaluation output inside a data or checkpoint directory: {output}"
+                )
     for name in ("eval.json", "videos") if capture_video else ("eval.json",):
         target = output / name
         if target.exists() or target.is_symlink():
@@ -66,6 +94,7 @@ class EvaluationInputs:
     task: str
     config: InputFile
     checkpoint: InputFile
+    table_urdf: InputFile
     object_urdf: InputFile
     visual_mesh: InputFile
     collision_meshes: list[InputFile]
@@ -101,8 +130,8 @@ class EvaluationInputs:
                 )
             actor = saved.get(0, saved)
             model = actor["model"]
-            if model["running_mean_std.running_mean"].shape != (140,) or (
-                model["a2c_network.mu.bias"].shape != (29,)
+            if model["running_mean_std.running_mean"].shape != (ACTOR_DIM,) or (
+                model["a2c_network.mu.bias"].shape != (ACTION_DIM,)
             ):
                 raise ValueError(
                     "expected 140 observations and 29 actions for kuka-sharpa"
@@ -238,8 +267,22 @@ def _policy_config(path: Path, platform: str) -> InputFile:
         if cfg.get("platform", platform) != platform:
             raise ValueError(f"expected platform={platform}")
         env = cfg.get("task", {}).get("env", {})
-        if env.get("objectBaseSize", OBJECT_BASE_SIZE_M) != OBJECT_BASE_SIZE_M:
-            raise ValueError(f"expected objectBaseSize={OBJECT_BASE_SIZE_M}")
+        # Use the same field order and control parameters as the original
+        # rollout check. These declarations do not change the simulator.
+        task = yaml.safe_load(TASK_CONFIG.read_text())
+        for field, expected in {
+            "numObservations": ACTOR_DIM,
+            "numStates": CRITIC_DIM,
+            "numActions": ACTION_DIM,
+            "obsList": task["obs"]["obs_list"],
+            "stateList": task["obs"]["state_list"],
+            "armMovingAverage": task["action"]["arm_moving_average"],
+            "handMovingAverage": task["action"]["hand_moving_average"],
+            "dofSpeedScale": task["action"]["dof_speed_scale"],
+            "objectBaseSize": OBJECT_BASE_SIZE_M,
+        }.items():
+            if env.get(field, expected) != expected:
+                raise ValueError(f"expected task.env.{field}={expected} for {platform}")
     except (yaml.YAMLError, KeyError, AttributeError, TypeError, ValueError) as exc:
         raise ValueError(f"Invalid policy config {path}: {exc}") from exc
     return source
@@ -249,6 +292,7 @@ def resolve_inputs(
     task: str,
     *,
     platform: str = "kuka-sharpa",
+    force_table_urdf: bool = True,
     config_path: Path = OFFICIAL_POLICY / "config.yaml",
     checkpoint_path: Path = OFFICIAL_POLICY / "model.pth",
     object_urdf: Path | None = None,
@@ -269,7 +313,8 @@ def resolve_inputs(
     if not math.isfinite(z_offset):
         raise ValueError("z_offset must be finite")
 
-    _, name, _ = task.split("/")
+    category, name, _ = task.split("/")
+    table = TABLE_URDF if force_table_urdf else OBJECT_CATEGORY_TO_TABLE_URDF[category]
     obj = objects.NAME_TO_OBJECT[name]
     urdf = object_urdf or obj.decomposed_urdf_path
     tool = InputFile.read(urdf)
@@ -321,6 +366,7 @@ def resolve_inputs(
         task=task,
         config=_policy_config(config_path, platform),
         checkpoint=InputFile.read(checkpoint_path),
+        table_urdf=InputFile.read(REPO / table),
         object_urdf=tool,
         visual_mesh=visual,
         collision_meshes=collisions,

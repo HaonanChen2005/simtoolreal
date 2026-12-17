@@ -446,3 +446,138 @@ def test_invalid_config_reports_the_selected_file(policy, alternate, contents):
         command(policy, alternate), check=False, capture_output=True, text=True
     )
     assert result.returncode != 0 and str(config) in result.stderr
+
+
+@pytest.mark.parametrize(
+    "source",
+    [
+        "B/derived/hammer/claw_hammer/swing_down/v1/demo/rgb",
+        "C/derived/hammer/claw_hammer/swing_down/v1/mesh",
+        "runs/kuka-sharpa/example/checkpoints",
+    ],
+)
+@pytest.mark.parametrize("alias", [False, True])
+def test_evaluation_cannot_share_a_data_or_checkpoint_directory(
+    tmp_path, source, alias
+):
+    from dextoolbench.eval_inputs import check_evaluation_output
+
+    target = tmp_path / source
+    target.mkdir(parents=True)
+    if alias:
+        link = tmp_path / "alias"
+        link.symlink_to(target, target_is_directory=True)
+        target = link
+    with pytest.raises(ValueError, match=str(target)):
+        check_evaluation_output(target / "output", capture_video=False)
+    check_evaluation_output(
+        tmp_path / "runs/kuka-sharpa/example/evals", capture_video=False
+    )
+
+
+@pytest.mark.parametrize(
+    ("field", "value"),
+    [
+        ("numObservations", 134),
+        ("numActions", 27),
+        ("numStates", 156),
+        (
+            "obsList",
+            [
+                "joint_vel",
+                "joint_pos",
+                "prev_action_targets",
+                "palm_pos",
+                "palm_rot",
+                "object_rot",
+                "fingertip_pos_rel_palm",
+                "keypoints_rel_palm",
+                "keypoints_rel_goal",
+                "object_scales",
+            ],
+        ),
+        ("stateList", ["joint_pos"]),
+        ("armMovingAverage", 0.5),
+        ("handMovingAverage", 0.75),
+        ("dofSpeedScale", 3.0),
+    ],
+)
+def test_declared_policy_layout_must_match_the_selected_robot(
+    policy, alternate, field, value
+):
+    config = policy["config_path"]
+    config.write_text(
+        json.dumps({"train": {"params": {}}, "task": {"env": {field: value}}})
+    )
+    with pytest.raises(ValueError, match=f"{config}.*{field}"):
+        resolve_inputs(TASK, **policy, **alternate)
+
+
+@pytest.mark.parametrize(
+    ("force", "expected"),
+    [(True, "table_narrow.urdf"), (False, "table_narrow_nail.urdf")],
+)
+def test_declared_scene_includes_the_table_passed_to_isaac(policy, force, expected):
+    selected = resolve_inputs(TASK, **policy, force_table_urdf=force)
+    table = REPO / "assets/urdf" / expected
+    assert selected.manifest()["table_urdf"] == {
+        "path": str(table),
+        "sha256": sha256(table),
+    }
+
+
+def test_interrupted_evaluation_preserves_partial_and_unstarted_trials(
+    policy, tmp_path
+):
+    from dextoolbench.eval_isaacsim import EvaluationLog
+
+    path = tmp_path / "ten_goals.json"
+    write_trajectory(path, OFFICIAL_TOOL / "claw_hammer.obj")
+    data = json.loads(path.read_text())
+    data["goals"] = [data["goals"][0]] * 10
+    path.write_text(json.dumps(data))
+    inputs = resolve_inputs(TASK, **policy, trajectory_path=path)
+    log = EvaluationLog(inputs, scope="regression", num_episodes=3)
+    log.finish(10, 9, "max_successes")
+    log.interrupt(8, 7)
+    report = log.summary()
+    assert [t["status"] for t in report["trials"]] == [
+        "completed",
+        "aborted",
+        "missing",
+    ]
+    assert [t["progress_pct"] for t in report["trials"]] == [100.0, 80.0, None]
+    assert [t["trial"] for t in report["trials"]] == [1, 2, 3]
+    assert report["trials"][1]["termination_reason"] == "operator_stop"
+    assert report["trials"][2]["elapsed_sec"] is None
+    assert report["avg_goal_pct"] == 90
+    assert report["episode_lengths"] == [9, 7]
+    assert report["avg_time_sec"] == pytest.approx(8 / 60)
+
+
+def test_no_score_if_interrupted_before_reset(policy):
+    from dextoolbench.eval_isaacsim import EvaluationLog
+
+    log = EvaluationLog(
+        resolve_inputs(TASK, **policy), scope="checkpoint", num_episodes=2
+    )
+    log.interrupt(0, None)
+    report = log.summary()
+    assert [t["status"] for t in report["trials"]] == ["missing", "missing"]
+    assert report["episode_goal_pcts"] == report["episode_lengths"] == []
+    assert report["avg_goal_pct"] is None and report["avg_time_sec"] is None
+
+
+def test_run_records_resolved_output_commit_and_source_content(tmp_path):
+    from dextoolbench.prepare_sources import run_metadata
+
+    files = ["dextoolbench/eval_inputs.py", "dextoolbench/eval_isaacsim.py"]
+    run = run_metadata(tmp_path, files)
+    assert run["output_dir"] == str(tmp_path.resolve())
+    assert (
+        run["git_commit"]
+        == subprocess.check_output(
+            ["git", "rev-parse", "HEAD"], cwd=REPO, text=True
+        ).strip()
+    )
+    assert run["code_sha256"] == {path: sha256(REPO / path) for path in files}

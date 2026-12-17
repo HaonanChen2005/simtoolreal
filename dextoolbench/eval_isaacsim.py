@@ -33,6 +33,7 @@ from dextoolbench.eval_inputs import (
     resolve_inputs,
 )
 from dextoolbench.mesh_geometry import OBJECT_BASE_SIZE_M
+from dextoolbench.prepare_sources import run_metadata
 from simtoolreal_shared.task_progress import (
     FIXED_SIZE_M,
     KEYPOINT_SCALE,
@@ -41,20 +42,6 @@ from simtoolreal_shared.task_progress import (
 )
 
 CONTROL_HZ = 60.0
-
-TABLE_URDF = "assets/urdf/table_narrow.urdf"
-TABLE_WHITEBOARD_URDF = "assets/urdf/table_narrow_whiteboard.urdf"
-TABLE_NAIL_URDF = "assets/urdf/table_narrow_nail.urdf"
-TABLE_BOWL_PLATE_URDF = "assets/urdf/table_narrow_bowl_plate.urdf"
-
-OBJECT_CATEGORY_TO_TABLE_URDF = {
-    "hammer": TABLE_NAIL_URDF,
-    "spatula": TABLE_BOWL_PLATE_URDF,
-    "eraser": TABLE_WHITEBOARD_URDF,
-    "screwdriver": TABLE_URDF,
-    "marker": TABLE_WHITEBOARD_URDF,
-    "brush": TABLE_URDF,
-}
 
 
 def _build_parser() -> argparse.ArgumentParser:
@@ -93,6 +80,7 @@ def _select(parser: argparse.ArgumentParser, args: argparse.Namespace) -> tuple[
         inputs = resolve_inputs(
             f"{args.object_category}/{args.object_name}/{args.task_name}",
             platform=args.platform,
+            force_table_urdf=args.force_table_urdf,
             config_path=args.config_path,
             checkpoint_path=args.checkpoint_path,
             object_urdf=args.object_urdf,
@@ -152,14 +140,10 @@ def _evaluate(cfg, args, tmp_dir: Path, inputs: EvaluationInputs, weights: dict)
     n_goals = len(inputs.goals)
     traj_file = _write_isaac_trajectory(inputs.goals, tmp_dir)
 
-    table_urdf = TABLE_URDF if args.force_table_urdf else (
-        OBJECT_CATEGORY_TO_TABLE_URDF[args.object_category]
-    )
-
     # --- Env config (mirrors dextoolbench/eval_isaacgym.py overrides) ---
     cfg.assets.object_urdf = inputs.object_urdf.path
     cfg.assets.object_scale = inputs.policy_scale
-    cfg.assets.table_urdf = table_urdf
+    cfg.assets.table_urdf = inputs.table_urdf.path
 
     rs = cfg.reset
     rs.reset_position_noise_x = 0.0
@@ -236,8 +220,62 @@ def _verify_reset(inner, obs, inputs: EvaluationInputs) -> dict:
     }
 
 
+class EvaluationLog:
+    """Retain the completed prefix, an interrupted trial and any unstarted slots."""
+
+    def __init__(self, inputs: EvaluationInputs, *, scope: str, num_episodes: int):
+        self.inputs = inputs
+        self.scope = scope
+        self.num_episodes = num_episodes
+        self.trials: list[dict] = []
+
+    def _record(self, reached: int, steps: int | None, status: str, reason: str) -> None:
+        if len(self.trials) >= self.num_episodes:
+            raise ValueError("All planned trials already have a record")
+        category, name, task = self.inputs.task.split("/")
+        record = trial_record(
+            scope=self.scope,
+            platform=self.inputs.platform,
+            checkpoint=f"sha256:{self.inputs.checkpoint.sha256}",
+            trajectory=f"sha256:{self.inputs.trajectory.sha256}",
+            object_category=category,
+            object_name=name,
+            task_name=task,
+            trial=len(self.trials) + 1,
+            goals_reached=reached,
+            total_goals=len(self.inputs.goals),
+            elapsed_sec=None if steps is None else steps / CONTROL_HZ,
+            status=status,
+            termination_reason=reason,
+        )
+        self.trials.append({**record, "policy_steps": steps})
+
+    def finish(self, reached: int, steps: int, reason: str) -> None:
+        status = "completed" if reached == len(self.inputs.goals) else "failed"
+        self._record(reached, steps, status, reason)
+
+    def interrupt(self, reached: int, steps: int | None) -> None:
+        if steps is not None:
+            self._record(reached, steps, "aborted", "operator_stop")
+        while len(self.trials) < self.num_episodes:
+            self._record(0, None, "missing", "not_run")
+
+    def summary(self) -> dict:
+        from statistics import fmean
+
+        measured = [row for row in self.trials if row["status"] != "missing"]
+        scores = [row["progress_pct"] for row in measured]
+        lengths = [row["policy_steps"] for row in measured]
+        return {
+            "trials": self.trials,
+            "avg_goal_pct": fmean(scores) if scores else None,
+            "avg_time_sec": fmean(lengths) / CONTROL_HZ if lengths else None,
+            "episode_goal_pcts": scores,
+            "episode_lengths": lengths,
+        }
+
+
 def _run_trials(env, args, inputs: EvaluationInputs, weights: dict) -> None:
-    import numpy as np
     import torch
 
     from deployment.rl_player import RlPlayer
@@ -247,15 +285,15 @@ def _run_trials(env, args, inputs: EvaluationInputs, weights: dict) -> None:
     inner._replay_target_lab_order = None
 
     n_act = inner.cfg.action_space
-    player = RlPlayer(
-        num_observations=inner.cfg.observation_space,
-        num_actions=n_act,
-        config_path=inputs.config.path,
-        checkpoint_path=None,
-        device=args.rl_device,
-        num_envs=1,
-    )
     try:
+        player = RlPlayer(
+            num_observations=inner.cfg.observation_space,
+            num_actions=n_act,
+            config_path=inputs.config.path,
+            checkpoint_path=None,
+            device=args.rl_device,
+            num_envs=1,
+        )
         player.player.set_weights(weights)
     except (RuntimeError, ValueError, KeyError) as exc:
         raise ValueError(
@@ -263,84 +301,87 @@ def _run_trials(env, args, inputs: EvaluationInputs, weights: dict) -> None:
         ) from exc
     print(f"=> loaded checkpoint '{inputs.checkpoint.path}'")
 
-    episode_goal_pcts: list[float] = []
-    episode_lengths: list[int] = []
-    trials = []
+    log = EvaluationLog(inputs, scope=args.scope, num_episodes=args.num_episodes)
     reset = {}
+    step = None
+    final = None
+    try:
+        for ep in range(args.num_episodes):
+            player.player.init_rnn()
+            obs, _ = env.reset()
+            reset = _verify_reset(inner, obs, inputs)
+            if ep == 0:
+                print("[eval] reset", json.dumps(reset))
+            # Match gym driver's reset timing: one physics tick before the first
+            # policy action (gym's first step doubles as the reset trigger).
+            step, final = 0, None
+            obs, _, terminated, truncated, info = env.step(
+                torch.zeros((1, n_act), device=inner.device)
+            )
+            final = info["episode_final"]
+            # The environment's timeout is per goal, not per trajectory.
+            while not (terminated[0].item() or truncated[0].item()):
+                policy_obs = obs["policy"].to(args.rl_device)
+                action = player.get_normalized_action(
+                    policy_obs, deterministic_actions=True
+                ).to(inner.device)
+                obs, _, terminated, truncated, info = env.step(action)
+                # Keep the last returned snapshot, even across auto-reset.
+                step, final = step + 1, info["episode_final"]
 
-    for ep in range(args.num_episodes):
-        player.player.init_rnn()
-        obs, _ = env.reset()
-        reset = _verify_reset(inner, obs, inputs)
-        if ep == 0:
-            print("[eval] reset", json.dumps(reset))
-        # Match gym driver's reset timing: one physics tick before the first
-        # policy action (gym's first step doubles as the reset trigger).
-        obs, _, terminated, truncated, info = env.step(torch.zeros((1, n_act), device=inner.device))
+            reached = int(final["successes"][0].item())
+            reason = "+".join(
+                key[5:] for key, value in final.items()
+                if key.startswith("done_") and value[0].item()
+            )
+            log.finish(reached, step, reason)
+            step = None
+            print(f"[eval] episode {ep + 1}/{args.num_episodes}: "
+                  f"{reached}/{n_goals} goals ({log.trials[-1]['progress_pct']:.0f}%), "
+                  f"{log.trials[-1]['elapsed_sec']:.1f}s ({reason})")
+    except KeyboardInterrupt:
+        if step is not None and len(log.trials) > ep:
+            step = None  # The current trial has already been recorded.
+        reached = int(final["successes"][0].item()) if final is not None else 0
+        if step is not None and reached == n_goals:
+            log.finish(reached, step, "max_successes")
+            step = None
+        log.interrupt(reached, step)
+        _save_report(args, log, reset)
+        raise
 
-        step = 0
-        # Loop on the env's own done signal only (matches eval_isaacgym.py and the
-        # interactive worker). episode_length_s is a PER-GOAL timeout that the env
-        # resets on each goal reached, so a multi-goal trajectory legitimately runs
-        # far longer than episode_length_s; a fixed max-step cap here would guillotine
-        # slow multi-goal tasks (e.g. flip_over) after the first goal's budget.
-        while not (terminated[0].item() or truncated[0].item()):
-            policy_obs = obs["policy"].to(args.rl_device)
-            action = player.get_normalized_action(policy_obs, deterministic_actions=True)
-            obs, _, terminated, truncated, info = env.step(action.to(inner.device))
-            step += 1
+    _save_report(args, log, reset)
 
-        # The environment publishes this snapshot before its automatic reset.
-        final = info["episode_final"]
-        goals_reached = int(final["successes"][0].item())
-        reason = "+".join(
-            key[5:] for key, value in final.items()
-            if key.startswith("done_") and value[0].item()
-        )
-        record = trial_record(
-            scope=args.scope,
-            platform=inputs.platform,
-            checkpoint=f"sha256:{inputs.checkpoint.sha256}",
-            trajectory=f"sha256:{inputs.trajectory.sha256}",
-            object_category=args.object_category,
-            object_name=args.object_name,
-            task_name=args.task_name,
-            trial=ep + 1,
-            goals_reached=goals_reached,
-            total_goals=n_goals,
-            elapsed_sec=step / CONTROL_HZ,
-            status="completed" if goals_reached == n_goals else "failed",
-            termination_reason=reason,
-        )
-        trials.append(record)
-        goal_pct = record["progress_pct"]
-        assert isinstance(goal_pct, float)
-        episode_goal_pcts.append(goal_pct)
-        episode_lengths.append(step)
-        print(f"[eval] episode {ep + 1}/{args.num_episodes}: "
-              f"{goals_reached}/{n_goals} goals ({goal_pct:.0f}%), "
-              f"{step / CONTROL_HZ:.1f}s ({reason})")
 
-    avg_goal_pct = float(np.mean(episode_goal_pcts))
-    avg_time_sec = float(np.mean(episode_lengths) / CONTROL_HZ)
-    print(f"[eval] DONE: avg_goal_pct={avg_goal_pct:.1f}, avg_time_sec={avg_time_sec:.1f}")
-
+def _save_report(args, log: EvaluationLog, reset: dict) -> None:
+    results = log.summary()
+    if results["avg_goal_pct"] is not None:
+        print(f"[eval] DONE: avg_goal_pct={results['avg_goal_pct']:.1f}, "
+              f"avg_time_sec={results['avg_time_sec']:.1f}")
     if args.output_dir is not None:
         output_dir = Path(args.output_dir)
+        metadata = run_metadata(output_dir, [
+            "dextoolbench/eval_isaacsim.py",
+            "dextoolbench/eval_inputs.py",
+            "dextoolbench/prepare_sources.py",
+            "simtoolreal_shared/task_progress.py",
+            "deployment/rl_player.py",
+            "isaacsimenvs/cfg/task/SimToolReal.yaml",
+            "isaacsimenvs/tasks/simtoolreal/simtoolreal_env_cfg.py",
+            "isaacsimenvs/tasks/simtoolreal/utils/obs_utils.py",
+            "isaacsimenvs/tasks/simtoolreal/utils/reset_utils.py",
+            "isaacsimenvs/tasks/simtoolreal/utils/scene_utils.py",
+        ])
+        metadata.update(
+            scope=args.scope, num_episodes=args.num_episodes, control_hz=CONTROL_HZ,
+            capture_video=getattr(args, "capture_video", False),
+            rl_device=args.rl_device, force_table_urdf=args.force_table_urdf,
+        )
         output_dir.mkdir(parents=True, exist_ok=True)
-        with open(output_dir / "eval.json", "x") as f:
+        with (output_dir / "eval.json").open("x") as stream:
             json.dump(
-                {
-                    "inputs": inputs.manifest(),
-                    "reset": reset,
-                    "trials": trials,
-                    "avg_goal_pct": avg_goal_pct,
-                    "avg_time_sec": avg_time_sec,
-                    "episode_goal_pcts": episode_goal_pcts,
-                    "episode_lengths": episode_lengths,
-                },
-                f,
-                indent=4,
+                {"run": metadata, "inputs": log.inputs.manifest(), "reset": reset, **results},
+                stream, indent=4, allow_nan=False,
             )
         print(f"[eval] wrote {output_dir / 'eval.json'}")
 

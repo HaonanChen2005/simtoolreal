@@ -83,6 +83,15 @@ def run(folder: Path, name: str, *options: str):
         subprocess.run(cmd, cwd=REPO, stdout=log, stderr=subprocess.STDOUT, check=True)
     report = json.loads((destination / "eval.json").read_text())
     inputs = report["inputs"]
+    metadata = report["run"]
+    assert metadata["output_dir"] == str(destination)
+    assert (
+        metadata["git_commit"]
+        and metadata["code_sha256"]["dextoolbench/eval_isaacsim.py"]
+    )
+    assert metadata["num_episodes"] == len(report["trials"])
+    assert inputs["table_urdf"]["path"] == str(REPO / "assets/urdf/table_narrow.urdf")
+    print("Run metadata", json.dumps(metadata))
     print("platform", inputs["platform"], "frame", inputs["tool_frame"])
     print("tool", inputs["object_urdf"]["path"], inputs["object_urdf"]["sha256"])
     print("trajectory", inputs["trajectory"]["sha256"], "goals", inputs["goal_count"])
@@ -94,6 +103,7 @@ def run(folder: Path, name: str, *options: str):
         "config",
         "checkpoint",
         "object_urdf",
+        "table_urdf",
         "visual_mesh",
         "trajectory",
         "grasp_box",

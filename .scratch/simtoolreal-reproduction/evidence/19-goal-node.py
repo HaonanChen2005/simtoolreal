@@ -62,3 +62,21 @@ node.current_object_pose_callback(msg)
 node.update_goal_object_pose()
 assert node.current_goal_object_pose_index == 1
 print("[test] Ignored the zero quaternion and recovered on the next valid pose.")
+
+# Camera callbacks can be slower than the 60 Hz control loop. Only the next
+# message can satisfy a second identical goal.
+node = make_node(3)
+for expected in (1, 2, 3):
+    msg = PoseStamped()
+    msg.pose.orientation.w = 1.0
+    node.current_object_pose_callback(msg)
+    for _ in range(3):
+        node.update_goal_object_pose()
+        assert node.current_goal_object_pose_index == expected
+print("[test] Three identical goals required three messages over nine update ticks.")
+
+node = make_node(2, force_open_loop=True)
+for i in range(60):
+    node.update_goal_object_pose()
+    assert node.current_goal_object_pose_index == (i + 1) // 30
+print("[test] Timed open loop still advances every 30 ticks without callbacks.")

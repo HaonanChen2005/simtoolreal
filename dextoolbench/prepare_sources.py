@@ -1,5 +1,7 @@
 """Prepare a writable B demo without exposing official masks or poses to the pipeline."""
 
+from __future__ import annotations
+
 import argparse
 import hashlib
 import json
@@ -34,6 +36,30 @@ def sha256(path: Path) -> str:
         for chunk in iter(lambda: stream.read(1024 * 1024), b""):
             digest.update(chunk)
     return digest.hexdigest()
+
+
+def run_metadata(output: Path | str | None, files: list[str]) -> dict:
+    """Record the code actually used, including local edits outside the commit."""
+    commit = None
+    modified = None
+    try:
+        commit = subprocess.check_output(
+            ["git", "rev-parse", "HEAD"], cwd=REPO, text=True, stderr=subprocess.DEVNULL
+        ).strip()
+        modified = bool(
+            subprocess.check_output(
+                ["git", "status", "--porcelain", "--", *files], cwd=REPO
+            )
+        )
+    except (OSError, subprocess.CalledProcessError):
+        # A source archive still has exact content hashes.
+        pass
+    return {
+        "output_dir": str(Path(output).resolve()) if output is not None else None,
+        "git_commit": commit,
+        "local_changes": modified,
+        "code_sha256": {name: sha256(REPO / name) for name in files},
+    }
 
 
 def inspect_demo(source: Path) -> dict:

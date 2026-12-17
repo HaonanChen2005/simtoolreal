@@ -1,8 +1,8 @@
 #!/usr/bin/env python
 import json
 import time
-from copy import deepcopy
 from dataclasses import dataclass
+from threading import Lock
 
 import numpy as np
 import rospy
@@ -79,6 +79,8 @@ class GoalPoseNode:
         self.current_goal_object_pose_index = 0
 
         # ROS msgs
+        self.force_open_loop = force_open_loop
+        self._pose_lock = Lock()
         self.latest_current_object_pose = None
 
         # Publisher and subscriber
@@ -111,7 +113,9 @@ class GoalPoseNode:
 
     def current_object_pose_callback(self, msg: PoseStamped):
         """Callback to update the current object pose."""
-        self.latest_current_object_pose = msg.pose
+        if not self.force_open_loop:
+            with self._pose_lock:
+                self.latest_current_object_pose = msg.pose
 
     def update_goal_object_pose(self):
         """Update the goal object pose."""
@@ -126,7 +130,12 @@ class GoalPoseNode:
             )
             return
 
-        p = deepcopy(self.latest_current_object_pose)
+        # A camera observation can advance only one goal, even when the
+        # controller polls faster than the sensor publishes.
+        with self._pose_lock:
+            p = self.latest_current_object_pose
+            if not self.force_open_loop:
+                self.latest_current_object_pose = None
         if p is None:
             return
 

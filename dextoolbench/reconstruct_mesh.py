@@ -31,20 +31,33 @@ REVISIONS = {
     SAM3D: "9afa095816b2c4de7a5c3ad6a741b6d42f9fd7a3",
 }
 SAM2_SHA256 = "7442e4e9b732a508f80e141e7c2913437a3610ee0c77381a66658c3a445df87b"
+FULL_MESH = Path("mesh/mesh_handle_frame/mesh_handle_frame.obj")
+
+
+def read_rgbd(demo: Path, name: str):
+    """Read an RGB PNG and convert its paired 16-bit depth from mm to m."""
+    with Image.open(demo / "rgb" / name) as image:
+        rgb = np.array(image.convert("RGB"))
+    with Image.open(demo / "depth" / name) as image:
+        if image.format != "PNG" or image.mode not in ("I;16", "I"):
+            raise ValueError("Expected a 16-bit depth PNG in millimetres")
+        depth = np.asarray(image) / 1000.0
+    if rgb.shape[:2] != depth.shape:
+        raise ValueError(f"RGB and depth sizes differ: {name}")
+    return rgb, depth
+
+
+def read_mask(demo: Path, name: str) -> np.ndarray:
+    with Image.open(demo / "masks" / name) as image:
+        return np.asarray(image.convert("L")) > 0
 
 
 def read_first_frame(demo: Path):
     """Load the same PNG frame in all streams. Depth PNGs store millimetres."""
     name = "frame_0000.png"
-    with Image.open(demo / "rgb" / name) as image:
-        rgb = np.asarray(image.convert("RGB"))
-    with Image.open(demo / "masks" / name) as image:
-        mask = np.asarray(image.convert("L")) > 0
-    with Image.open(demo / "depth" / name) as image:
-        if image.format != "PNG" or image.mode not in ("I;16", "I"):
-            raise ValueError("Expected a 16-bit depth PNG in millimetres")
-        depth = np.asarray(image) / 1000.0
-    if mask.shape != rgb.shape[:2] or mask.shape != depth.shape:
+    rgb, depth = read_rgbd(demo, name)
+    mask = read_mask(demo, name)
+    if mask.shape != depth.shape:
         raise ValueError("First-frame RGB, mask and depth sizes differ")
     if not np.any(mask & (depth > 0)):
         raise ValueError("No valid depth on the segmented tool")
@@ -148,6 +161,13 @@ def segment(tools: Path, frames: Path, masks: Path, points: list[list[int]]):
         _write_json(
             output / "segment.json",
             {
+                # Only the raw demonstration has an Issue 02 input manifest.
+                # The other two segmentations use synthetic orbit images.
+                **(
+                    {"sources_sha256": sha256(frames.parent / "sources.json")}
+                    if frames.name == "demo"
+                    else {}
+                ),
                 "commit": REVISIONS[SAM2],
                 "checkpoint_sha256": SAM2_SHA256,
                 "frame": "frame_0000",
@@ -170,6 +190,18 @@ def verify_object(demo: Path) -> dict:
         or record.get("sha256") != check_masks(demo, masks)
     ):
         raise ValueError(f"Missing or inconsistent SAM 2 record: {path}")
+    sources = demo.parent / "sources.json"
+    # The first export predates sources_sha256. The two hashes below are
+    # paired in issue04-claw-hammer-v1.zip / SHA256SUMS.txt.
+    expected = record.get("sources_sha256")
+    if (
+        expected is None
+        and sha256(path)
+        == "5fe971c42cef7e001277b94acf6ae37c2c4a9572ab8d3bbf59e0a92eeb5f9673"
+    ):
+        expected = "5ff1fefeeb9c063ad0c24ee193d9007bedd37ecbe0cccc9458777d8c3b1c08b7"
+    if expected != sha256(sources):
+        raise ValueError(f"{path} does not match {sources}")
     return record
 
 
