@@ -1,0 +1,6 @@
+outputs/reproduction/B/derived/hammer/claw_hammer/swing_down/v1/issue04-claw-hammer-v1.zip
+Verified members 1027 bytes 32351528 SHA-256 945ffcd8f5a0a8fd95c8b2d8b2bcf8d1a09ce388c9d9688fd61b5194b957e808
+Archive CRC passed, verified SHA-256 entries: 1026
+Extracted in a new directory: GLB/OBJ bounds agree, 170864 faces, 1024x1024 textures, 4 closed convex parts
+B masks 495
+Grasp box policy scale [2.910522047259263, 0.846340616908401, 0.5324577464742334]

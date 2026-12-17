@@ -1,0 +1,494 @@
+"""Reconstruct a metric tool mesh and grasp box from an independent B demo."""
+
+from __future__ import annotations
+
+import argparse
+import json
+import os
+import subprocess
+import sys
+import xml.etree.ElementTree as ET
+from pathlib import Path
+from tempfile import TemporaryDirectory
+
+import numpy as np
+from PIL import Image
+
+from dextoolbench.data_paths import OFFICIAL_DATA, REPO, WORK_ROOT, check_output
+from dextoolbench.mesh_geometry import (
+    backproject,
+    camera_pose,
+    grasp_box,
+    project,
+    transform,
+)
+from dextoolbench.prepare_sources import TASKS, prepare_demo, sha256
+
+SAM2 = "segment-anything-2-real-time"
+SAM3D = "sam-3d-objects"
+REVISIONS = {
+    SAM2: "309907a5099be73561eb2f8cad38055f9f55e4a6",
+    SAM3D: "9afa095816b2c4de7a5c3ad6a741b6d42f9fd7a3",
+}
+SAM2_SHA256 = "7442e4e9b732a508f80e141e7c2913437a3610ee0c77381a66658c3a445df87b"
+
+
+def read_first_frame(demo: Path):
+    """Load the same PNG frame in all streams. Depth PNGs store millimetres."""
+    name = "frame_0000.png"
+    with Image.open(demo / "rgb" / name) as image:
+        rgb = np.asarray(image.convert("RGB"))
+    with Image.open(demo / "masks" / name) as image:
+        mask = np.asarray(image.convert("L")) > 0
+    with Image.open(demo / "depth" / name) as image:
+        if image.format != "PNG" or image.mode not in ("I;16", "I"):
+            raise ValueError("Expected a 16-bit depth PNG in millimetres")
+        depth = np.asarray(image) / 1000.0
+    if mask.shape != rgb.shape[:2] or mask.shape != depth.shape:
+        raise ValueError("First-frame RGB, mask and depth sizes differ")
+    if not np.any(mask & (depth > 0)):
+        raise ValueError("No valid depth on the segmented tool")
+    return rgb, mask, depth, np.loadtxt(demo / "cam_K.txt")
+
+
+def check_masks(frames: Path, masks: Path) -> dict[str, str]:
+    """Validate a complete one-to-one correspondence before using SAM 2 outputs."""
+    expected = sorted(p.name for p in (frames / "rgb").glob("*.png"))
+    if not expected or sorted(p.name for p in masks.glob("*.png")) != expected:
+        raise ValueError(f"Missing or mismatched frame IDs in {masks}")
+    with Image.open(frames / "rgb" / expected[0]) as image:
+        size = image.size
+    digests = {}
+    for name in expected:
+        path = masks / name
+        with Image.open(path) as mask:
+            if mask.size != size or mask.format != "PNG":
+                raise ValueError(f"Unexpected mask dimensions or format: {path}")
+            mask.verify()
+        digests[name] = sha256(path)
+    return digests
+
+
+def _new_output(path: Path, source: Path):
+    check_output(path, source)
+    if path.exists() or path.is_symlink() or path.resolve() != path.absolute():
+        raise FileExistsError(
+            f"Existing or linked output: {path}. Choose a new version."
+        )
+
+
+def _checkout(tools: Path, project: str) -> Path:
+    repo = tools.resolve() / "src" / project
+    rev = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=repo, text=True)
+    if rev.strip() != REVISIONS[project]:
+        raise ValueError(f"Expected {project} at {REVISIONS[project]}")
+    subprocess.run(["git", "diff", "--quiet", "HEAD", "--"], cwd=repo, check=True)
+    return repo
+
+
+def _write_json(path, record):
+    path.write_text(json.dumps(record, indent=2, allow_nan=False) + "\n")
+
+
+def segment(tools: Path, frames: Path, masks: Path, points: list[list[int]]):
+    """Run the author's SAM 2 video predictor with two recorded pixel clicks."""
+    _new_output(masks, frames / "rgb")
+    rgb = frames / "rgb"
+    with Image.open(rgb / "frame_0000.png") as first:
+        width, height = first.size
+    if (
+        len(points) != 2
+        or points[0][2] != 1
+        or points[1][2] not in (0, 1)
+        or any(not (0 <= x < width and 0 <= y < height) for x, y, _ in points)
+    ):
+        raise ValueError(f"Invalid SAM 2 prompts for {width}x{height}: {points}")
+    repo = _checkout(tools, SAM2)
+    checkpoint = repo / "checkpoints/sam2_hiera_large.pt"
+    if sha256(checkpoint) != SAM2_SHA256:
+        raise ValueError(f"Wrong SAM 2 checkpoint: {checkpoint}")
+    second = "second" if points[1][2] else "negative"
+    with TemporaryDirectory(dir=masks.parent) as tmp:
+        output = Path(tmp) / "masks"
+        # The upstream CLI creates JPEGs next to PNGs when JPEGs are absent.
+        # Give it a private directory in that case, including for orbit images.
+        inputs = rgb.resolve()
+        if not any(rgb.glob("*.jpg")):
+            inputs = Path(tmp) / "rgb"
+            inputs.mkdir()
+            for png in rgb.glob("*.png"):
+                (inputs / png.name).symlink_to(png.resolve())
+        subprocess.run(
+            [
+                tools.resolve() / "sam2/bin/python",
+                "video_sam2.py",
+                "--input_dir",
+                inputs,
+                "--output_dir",
+                output,
+                "--prompt_x",
+                str(points[0][0]),
+                "--prompt_y",
+                str(points[0][1]),
+                f"--use_{second}_prompt",
+                f"--{second}_prompt_x",
+                str(points[1][0]),
+                f"--{second}_prompt_y",
+                str(points[1][1]),
+            ],
+            cwd=repo,
+            check=True,
+            env=dict(os.environ, PYTHONPATH=str(repo), MPLBACKEND="Agg"),
+        )
+        digests = check_masks(frames, output)
+        with Image.open(output / "frame_0000.png") as first_mask:
+            selected = np.asarray(first_mask.convert("L")) > 0
+            if any(selected[y, x] != label for x, y, label in points):
+                raise ValueError("First mask disagrees with the prompts")
+        _write_json(
+            output / "segment.json",
+            {
+                "commit": REVISIONS[SAM2],
+                "checkpoint_sha256": SAM2_SHA256,
+                "frame": "frame_0000",
+                "points_xy_label": points,
+                "size_wh": [width, height],
+                "sha256": digests,
+            },
+        )
+        output.rename(masks)
+
+
+def verify_object(demo: Path) -> dict:
+    """Accept only the locally recorded, complete set of SAM 2 masks."""
+    masks = demo / "masks"
+    path = masks / "segment.json"
+    record = json.loads(path.read_text()) if path.is_file() else {}
+    if (
+        record.get("commit") != REVISIONS[SAM2]
+        or record.get("checkpoint_sha256") != SAM2_SHA256
+        or record.get("sha256") != check_masks(demo, masks)
+    ):
+        raise ValueError(f"Missing or inconsistent SAM 2 record: {path}")
+    return record
+
+
+def reconstruct(tools: Path, demo: Path, out: Path):
+    """Author's first-frame inference and export, without starting the viewer."""
+    verify_object(demo)
+    rgb, mask, depth, K = read_first_frame(demo)
+    repo = _checkout(tools, SAM3D)
+    weights = json.loads(Path(__file__).with_name("sam3d_weights.json").read_text())
+    checkpoint = tools / "checkpoints/hf"
+    for name, expected in weights["sha256"].items():
+        if sha256(checkpoint / name) != expected:
+            raise ValueError(f"Wrong SAM 3D Objects model or configuration: {name}")
+
+    sys.path[:0] = [str(repo), str(repo / "notebook")]
+    import run_inference
+    import torch
+
+    Inference, _, _ = run_inference.load_inference_api()
+    model = Inference(str(checkpoint / "pipeline.yaml"), compile=False)
+    # The generator takes a torch seed, the texture optimizer samples via NumPy.
+    np.random.seed(42)
+    result = model(rgb, mask, seed=42, depth=depth, cam_K=K, mesh_mode="texture")
+    original, mesh, posed = run_inference.get_meshes(result)
+    scale = result["scale"][0].cpu().numpy()
+    rotation = result["rotation"][0].cpu().numpy()
+    translation = result["translation"][0].cpu().numpy()
+    T_C_W = camera_pose(rotation, translation)
+    # Cross-check the pose against the actual vertices exported by the author.
+    np.testing.assert_allclose(
+        transform(T_C_W, mesh.vertices), posed.vertices * [-1, -1, 1], atol=1e-6
+    )
+    if not np.all(np.isfinite(scale) & (scale > 0)) or not len(mesh.faces):
+        raise ValueError("Invalid scale or empty reconstructed mesh")
+    result["gs"].save_ply(out / "splat.ply")
+    for name, obj in [
+        ("original_mesh", original),
+        ("mesh", mesh),
+        ("posed_mesh", posed),
+    ]:
+        run_inference.save_mesh(obj, name, out)
+    np.save(out / "T_C_W.npy", T_C_W)
+    _write_json(
+        out / "reconstruction.json",
+        {
+            "commit": REVISIONS[SAM3D],
+            "weights": weights,
+            "seed": 42,
+            "mesh_mode": "texture",
+            "frame": "frame_0000",
+            "depth_unit": "mm",
+            "K_px": K.tolist(),
+            "segmentation_sha256": sha256(demo / "masks/segment.json"),
+            "depth_median_m": float(np.median(depth[mask & (depth > 0)])),
+            "scale_m_per_model_unit": scale.tolist(),
+            "rotation_wxyz_pytorch3d": rotation.tolist(),
+            "translation_m_pytorch3d": translation.tolist(),
+            "T_C_W": T_C_W.tolist(),
+            "vertices": len(mesh.vertices),
+            "faces": len(mesh.faces),
+            "mesh_sha256": sha256(out / "mesh/mesh.obj"),
+            "peak_torch_bytes": torch.cuda.max_memory_allocated(),
+        },
+    )
+
+
+def render(tools: Path, reconstruction: Path, out: Path):
+    """Save 120 views using the SimToolReal orbit camera defaults."""
+    mesh = reconstruction / "mesh/mesh.obj"
+    record = json.loads((reconstruction / "reconstruction.json").read_text())
+    if sha256(mesh) != record["mesh_sha256"]:
+        raise ValueError(f"Reconstructed mesh changed: {mesh}")
+    sys.path.insert(0, str(_checkout(tools, SAM2)))
+    from create_mesh_video import MeshVideoConfig, create_mesh_video
+
+    config = MeshVideoConfig(mesh_filepath=mesh, output_dir=out)
+    create_mesh_video(config)
+    names, _, _ = check_orbit(out)
+    if len(names) != config.num_frames:
+        raise ValueError("Incomplete orbit")
+    _write_json(
+        out / "orbit.json",
+        {
+            "mesh_sha256": record["mesh_sha256"],
+            "frames": len(names),
+            "size_wh": [config.image_width, config.image_height],
+            "elevation_deg": config.elevation_angle,
+            "radius_scale": config.orbit_radius_scale,
+            "depth_unit": "mm",
+            "poses": "T_W_C",
+        },
+    )
+
+
+def check_orbit(orbit: Path):
+    """Pair the rendered streams by frame ID, including the pose array."""
+    K = np.loadtxt(orbit / "cam_K.txt")
+    poses = np.load(orbit / "cam_poses.npy", allow_pickle=False)
+    names = [f"frame_{i:04d}.png" for i in range(len(poses))]
+    if (
+        not names
+        or poses.shape != (len(names), 4, 4)
+        or not np.isfinite(poses).all()
+        or K.shape != (3, 3)
+        or not np.isfinite(K).all()
+        or min(K[0, 0], K[1, 1]) <= 0
+        or any(
+            sorted(p.name for p in (orbit / sub).glob("*.png")) != names
+            for sub in ("rgb", "depth")
+        )
+    ):
+        raise ValueError(f"Inconsistent orbit camera or frame IDs in {orbit}")
+    return names, K, poses
+
+
+def part_points(orbit: Path, masks: Path):
+    """Merge the visible surfaces, with the same MAD filter as process_mesh.py."""
+    names, K, poses = check_orbit(orbit)
+    views = []
+    for name, T_W_C in zip(names, poses):
+        with Image.open(orbit / "depth" / name) as image:
+            depth = np.asarray(image)
+        with Image.open(masks / name) as image:
+            mask = np.asarray(image.convert("L")) > 0
+        if mask.shape != depth.shape:
+            raise ValueError(f"Depth and mask sizes differ in view {name}")
+        views.append(backproject(depth, mask & (depth < 10_000), K, T_W_C))
+    points = np.concatenate(views).astype(np.float32)
+    if not len(points):
+        raise ValueError(f"No valid part points in {masks}")
+    distances = np.linalg.norm(points - np.median(points, axis=0), axis=1)
+    median = np.median(distances)
+    mad = np.median(np.abs(distances - median))
+    kept = points[distances < median + 3 * 1.4826 * mad]
+    if not len(kept):
+        raise ValueError(f"No part points left after filtering {masks}")
+    return kept
+
+
+def supported_handle_points(orbit: Path, masks: Path, samples: np.ndarray):
+    """Check grip membership on the metric surface, one vote per visible view."""
+    names, K, poses = check_orbit(orbit)
+    seen = np.zeros(len(samples), dtype=int)
+    votes = np.zeros_like(seen)
+    for name, T_W_C in zip(names, poses):
+        with Image.open(orbit / "depth" / name) as image:
+            depth = np.asarray(image)
+        with Image.open(masks / name) as image:
+            mask = np.asarray(image.convert("L")) > 0
+        points = transform(np.linalg.inv(T_W_C), samples)
+        u, v = np.floor(project(points, K)).astype(int).T
+        valid = (0 <= u) & (u < depth.shape[1]) & (0 <= v) & (v < depth.shape[0])
+        index = np.flatnonzero(valid)
+        # The renderer truncates to whole mm. Allow the adjacent depth bins
+        # for a projected point that lies between pixel centers.
+        z_mm = depth[v[index], u[index]]
+        visible = (z_mm > 0) & (np.abs(z_mm + 0.5 - points[index, 2] * 1000) <= 1.5)
+        index = index[visible]
+        seen[index] += 1
+        votes[index] += mask[v[index], u[index]]
+    supported = (votes >= 3) & (votes * 2 > seen)
+    if not supported.any():
+        raise ValueError("No handle surface supported by multiple orbit views")
+    return samples[supported]
+
+
+def process_parts(tools: Path, work: Path, out: Path, prompts: dict):
+    """Compute the handle frame without the interactive Viser display loop."""
+    import trimesh
+
+    from dextoolbench.generate_collision_meshes import decompose_urdf
+
+    sys.path.insert(0, str(_checkout(tools, SAM2)))
+    from process_mesh import compute_handle_frame, save_mesh
+
+    orbit = work / "orbit"
+    raw = work / "reconstruction"
+    mesh_path = raw / "mesh/mesh.obj"
+    record = json.loads((orbit / "orbit.json").read_text())
+    names, _, _ = check_orbit(orbit)
+    if len(names) != record["frames"] or sha256(mesh_path) != record["mesh_sha256"]:
+        raise ValueError("The orbit does not match the reconstruction")
+    handle_dir, head_dir = out / "handle_masks", out / "head_masks"
+    segment(tools, orbit, handle_dir, prompts["handle"])
+    segment(tools, orbit, head_dir, prompts["head"])
+    handle = part_points(orbit, handle_dir)
+    head = part_points(orbit, head_dir)
+    grip, tip = handle.mean(0), head.mean(0)
+    if np.allclose(grip, tip):
+        raise ValueError("The handle and head do not define a direction")
+    T_W_H, _ = compute_handle_frame(grip, tip)
+    T_H_W = np.linalg.inv(T_W_H)
+    T_C_H = np.load(raw / "T_C_W.npy") @ T_W_H
+    handle_h = transform(T_H_W, handle)
+    box = grasp_box(handle_h)
+    mesh = trimesh.load_mesh(mesh_path)
+    samples = trimesh.sample.sample_surface(mesh, 50_000, seed=42)[0]
+    support = supported_handle_points(
+        orbit, handle_dir, np.vstack([samples, mesh.vertices])
+    )
+    surface_box = grasp_box(transform(T_H_W, support))
+    mesh.apply_transform(T_H_W)
+    save_mesh(mesh, "mesh_handle_frame", out)
+    # Keep the author's centroid-based crop for inspection, separate from the
+    # full tracking mesh. A triangle can extend beyond the point-cloud bounds.
+    centers = mesh.triangles_center
+    inside = np.all((centers >= handle_h.min(0)) & (centers <= handle_h.max(0)), axis=1)
+    if not inside.any():
+        raise ValueError("No triangles in the handle region")
+    crop = mesh.submesh([inside], append=True)
+    if not isinstance(crop, trimesh.Trimesh):
+        raise TypeError("Expected a single cropped handle mesh")
+    save_mesh(crop, "handle_mesh_handle_frame", out)
+    np.savetxt(out / "handle_mesh_bbox_size.txt", crop.extents)
+    # Decompose the complete, already transformed object. The handle-only
+    # bounds are an observation for the policy, not collision geometry.
+    exported = out / "mesh_handle_frame/mesh_handle_frame.obj"
+    name = prompts["task"].split("/")[1]
+    robot = ET.Element("robot", name=name)
+    link = ET.SubElement(robot, "link", name=name)
+    for tag in ("visual", "collision"):
+        geometry = ET.SubElement(link, tag)
+        ET.SubElement(geometry, "origin", xyz="0 0 0", rpy="0 0 0")
+        ET.SubElement(
+            ET.SubElement(geometry, "geometry"),
+            "mesh",
+            filename=exported.name,
+            scale="1 1 1",
+        )
+    ET.SubElement(ET.SubElement(link, "inertial"), "density", value="400.0")
+    urdf = exported.with_suffix(".urdf")
+    ET.indent(robot)
+    ET.ElementTree(robot).write(urdf, encoding="utf-8", xml_declaration=True)
+    parts = decompose_urdf(urdf)
+    np.save(out / "T_W_H.npy", T_W_H)
+    np.save(out / "T_H_W.npy", T_H_W)
+    np.save(out / "T_C_H.npy", T_C_H)
+    np.savetxt(out / "handle_bbox_size.txt", box["size_m"])
+    _write_json(
+        out / "grasp_box.json",
+        {
+            **box,
+            "crop": grasp_box(crop.vertices),
+            "surface_check": surface_box,
+            "supported_samples": len(support),
+            "T_W_H": T_W_H.tolist(),
+            "T_C_H": T_C_H.tolist(),
+            "handle_points": len(handle),
+            "head_points": len(head),
+            "head_center_W_m": tip.tolist(),
+            "mesh_sha256": sha256(exported),
+            "collision_parts": parts,
+        },
+    )
+    # Fit only after the independent reconstruction, masks, box and collision
+    # parts exist. The reference supplies the link frame, never the geometry.
+    if prompts.get("align_to_official", False):
+        from dextoolbench.mesh_frame import align_to_official
+        from dextoolbench.objects import NAME_TO_OBJECT
+
+        align_to_official(out, NAME_TO_OBJECT[name].decomposed_urdf_path)
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    targets = {
+        "reconstruct": "reconstruction",
+        "render": "orbit",
+        "parts": "mesh",
+        "review": "review",
+    }
+    parser.add_argument("stage", choices=("object", *targets))
+    parser.add_argument(
+        "--task",
+        choices=TASKS,
+        default="hammer/claw_hammer/swing_down",
+        metavar="CATEGORY/TOOL/TASK",
+    )
+    parser.add_argument("--root", type=Path, default=WORK_ROOT)
+    parser.add_argument("--version", default="v1")
+    parser.add_argument("--tools", type=Path, default=REPO / ".cache/issue04")
+    parser.add_argument("--prompts", type=Path)
+    args = parser.parse_args()
+    tools = args.tools.resolve()
+    if args.stage in ("object", "parts"):
+        path = (
+            args.prompts
+            or Path(__file__).parent / "prompts/claw_hammer_swing_down.json"
+        )
+        prompts = json.loads(path.read_text())
+        if prompts["task"] != args.task:
+            parser.error(f"Select --prompts for {args.task}")
+    work = prepare_demo(OFFICIAL_DATA, args.root, args.task, args.version)
+    demo = work / "demo"
+    if args.stage == "object":
+        segment(tools, demo, demo / "masks", prompts["object"])
+        print(demo / "masks")
+        return
+
+    # Each step publishes one complete directory. Do not replace a previous run.
+    dest = work / targets[args.stage]
+    _new_output(dest, demo)
+    with TemporaryDirectory(dir=work) as tmp:
+        out = Path(tmp) / dest.name
+        out.mkdir()
+        if args.stage == "reconstruct":
+            reconstruct(tools, demo, out)
+        elif args.stage == "render":
+            render(tools, work / "reconstruction", out)
+        elif args.stage == "parts":
+            process_parts(tools, work, out, prompts)
+        else:
+            from dextoolbench.mesh_review import review
+
+            verify_object(demo)
+            review(work, out, read_first_frame(demo))
+        out.rename(dest)
+    print(dest)
+
+
+if __name__ == "__main__":
+    main()

@@ -1,0 +1,7 @@
+{
+  "task": "hammer/claw_hammer/swing_down",
+  "align_to_official": true,
+  "object": [[684, 335, 1], [750, 318, 1]],
+  "handle": [[400, 158, 1], [399, 357, 0]],
+  "head": [[400, 463, 1], [400, 158, 0]]
+}

@@ -1,0 +1,51 @@
+SimToolReal author branches
+https://github.com/tylerlum/segment-anything-2-real-time.git
+SimToolReal
+309907a5099be73561eb2f8cad38055f9f55e4a6
+https://github.com/tylerlum/sam-3d-objects.git
+SimToolReal
+9afa095816b2c4de7a5c3ad6a741b6d42f9fd7a3
+Compiled and local dependencies
+facebookresearch/pytorch3d 75ebeeaea0908c5527e7b1e305fbc7681382db47
+nerfstudio-project/gsplat 2323de5905d5e90e035f792fe65bad0fedd413e7
+EasternJournalist/utils3d 3913c65d81e05e47b9f367250cf8c0f7462a0900
+microsoft/MoGe a8c37341bc0325ca99b9d57981cc3bb2bd3e255b
+NVlabs/nvdiffrast 253ac4fcea7de5f396371124af597e6cc957bfae
+g-truc/glm 33b4a621a697a305bc3a7610d290677b96beb181
+facebookresearch/dinov2 7764ea0f912e53c92e82eb78a2a1631e92725fc8
+c211646d15a95bbb651957b3d0821175760762ed7f8f57680b29caccc8f1479b  .cache/issue04/compiled/gsplat-1.5.3-cp311-cp311-linux_x86_64.whl
+18b1033bbb0fc832a781ef2f2a87ad3668d4e7da79fc0d07fc464c72ba5c3cab  .cache/issue04/compiled/moge-1.0.0-py3-none-any.whl
+447cc342f58e632a7b1f9c24781ba04aaa1f8827877e49dcd87bb60c470a1a8f  .cache/issue04/compiled/nvdiffrast-0.4.0-cp311-cp311-linux_x86_64.whl
+9f2103a1a0b8d69daaadde7e59d8e6ea410edc3aae34d452e5767dcaf3f7a787  .cache/issue04/compiled/pytorch3d-0.7.8-cp311-cp311-linux_x86_64.whl
+SAM 2 CUDA extension
+torch 2.11.0+cu128 gpu NVIDIA GeForce RTX 3090 vision 0.26.0+cu128
+connected components OK
+SAM 3D Objects runtime
+torch 2.5.1+cu121
+torchvision 0.20.1+cu121
+utils3d 0.0.2
+moge 1.0.0
+pytorch3d 0.7.8
+nvdiffrast 0.4.0
+gsplat 1.5.3
+xformers 0.0.28.post3
+kaolin 0.17.0
+spconv-cu121 2.3.8
+NVIDIA GeForce RTX 3090 12.1
+PyTorch3D knn_points OK
+nvdiffrast rasterization OK
+gsplat CUDA extension OK
+xformers attention OK
+spconv sparse convolution OK
+SimToolReal inference API OK
+Inference import OK <class 'inference.Inference'>
+MoGe loaded cuda:0
+MoGe pointmap torch.Size([160, 240, 3])
+gsplat loaded True
+DINOv2 1024 4
+Using Python 3.10.12 environment at: .cache/issue04/sam2
+Checked 92 packages in 0.76ms
+All installed packages are compatible
+Using Python 3.11.16 environment at: .cache/issue04/sam3d
+Checked 227 packages in 3ms
+All installed packages are compatible

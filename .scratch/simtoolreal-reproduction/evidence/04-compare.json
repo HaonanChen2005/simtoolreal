@@ -1,0 +1,52 @@
+{
+  "official_refit": {
+    "iou": 0.7403035413153457,
+    "median_z_error_mm": 3.6849021911621316,
+    "intersection": 2195,
+    "missed": 625,
+    "extra": 145
+  },
+  "B_refit": {
+    "iou": 0.746011486917677,
+    "median_z_error_mm": 2.8113889694214023,
+    "intersection": 2338,
+    "missed": 482,
+    "extra": 314
+  },
+  "B_in_original_measured_frame": {
+    "iou": 0.746011486917677,
+    "median_z_error_mm": 2.8113889694214023,
+    "intersection": 2338,
+    "missed": 482,
+    "extra": 314
+  },
+  "changed_pixels_after_frame_conversion": 0,
+  "B_raw": {
+    "iou": 0.2812848538924827,
+    "median_z_error_mm": 11.77120351791383,
+    "intersection": 1261,
+    "missed": 1559,
+    "extra": 1663
+  },
+  "B_nearest": {
+    "iou": 0.8265144307009198,
+    "median_z_error_mm": 17.271558046340896,
+    "intersection": 2606,
+    "missed": 214,
+    "extra": 333
+  },
+  "B_rotated_only": {
+    "iou": 0.6523754345307068,
+    "median_z_error_mm": 4.439697742462112,
+    "intersection": 2252,
+    "missed": 568,
+    "extra": 632
+  },
+  "rotation_deg": 0.010692395027064996,
+  "applied_rotation_deg": 179.85494518481383,
+  "axis_angles_deg": [
+    0.0017452511677303485,
+    0.01066351473625342,
+    0.010578192957627866
+  ]
+}

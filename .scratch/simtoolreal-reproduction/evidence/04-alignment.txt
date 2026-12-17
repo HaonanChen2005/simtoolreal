@@ -1,0 +1,36 @@
+All raw inputs, masks, orbit, generator geometry and texture sidecars unchanged.
+Rerun from independent 120-view segmentation: identical 264 files in mesh/.
+Applied old measured transform [[ 9.99443911e-01  3.33166758e-02 -1.36639350e-03 -1.08932825e-03]
+ [ 3.33200287e-02 -9.99441584e-01  2.50926298e-03 -1.85285988e-03]
+ [-1.28203018e-03 -2.55339588e-03 -9.99995918e-01  6.18011698e-05]
+ [ 0.00000000e+00  0.00000000e+00  0.00000000e+00  1.00000000e+00]]
+Residual rotation deg, translation mm, determinant 179.85494518481383 2.1502430406000106 1.0000000000000007
+Residual rotation deg, translation mm, determinant 0.010692395027064996 0.01226785148819548 1.0000000000000013
+mesh/handle_mesh_handle_frame/handle_mesh_handle_frame.obj 80442 faces unchanged, max vertex error (m) 7.08015302842923e-14
+mesh/mesh_handle_frame/mesh_handle_frame.obj 170864 faces unchanged, max vertex error (m) 5.040877403953658e-13
+mesh/mesh_handle_frame/mesh_handle_frame_collision/decomp_0.obj 1748 faces unchanged, max vertex error (m) 4.931152370959645e-13
+mesh/mesh_handle_frame/mesh_handle_frame_collision/decomp_1.obj 426 faces unchanged, max vertex error (m) 4.978229511363037e-13
+mesh/mesh_handle_frame/mesh_handle_frame_collision/decomp_2.obj 1518 faces unchanged, max vertex error (m) 5.013426731287437e-13
+mesh/mesh_handle_frame/mesh_handle_frame_collision/decomp_3.obj 1150 faces unchanged, max vertex error (m) 4.994580888004875e-13
+mesh/mesh_handle_frame/mesh_handle_frame_collision/mesh_handle_frame.obj 4842 faces unchanged, max vertex error (m) 5.013426731287437e-13
+mesh/handle_mesh_handle_frame/handle_mesh_handle_frame.glb 80442 faces unchanged, max vertex error (m) 3.730333970320909e-09
+mesh/mesh_handle_frame/mesh_handle_frame.glb 170864 faces unchanged, max vertex error (m) 7.631510500535263e-09
+Mass (kg) 0.057452 centroid and inertia transformed consistently
+mesh/T_W_H.npy maximum matrix error 1.1102230246251565e-16
+mesh/T_C_H.npy maximum matrix error 1.1102230246251565e-16
+review/T_C_H_depth_check.npy maximum matrix error 1.1102230246251565e-16
+visible_check/T_C_H_visible.npy maximum matrix error 4.440892098500626e-16
+main grasp box: dimensions unchanged, largest corner displacement m 1.1102230246251565e-16
+crop grasp box: dimensions unchanged, largest corner displacement m 1.2412670766236366e-16
+surface_check grasp box: dimensions unchanged, largest corner displacement m 1.2412670766236366e-16
+All pre-publication checks passed.
+Replaced and verified outputs/reproduction/B/derived/hammer/claw_hammer/swing_down/v1 , checked 2516 files
+[check] URDF ['/home/daisy/Desktop/simtoolreal/outputs/reproduction/B/derived/hammer/claw_hammer/swing_down/v1/mesh/mesh_handle_frame/mesh_handle_frame_decomposed.urdf']
+[check] collision shapes 4
+[check] xyzw [0. 0. 0. 1.] policy scale [2.910522   0.8463406  0.53245777]
+[check] Lab 3 asset load, reset, one step OK, synthetic poses
+0° | 0.746 | 2.81 mm
+180° | 0.652 | 4.44 mm
+90° | 0.578 | 7.68 mm
+90° | 0.746 | 2.81 mm
+0° | 0.746 | 2.81 mm

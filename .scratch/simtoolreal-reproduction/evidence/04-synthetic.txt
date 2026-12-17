@@ -1,0 +1,5 @@
+PYTHONPATH=. OMP_NUM_THREADS=4 OPENBLAS_NUM_THREADS=1 .cache/issue04/sam2/bin/python .scratch/simtoolreal-reproduction/evidence/04-synthetic.py
+Synthetic cylinder, nominal diameter: 24 mm
+Backprojected bounds (mm) [142.97425245  96.30332892  33.43040109]
+Multi-view surface bounds (mm) [139.09871966  24.00253059  24.01151519]
+Supported samples 17464

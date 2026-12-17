@@ -1,0 +1,22 @@
+Python 3.10, mesh export and DexToolBench plus shared and Isaac Gym tests
+........................................................................ [ 93%]
+.....                                                                    [100%]
+77 passed in 2.61s
+Type checks on the mesh pipeline, its tests and verification scripts
+All checks passed!
+All checks passed!
+13 files already formatted
+Using Python 3.10.12 environment at: .cache/issue04/sam2
+Checked 92 packages in 0.59ms
+All installed packages are compatible
+Using Python 3.11.16 environment at: .cache/issue04/sam3d
+Checked 227 packages in 1ms
+All installed packages are compatible
+Full repository pytest suite with Python 3.12 and local test-only dependencies
+........................................................................ [ 92%]
+......                                                                   [100%]
+78 passed, 8 warnings in 4.37s
+Using Python 3.12.14 environment at: /home/daisy/.venvs/isaac3
+isaac3 unchanged, packages: 293
+30af8179869b108ee3160910cb243303ae70a3b1a0829484cf14826c97880250  .cache/issue04/axes/isaac3-before
+30af8179869b108ee3160910cb243303ae70a3b1a0829484cf14826c97880250  .cache/issue04/axes/isaac3-after

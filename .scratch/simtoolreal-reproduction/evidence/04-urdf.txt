@@ -1,0 +1,26 @@
+outputs/reproduction/B/derived/hammer/claw_hammer/swing_down/v1/mesh/mesh_handle_frame/mesh_handle_frame_decomposed.urdf
+mass kg 0.057452 inertial origin m [ 6.51670989e-02 -9.05082458e-04  3.27180227e-05]
+One visual and 4 collision meshes, identity origins, unit scales
+All parts closed, convex and positive volume
+Visual bounds (m) [[-0.04972214 -0.04174102 -0.01919528]
+ [ 0.14134516  0.0513094   0.01876852]]
+Collision bounds (m) [[-0.05064018 -0.04277477 -0.01957778]
+ [ 0.14227972  0.05229213  0.01931393]]
+Largest difference of axis-aligned bounds (mm) 1.0337487226999982
+Texture dimensions (1024, 1024)
++Y claw / -Y striking face, X spans at tips (mm) 4.812505576999998 27.911890554000006
+OBJ to GLB max distance (m) 1.3867623246410723e-08
+assets/urdf/dextoolbench/hammer/claw_hammer/claw_hammer_decomposed.urdf
+mass kg 0.0478283 inertial origin m [ 7.10074e-02 -9.54556e-04  3.40549e-06]
+One visual and 5 collision meshes, identity origins, unit scales
+All parts closed, convex and positive volume
+Visual bounds (m) [[-0.0523742  -0.03821464 -0.01443837]
+ [ 0.14262493  0.04740918  0.01353878]]
+Collision bounds (m) [[-0.05344579 -0.0392647  -0.01543527]
+ [ 0.14369464  0.04809763  0.01459341]]
+Largest difference of axis-aligned bounds (mm) 1.0715899999999974
+Texture dimensions (1024, 1024)
++Y claw / -Y striking face, X spans at tips (mm) 6.729719999999995 30.380519999999994
+B to official rigid fit, angle (degrees) 0.010692395027064996
+Translation residual (mm) [-0.01177025  0.00137312  0.00317426]
+rotation determinant 1.0000000000000013

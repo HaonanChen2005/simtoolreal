@@ -34,16 +34,10 @@ import numpy as np
 import trimesh
 import tyro
 
-from dextoolbench.objects import NAME_TO_OBJECT
 from dextoolbench.run_coacd import compute_overshoot, run_coacd
 
 MAX_CONVEX_HULL = 64  # matches Isaac Gym's V-HACD max_convex_hulls; bounds sim cost
 THRESHOLD = 0.05      # CoACD concavity (tool-appropriate; fabrica's 0.03 is for thin pegs)
-
-
-def _mesh_filename(elem: ET.Element | None) -> str | None:
-    mesh = elem.find("geometry/mesh") if elem is not None else None
-    return mesh.get("filename") if mesh is not None else None
 
 
 def _inertial_xml(link: ET.Element, parts: list[trimesh.Trimesh], density: float) -> ET.Element:
@@ -54,6 +48,8 @@ def _inertial_xml(link: ET.Element, parts: list[trimesh.Trimesh], density: float
         return ET.fromstring(ET.tostring(orig))  # explicit mass already authored — keep it
 
     combined = trimesh.util.concatenate(parts)
+    if not isinstance(combined, trimesh.Trimesh):
+        raise TypeError("Expected a triangle mesh from the convex parts")
     combined.density = density
     com = combined.center_mass
     it = combined.moment_inertia  # 3x3 about the center of mass, at this density
@@ -71,25 +67,41 @@ def _inertial_xml(link: ET.Element, parts: list[trimesh.Trimesh], density: float
 
 def _density(link: ET.Element) -> float:
     d = link.find("inertial/density")
-    return float(d.get("value")) if d is not None else 400.0
+    return float(d.attrib["value"]) if d is not None else 400.0
 
 
 def decompose_object(object_name: str) -> int:
-    urdf_path = NAME_TO_OBJECT[object_name].urdf_path
+    from dextoolbench.objects import NAME_TO_OBJECT
+
+    return decompose_urdf(NAME_TO_OBJECT[object_name].urdf_path, overwrite=True)
+
+
+def decompose_urdf(urdf_path: Path, *, overwrite: bool = False) -> int:
+    """Decompose a metric single-link tool beside its input URDF."""
+    object_name = urdf_path.stem
     assert urdf_path.exists(), urdf_path
     obj_dir = urdf_path.parent
 
     tree = ET.parse(urdf_path)
     root = tree.getroot()
     link = root.find("link")
+    if link is None:
+        raise ValueError(f"{urdf_path}: no tool link")
     visual = link.find("visual")
-    visual_mesh = _mesh_filename(visual)
-    if visual_mesh is None:
+    geometry = link.find("visual/geometry/mesh")
+    if visual is None or geometry is None or "filename" not in geometry.attrib:
         raise ValueError(f"{urdf_path}: no visual mesh")
-    mesh_path = obj_dir / visual_mesh
+    scale = geometry.get("scale", "1 1 1")
+    if not np.array_equal(np.fromstring(scale, sep=" "), np.ones(3)):
+        raise ValueError(f"{urdf_path}: collision decomposition requires unit visual scale")
+    mesh_path = obj_dir / geometry.attrib["filename"]
     assert mesh_path.exists(), mesh_path
 
     collision_dir = obj_dir / f"{mesh_path.stem}_collision"
+    out_path = obj_dir / f"{mesh_path.stem}_decomposed.urdf"
+    for dest in (collision_dir, out_path):
+        if dest.is_symlink() or (dest.exists() and not overwrite):
+            raise FileExistsError(f"Refusing to replace {dest}")
     parts = run_coacd(
         mesh_path=mesh_path, output_dir=collision_dir,
         max_convex_hull=MAX_CONVEX_HULL, threshold=THRESHOLD,
@@ -98,8 +110,8 @@ def decompose_object(object_name: str) -> int:
 
     # Build the decomposed URDF: same robot/link name, original visual,
     # N convex collisions, explicit inertial.
-    robot = ET.Element("robot", name=root.get("name"))
-    new_link = ET.SubElement(robot, "link", name=link.get("name"))
+    robot = ET.Element("robot", name=root.attrib["name"])
+    new_link = ET.SubElement(robot, "link", name=link.attrib["name"])
     new_link.append(ET.fromstring(ET.tostring(visual)))
     col_origin = link.find("collision/origin")
     rel = f"{mesh_path.stem}_collision"
@@ -113,7 +125,6 @@ def decompose_object(object_name: str) -> int:
 
     out_tree = ET.ElementTree(robot)
     ET.indent(out_tree, space="  ")
-    out_path = obj_dir / f"{mesh_path.stem}_decomposed.urdf"
     out_tree.write(out_path, xml_declaration=True, encoding="utf-8")
 
     overshoot_mm = compute_overshoot(mesh_path, collision_dir) * 1000
@@ -128,6 +139,8 @@ class Args:
 
 
 def main() -> None:
+    from dextoolbench.objects import NAME_TO_OBJECT
+
     args = tyro.cli(Args)
     names = [args.object_name] if args.object_name else list(NAME_TO_OBJECT)
     total = sum(decompose_object(n) for n in names)

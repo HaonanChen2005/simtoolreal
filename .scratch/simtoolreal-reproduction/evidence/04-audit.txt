@@ -1,0 +1,431 @@
+segment-anything-2-real-time 309907a5099be73561eb2f8cad38055f9f55e4a6 tracked files unchanged
+sam-3d-objects 9afa095816b2c4de7a5c3ad6a741b6d42f9fd7a3 tracked files unchanged
+facebook/sam-3d-objects 2e73555018d2741ccd486e56c24fac41155a1dc6
+53c3d226b21df85c0bb3d16e6e4fa63abde0d6167525765eb929d02bfa9d358c 3548 checkpoints/hf/pipeline.yaml
+f8077c36a06eaf890dd93cda1937411f793dea1eb80b3dd9329f2038ba84a111 171476155 checkpoints/hf/slat_decoder_gs.ckpt
+53f054e02a0c185f0a6885d30bb6ca0ec92efe0a98148688e7f05f7c26afe670 576 checkpoints/hf/slat_decoder_gs.yaml
+731a0eceaa47945b52aa27f650d695b2aea9cc70945751e5609e5cb5b49f0186 170269801 checkpoints/hf/slat_decoder_gs_4.ckpt
+3d1dfd4c56cdac56f30e0cf5eb310d4df973fe25c60ac0a462c86ca4e3bf8b48 575 checkpoints/hf/slat_decoder_gs_4.yaml
+85907b37b67d8ce5b099a96629bdcfbd873eb407dee6b3aa9a75deb15038db33 363726862 checkpoints/hf/slat_decoder_mesh.ckpt
+8f46952764aa985c50109a56f0b4f07625cdb06457aaded74957d26f3520c69e 300 checkpoints/hf/slat_decoder_mesh.yaml
+91529bde8e7daa12d09618a66c319e3a5a6398db6b23b958cedcb1c3f28faabb 4906537684 checkpoints/hf/slat_generator.ckpt
+53029fadff6fe34a0344381a16d64d65d0567d603484952712e8969319559c4e 1986 checkpoints/hf/slat_generator.yaml
+6dac1cd7b7fda5a38e0614fadae441f1794f80e39ea2981f1ac8aff0a7e99340 147609242 checkpoints/hf/ss_decoder.ckpt
+baacff269b664f84f7aa1896ebd66128065f6568cdb88d419d5c3d2ccb4193ae 244 checkpoints/hf/ss_decoder.yaml
+225f40479e4cff4f39d6fa14c55be3abad1475bf55b61af3bec1e19ed2f6c146 6690136964 checkpoints/hf/ss_generator.ckpt
+3c265448bca7c057f94e3ef56adea3a895a10bcd9f15f992a41dd03fa35412cd 5076 checkpoints/hf/ss_generator.yaml
+7442e4e9b732a508f80e141e7c2913437a3610ee0c77381a66658c3a445df87b 897952466 checkpoints/sam2_hiera_large.pt
+36e4deffbaef061a2576705b0c36f93621e2ae20bf6274694821b0b492551b51 1217607321 torch/hub/checkpoints/dinov2_vitl14_reg4_pretrain.pth
+da96b09a0485a3c45a5aa455e67743c8b4efc4dd8437c1f2aa93c2b4303d957f 1256823446 hfhome/hub/models--Ruicheng--moge-vitl/snapshots/ad326bfb61facd6c52b5a825bc1e34d7c97d9672/model.pt
+Verified work directory /home/daisy/Desktop/simtoolreal/outputs/reproduction/B/derived/hammer/claw_hammer/swing_down/v1
+Same as Issue 02: Raw input files: 1486 c6efdb22bd620525c96ab54872cad1015fb7836f3c89045d9cd84251d8e1ec7f
+Same as Issue 02: Official reference files: 496 a3e8f618490b2e3dcc3b9226a26bad0a754b07a9d342b1ad57289c5460a5aa05
+B masks 495 nonempty 495 area range 1636 4312
+B mask vs official mask IoU (reference only): first 0.9936440677966102 median 0.9939220593493028 last 0.9844865032578343
+Object clicks [u, v, label] [[684, 335, 1], [750, 318, 1]]
+B mask digest ba3c4a7f83a5c37a6198c19c7d848b70d9c99c9df2e918ac1c49c26b42e72823
+handle 120 clicks [u, v, label] [[400, 158, 1], [399, 357, 0]] mask digest c93ea9cb27af3cbdc52eafa134d85e23c86e1bbe4098345399c14c9db161ede6
+head 120 clicks [u, v, label] [[400, 463, 1], [400, 158, 0]] mask digest 29e8d74fc286904b21cf3fe97f62ab8880954de4188c81433781829d4f334a33
+Minimum per-view valid pixels (handle, head) [13499  6689]
+Total overlap of both parts in pixels 0
+Reconstructed frame frame_0000 median depth m 0.947
+Model scale [0.19032591581344604, 0.19032591581344604, 0.19032591581344604] peak torch bytes 18280628224
+Max reconstructed grasp corner error (m) 1.4304896245381992e-17
+Grasp box (m) and transforms {
+  "frame": "H",
+  "center_m": [
+    0.008318710097456399,
+    -0.0013602825350592374,
+    0.0004105040203864099
+  ],
+  "size_m": [
+    0.11642088189037053,
+    0.03385362467633604,
+    0.021298309858969335
+  ],
+  "object_base_size_m": 0.04,
+  "policy_scale": [
+    2.910522047259263,
+    0.846340616908401,
+    0.5324577464742334
+  ],
+  "crop": {
+    "frame": "H",
+    "center_m": [
+      0.00885034356781771,
+      -0.0013979134937693097,
+      0.00046667744736191263
+    ],
+    "size_m": [
+      0.11642695246253403,
+      0.032336027218760305,
+      0.019756082226780918
+    ],
+    "object_base_size_m": 0.04,
+    "policy_scale": [
+      2.9106738115633504,
+      0.8084006804690076,
+      0.49390205566952294
+    ],
+    "R_H_box": [
+      [
+        0.9994439114246073,
+        -0.03331667578095515,
+        0.0013663934971078861
+      ],
+      [
+        0.033320028734997516,
+        0.9994415837278255,
+        -0.0025092629825661005
+      ],
+      [
+        -0.0012820301795056024,
+        0.002553395880675822,
+        0.9999959182757173
+      ]
+    ]
+  },
+  "surface_check": {
+    "frame": "H",
+    "center_m": [
+      0.007241866748288691,
+      -0.001451537807483814,
+      0.00046874071054466796
+    ],
+    "size_m": [
+      0.11320820891696318,
+      0.032336027218760305,
+      0.019756082226780918
+    ],
+    "object_base_size_m": 0.04,
+    "policy_scale": [
+      2.8302052229240795,
+      0.8084006804690076,
+      0.49390205566952294
+    ],
+    "R_H_box": [
+      [
+        0.9994439114246073,
+        -0.03331667578095515,
+        0.0013663934971078861
+      ],
+      [
+        0.033320028734997516,
+        0.9994415837278255,
+        -0.0025092629825661005
+      ],
+      [
+        -0.0012820301795056024,
+        0.002553395880675822,
+        0.9999959182757173
+      ]
+    ]
+  },
+  "supported_samples": 49301,
+  "T_W_H": [
+    [
+      0.030532863936354637,
+      -0.9995305111208237,
+      -0.0025498152258742954,
+      0.0012871204789671443
+    ],
+    [
+      -0.9995282987678644,
+      -0.03052419694182717,
+      -0.0033708810648100836,
+      0.045779111270676735
+    ],
+    [
+      0.003291467138879547,
+      0.002651535233749307,
+      -0.9999910677616136,
+      -0.000637221026393935
+    ],
+    [
+      0.0,
+      0.0,
+      0.0,
+      1.0
+    ]
+  ],
+  "T_C_H": [
+    [
+      -0.8418356779638233,
+      -0.5397263672007077,
+      -0.002841303123736111,
+      0.385409654135849
+    ],
+    [
+      0.20303849408324298,
+      -0.32155717637748826,
+      0.9248655842538163,
+      0.06022462490783269
+    ],
+    [
+      -0.5000879630639616,
+      0.7780079888844063,
+      0.3802835495511966,
+      0.9527980089620061
+    ],
+    [
+      0.0,
+      0.0,
+      0.0,
+      1.0
+    ]
+  ],
+  "handle_points": 2278854,
+  "head_points": 1325359,
+  "head_center_W_m": [
+    0.0027696655597537756,
+    -0.07371993362903595,
+    -0.0001453091244911775
+  ],
+  "mesh_sha256": "b020a2df3350694017bdfdc9af767b57ed64f8d86bf27da610d46c1f52ad8feb",
+  "collision_parts": 4,
+  "R_H_box": [
+    [
+      0.9994439114246073,
+      -0.03331667578095515,
+      0.0013663934971078861
+    ],
+    [
+      0.033320028734997516,
+      0.9994415837278255,
+      -0.0025092629825661005
+    ],
+    [
+      -0.0012820301795056024,
+      0.002553395880675822,
+      0.9999959182757173
+    ]
+  ],
+  "T_H_H0": [
+    [
+      0.9994439114246073,
+      0.03331667578095515,
+      -0.0013663934971078861,
+      -0.0010893282462013515
+    ],
+    [
+      0.033320028734997516,
+      -0.9994415837278255,
+      0.0025092629825661005,
+      -0.0018528598762677022
+    ],
+    [
+      -0.0012820301795056024,
+      -0.002553395880675822,
+      -0.9999959182757173,
+      6.180116984250692e-05
+    ],
+    [
+      0.0,
+      0.0,
+      0.0,
+      1.0
+    ]
+  ],
+  "reference_urdf_sha256": "6716d7fc5a8817f1d8bb60c618f63970b076e5d02ee4b6870aed36daa3475d8a",
+  "reference_urdf": "claw_hammer_decomposed.urdf",
+  "source_mesh_sha256": "e2c6b573b057a1c4d670116a0de6b54077c39cb4aa771332eb01bfa95dcc1efe"
+}
+Measurements {
+  "vertices": 96939,
+  "faces": 170864,
+  "round_trip_max_m": 1.388497410343295e-08,
+  "head_center_H_m": [
+    0.1194895733236102,
+    0.002167068020701285,
+    -9.287067020150085e-05
+  ],
+  "grip_center_H_m": [
+    -0.0010893282462013515,
+    -0.0018528598762677022,
+    6.180116984250692e-05
+  ],
+  "mask_pixels": 2820,
+  "valid_depth_pixels": 2820,
+  "reprojection_iou": 0.28492239467849223,
+  "depth_to_mesh_mm": {
+    "median": 6.552218251140978,
+    "p95": 27.164399990151967,
+    "max": 80.43091821212728
+  },
+  "depth_check": {
+    "T_C_H": [
+      [
+        -0.9262320219186276,
+        -0.37482332030129223,
+        0.04002050021761612,
+        0.3814200248926078
+      ],
+      [
+        0.2063847597163963,
+        -0.41541055454838255,
+        0.8859116202048443,
+        0.047114146967623206
+      ],
+      [
+        -0.31543538498906587,
+        0.8288193709292841,
+        0.4621243996460383,
+        0.9615031236980682
+      ],
+      [
+        0.0,
+        0.0,
+        0.0,
+        1.0
+      ]
+    ],
+    "translation_change_m": [
+      -0.0039896292432411995,
+      -0.013110477940209482,
+      0.00870511473606217
+    ],
+    "rotation_change_deg": 12.168090273825507,
+    "reprojection_iou": 0.823751178133836,
+    "depth_to_mesh_mm": {
+      "median": 1.2437058082575185,
+      "p95": 7.731085107745587,
+      "max": 44.5622586603726
+    }
+  },
+  "mesh_bounds_H_m": [
+    [
+      -0.0497221360326,
+      -0.0417410203391,
+      -0.0191952761129
+    ],
+    [
+      0.141345161963,
+      0.0513093973619,
+      0.0187685163097
+    ]
+  ],
+  "collision_bounds_H_m": [
+    [
+      -0.0506401796168,
+      -0.0427747690618,
+      -0.0195777775211
+    ],
+    [
+      0.142279719484,
+      0.0522921280387,
+      0.019313933733
+    ]
+  ],
+  "collision_parts": 4,
+  "mesh_to_collision_mm": {
+    "median": 1.775682887716437,
+    "p95": 4.3252089452967395,
+    "max": 7.003413062650127
+  },
+  "official_comparison": {
+    "remaining_rotation_deg": 0.010692395027064996,
+    "remaining_translation_mm": 0.01226785148819548,
+    "urdf": "/home/daisy/Desktop/simtoolreal/assets/urdf/dextoolbench/hammer/claw_hammer/claw_hammer_decomposed.urdf",
+    "policy_scale": [
+      2.5,
+      0.5625,
+      0.375
+    ],
+    "mesh_bounds_A_m": [
+      [
+        -0.0523742,
+        -0.03821464,
+        -0.01443837
+      ],
+      [
+        0.14262493,
+        0.04740918,
+        0.01353878
+      ]
+    ],
+    "collision_bounds_A_m": [
+      [
+        -0.05344579,
+        -0.0392647,
+        -0.01543527
+      ],
+      [
+        0.14369464,
+        0.04809763,
+        0.01459341
+      ]
+    ],
+    "collision_parts": 5,
+    "mesh_to_collision_mm": {
+      "median": 1.0711700489607914,
+      "p95": 2.730856229672276,
+      "max": 6.390514070421704
+    },
+    "T_A_H_rigid_fit": [
+      [
+        0.9999999995360827,
+        -2.7200938586623858e-05,
+        1.3709278760443526e-05,
+        -1.1770251673953736e-05
+      ],
+      [
+        2.7203462206541385e-05,
+        0.9999999826808934,
+        -0.00018411460068600745,
+        1.3731191758566174e-06
+      ],
+      [
+        -1.370427043306415e-05,
+        0.0001841149735406244,
+        0.9999999829569347,
+        3.1742557233317183e-06
+      ],
+      [
+        0.0,
+        0.0,
+        0.0,
+        1.0
+      ]
+    ],
+    "B_to_collision_identity_mm": {
+      "median": 1.6838935324725224,
+      "p95": 4.99052416014606,
+      "max": 7.998646895832832
+    },
+    "B_to_collision_after_fit_mm": {
+      "median": 1.6842186266896149,
+      "p95": 4.989140701350977,
+      "max": 7.993898434322913
+    }
+  }
+}
+
+ca306692167a0e6a6deaaea984d10b1fc43db8b349eceb85e657178efc09b004 mesh/T_C_H.npy
+828b2a06b011d4cd1b89ebcaef65e1bed86e73a48cf2d565c15d3f69fe63a506 mesh/T_H_H0.npy
+c4bc3ea121fd94deda60500f1784618f14cccb2e6fe7a3a6b6da7c4e79da9ee5 mesh/T_H_W.npy
+214c373513c89d5856cc7b220d450ab4785b877cb4980dbb99ee8de74b950b01 mesh/T_W_H.npy
+5d57515290a715d0707c6c918aad1413202170b7210a2c746f99a006af6911a5 mesh/grasp_box.json
+b168e59415c572a09558ef3206034eb7f7883726d7833e3f4ee40cd414857658 mesh/handle_bbox_size.txt
+4c2db2f6ba51249193cff75d7044cc91e2eb67ad5f244f6ee996f789907d6867 mesh/handle_mesh_bbox_size.txt
+ca4deadbb314a7d180f552345fc0411e5becebcbb61fac04171a2f364eb9f396 mesh/mesh_handle_frame/material.mtl
+8fb8edf42671529d56933392214702e05b4916fb35a8de2f3721b5a54a39dc1d mesh/mesh_handle_frame/material_0.png
+bdbe94158a1cdfc6e7867f6202b096f0c211bc88241c5c90a27790a1d26ad740 mesh/mesh_handle_frame/mesh_handle_frame.glb
+b020a2df3350694017bdfdc9af767b57ed64f8d86bf27da610d46c1f52ad8feb mesh/mesh_handle_frame/mesh_handle_frame.obj
+3e0c5fb832b3516c4e6a4358e1b5a98329be5059b28d815e9660728c0c3e23b1 mesh/mesh_handle_frame/mesh_handle_frame.urdf
+ae8c31b598d8a0c94107f1d891631e50e371ca6f7f54a1b38bd6b33e3b3065fc mesh/mesh_handle_frame/mesh_handle_frame_collision/decomp_0.obj
+a87257f8617231c0762d6cecc8eb2bf86bd9305cf79077798ed82986d39d57ab mesh/mesh_handle_frame/mesh_handle_frame_collision/decomp_1.obj
+7f77bb913e32e979ead717e04a37663ca8400c688112f50e285f3eeca85580cc mesh/mesh_handle_frame/mesh_handle_frame_collision/decomp_2.obj
+4c5e005b3054a2ef2032ea3a6e3fed861563f551db25dfbb2b88df77c273f4f3 mesh/mesh_handle_frame/mesh_handle_frame_collision/decomp_3.obj
+74c8b8a87788995947d651e7df78eda9139b902440e3affff7ba5655c96be913 mesh/mesh_handle_frame/mesh_handle_frame_collision/mesh_handle_frame.obj
+2da63e08b3161d709b33e7651c1f09a0223a6e75aa7ea01b6738241b00c90fd7 mesh/mesh_handle_frame/mesh_handle_frame_decomposed.urdf
+6443ada0c3340d847a30f7af3602d3cb41796f986a8d01e4a1d87865962c5fd6 orbit/mesh_orbit.mp4
+3f8c6272ee422a2c6c4fa014bf8285a5c9edb0ed161658fcc624c5a923fb3e08 reconstruction/mesh/mesh.obj
+450bf4db57b5b8aa1b6aca2b0e8fc863e3595bfd13600563b02c6ea10d4c6a15 review/T_A_H.npy
+733164bcfd13efd500831dd6a2070d025b25c94b75b51894e13e21c7f7f55983 review/T_C_H_depth_check.npy
+2ac3c1470903357fea02b4cbbb1a91343a13c86a62783e6e42fd641a46f0396f review/collision.png
+fcb2584952e141c5701cc3c81c5fce537e0aa3463b044df4cc2242b7edfd4a97 review/first_frame.png
+df07aabb400012613c27e91dd25e89cb1b73ce74d77f5491bd0aa888bd16e742 review/measurements.json
+b121db009093e1a4fda9828e0aef82a1aedbc5bae8c5053d4f698eeebdacc52c review/parts.png
+2ff236e020b22ed35f370ff83565565786e0317329397ce915916a3274238b17 visible_check/T_C_H_visible.npy
+e4ce51fe86bde2e9b125bc0f14c21f9dab5141f1d524ca3cfcd3f568b8907920 visible_check/first_hit.json
+61f995e275dd00f452b2b55bfc13feddce4da3216706217fcfa2c6997348fa87 visible_check/first_hit.png

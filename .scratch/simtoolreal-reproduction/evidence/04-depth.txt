@@ -1,0 +1,7 @@
+SAM 3D Objects IoU 0.2813 pixels 1261 absolute z error median/P95/max mm [11.771 32.191 47.141]
+Nearest surface IoU 0.8265 pixels 2606 absolute z error median/P95/max mm [17.272 27.34  62.314]
+Visible surface IoU 0.746 pixels 2338 absolute z error median/P95/max mm [ 2.811 10.549 42.384]
+Closed shell 48538 vertices 97072 triangles, signed volume (cm3) 112.35885967718528
+Closed shell 36898 vertices 73792 triangles, signed volume (cm3) -80.24777937172433
+Inner vertices and triangle centers inside outer shell 110690
+Separation min / median / max (mm) [0.25605071 1.73013443 4.15216255]
