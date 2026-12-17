@@ -11,6 +11,8 @@ from tempfile import TemporaryDirectory
 import torch
 from isaaclab.envs import DirectRLEnv
 
+from simtoolreal_shared.robot_profile import load_robot_profile
+
 from .simtoolreal_env_cfg import SimToolRealEnvCfg
 from .utils.action_utils import apply_action_pipeline, apply_wrench_dr
 from .utils.logging_utils import log_step_metrics
@@ -36,8 +38,12 @@ class SimToolRealEnv(DirectRLEnv):
     ) -> None:
         # Override obs/state space from configured field lists before
         # DirectRLEnv / rl_games observes the configclass.
-        cfg.observation_space = compute_obs_dim(cfg.obs.obs_list)
-        cfg.state_space = compute_obs_dim(cfg.obs.state_list)
+        self.robot_profile = load_robot_profile(
+            cfg.assets.robot_profile, robot_urdf=cfg.assets.robot_urdf, m6s_usd=cfg.assets.m6s_usd
+        )
+        cfg.action_space = len(self.robot_profile.joint_names)
+        cfg.observation_space = compute_obs_dim(cfg.obs.obs_list, cfg.action_space)
+        cfg.state_space = compute_obs_dim(cfg.obs.state_list, cfg.action_space)
 
         super().__init__(cfg, render_mode, **kwargs)  # runs _setup_scene
         apply_physx_material_properties(self)

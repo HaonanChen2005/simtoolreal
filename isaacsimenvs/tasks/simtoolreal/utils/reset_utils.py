@@ -11,13 +11,6 @@ from isaaclab.utils.math import convert_quat, random_orientation
 from .action_utils import sample_log_uniform
 from .goal_sampling import sample_absolute_goal_pose, sample_delta_goal_pose
 from .obs_utils import KEYPOINT_CORNERS, NUM_FINGERTIPS
-from .scene_utils import (
-    ARM_JOINT_REGEX,
-    FINGERTIP_LINK_NAMES,
-    HAND_JOINT_REGEX,
-    JOINT_NAMES_CANONICAL,
-    PALM_BODY_NAME,
-)
 
 
 def allocate_state_buffers(env) -> None:
@@ -31,36 +24,23 @@ def allocate_state_buffers(env) -> None:
     rew = env.cfg.reward
 
     # --- Joint/body id caches ---
-    env._arm_joint_ids = torch.tensor(env.robot.find_joints(ARM_JOINT_REGEX)[0], device=env.device)
-    env._hand_joint_ids = torch.tensor(env.robot.find_joints(HAND_JOINT_REGEX)[0], device=env.device)
-    env._palm_body_id = env.robot.find_bodies(PALM_BODY_NAME)[0][0]
-    tip_ids, _ = env.robot.find_bodies(list(FINGERTIP_LINK_NAMES), preserve_order=True)
+    profile = env.robot_profile
+    # Every environment uses the same robot asset. Verify the prototype once.
+    limits = env.robot.data.joint_pos_limits.torch
+    speed = env.robot.data.joint_vel_limits.torch
+    order = profile.validate_sim_limits(env.robot.joint_names, limits[0].tolist(), speed[0].tolist())
+    env._perm_canon_to_lab = torch.tensor(order.to_sim, device=env.device)
+    env._perm_lab_to_canon = torch.tensor(order.to_policy, device=env.device)
+    arm_count = len(profile.arm_names)
+    env._arm_joint_ids = env._perm_lab_to_canon[:arm_count]
+    env._hand_joint_ids = env._perm_lab_to_canon[arm_count:]
+    env._palm_body_id = env.robot.find_bodies(profile.palm_body)[0][0]
+    tip_ids, _ = env.robot.find_bodies(list(profile.fingertip_bodies), preserve_order=True)
     env._fingertip_body_ids = torch.tensor(tip_ids, device=env.device)
 
-    # Convert between Lab parser order and canonical policy order.
-    lab_names = list(env.robot.data.joint_names)
-    if sorted(lab_names) != sorted(JOINT_NAMES_CANONICAL):
-        raise ValueError(f"Expected the 29 KUKA and Sharpa joints, got {lab_names}")
-    env._perm_canon_to_lab = torch.tensor(
-        [JOINT_NAMES_CANONICAL.index(n) for n in lab_names],
-        device=env.device, dtype=torch.long,
-    )
-    env._perm_lab_to_canon = torch.tensor(
-        [lab_names.index(n) for n in JOINT_NAMES_CANONICAL],
-        device=env.device, dtype=torch.long,
-    )
-
-    limits = env.robot.data.joint_pos_limits.torch  # (N, num_joints, 2), Lab order
-
-    # Canonical-order limits for normalizing joint_pos observations.
-    env._joint_lower_canon = limits[0, :, 0][env._perm_lab_to_canon]  # (29,)
-    env._joint_upper_canon = limits[0, :, 1][env._perm_lab_to_canon]  # (29,)
-
-    # Lab-order limits for action target clamping.
-    env._arm_lower = limits[:, env._arm_joint_ids, 0]
-    env._arm_upper = limits[:, env._arm_joint_ids, 1]
-    env._hand_lower = limits[:, env._hand_joint_ids, 0]
-    env._hand_upper = limits[:, env._hand_joint_ids, 1]
+    # Canonical-order limits for target conversion and normalizing joint positions.
+    env._joint_lower_canon = limits[0, :, 0][env._perm_lab_to_canon]
+    env._joint_upper_canon = limits[0, :, 1][env._perm_lab_to_canon]
 
     # --- Action target buffers  ---
     action_space = env.cfg.action_space

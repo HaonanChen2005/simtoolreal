@@ -27,6 +27,9 @@ from isaaclab.sim.spawners.wrappers import MultiAssetSpawnerCfg
 from isaaclab.sim.utils import find_matching_prim_paths, get_current_stage
 from isaaclab.utils.math import quat_from_angle_axis, quat_mul
 
+from simtoolreal_shared.robot_profile import KUKA_JOINTS, KUKA_TIPS
+
+from ..m6s import m6s_articulation_cfg
 from .generate_objects import generate_handle_head_urdfs
 
 # ----------------------------------------------------------------------------
@@ -36,27 +39,9 @@ from .generate_objects import generate_handle_head_urdfs
 ARM_JOINT_REGEX = "iiwa14_joint_.*"
 HAND_JOINT_REGEX = "left_.*"
 
-# Legacy policy order; Isaac Lab tensors are permuted at action/obs boundaries.
-JOINT_NAMES_CANONICAL: tuple[str, ...] = (
-    "iiwa14_joint_1", "iiwa14_joint_2", "iiwa14_joint_3", "iiwa14_joint_4",
-    "iiwa14_joint_5", "iiwa14_joint_6", "iiwa14_joint_7",
-    "left_1_thumb_CMC_FE", "left_thumb_CMC_AA", "left_thumb_MCP_FE",
-    "left_thumb_MCP_AA", "left_thumb_IP",
-    "left_2_index_MCP_FE", "left_index_MCP_AA", "left_index_PIP", "left_index_DIP",
-    "left_3_middle_MCP_FE", "left_middle_MCP_AA", "left_middle_PIP", "left_middle_DIP",
-    "left_4_ring_MCP_FE", "left_ring_MCP_AA", "left_ring_PIP", "left_ring_DIP",
-    "left_5_pinky_CMC", "left_pinky_MCP_FE", "left_pinky_MCP_AA",
-    "left_pinky_PIP", "left_pinky_DIP",
-)
-assert len(JOINT_NAMES_CANONICAL) == 29
-
-PALM_BODY_NAME = "iiwa14_link_7"
-# Merged fingertip bodies land on the DP links in both sims.
-FINGERTIP_LINK_NAMES: tuple[str, ...] = (
-    "left_index_DP", "left_middle_DP", "left_ring_DP",
-    "left_thumb_DP", "left_pinky_DP",
-)
-
+# Backward-compatible name for the original viewer and transfer checks.
+JOINT_NAMES_CANONICAL = KUKA_JOINTS
+FINGERTIP_LINK_NAMES = KUKA_TIPS
 
 # Per-joint PD gains and dynamics (verified with pretrained checkpoint).
 ARM_JOINT_STIFFNESS: dict[str, float] = {
@@ -1632,7 +1617,7 @@ def apply_physx_material_properties(env) -> None:
         link_name = link_path.rsplit("/", 1)[-1]
         link_view = env.sim.physics_sim_view.create_rigid_body_view(link_path)
         shape_end = shape_start + link_view.max_shapes
-        if link_name in FINGERTIP_LINK_NAMES:
+        if link_name in env.robot_profile.fingertip_bodies:
             robot_materials[:, shape_start:shape_end] = fingertip
             fingertip_mask[shape_start:shape_end] = True
         shape_start = shape_end
@@ -1643,7 +1628,7 @@ def apply_physx_material_properties(env) -> None:
         )
 
     if not fingertip_mask.any():
-        raise RuntimeError("No fingertip collision shapes found on the KUKA/Sharpa articulation.")
+        raise RuntimeError(f"No fingertip collision shapes found on {env.robot_profile.name}.")
 
     # Per-env bucketed fingertip friction (init-only). Quantizing to
     # `n_buckets` distinct values caps the PhysX material count regardless
@@ -1690,9 +1675,13 @@ def apply_physx_material_properties(env) -> None:
 
 def _spawn_assets(env, robot_usd, tables, objects, goals) -> None:
     """Pair each tool with its own goal visual and cycle the tables independently."""
-    robot = build_robot_articulation_usd_cfg(
-        robot_usd, start_arm_higher=env.cfg.reset.start_arm_higher
-    )
+    if env.robot_profile.name == "m6s-wuji":
+        robot = m6s_articulation_cfg(robot_usd)
+        robot.init_state.pos = env.cfg.assets.m6s_base_pos
+    else:
+        robot = build_robot_articulation_usd_cfg(
+            robot_usd, start_arm_higher=env.cfg.reset.start_arm_higher
+        )
     table = build_rigid_object_cfg("/World/envs/env_.*/Table", tables)
     obj = build_rigid_object_cfg("/World/envs/env_.*/Object", objects)
     goal = build_rigid_object_cfg("/World/envs/env_.*/GoalViz", goals)
@@ -1795,25 +1784,29 @@ def setup_scene(env, asset_dir: str) -> None:
         for usd in object_raw_usds
     ]
 
-    robot_converted_usd = _convert_urdf_to_usd(
-        assets_cfg.robot_urdf, usd_work_dir,
-        fix_base=True, self_collision=True,
-        joint_drive=_robot_joint_drive_cfg(),
-    )
-    # Isaac Gym enables all robot self-collisions then masks adjacent links; mirror
-    # that by authoring FilteredPairsAPI for the adjacent_links.py pairs before the
-    # bake (PhysX additionally auto-filters directly-jointed parent/child links).
-    _apply_self_collision_filters(robot_converted_usd)
-    robot_usd_path = _bake_usd(
-        robot_converted_usd,
-        bake_root, "robot",
-        props=dict(
-            disable_gravity=True, max_depenetration_velocity=1000.0,
-            enabled_self_collisions=True,
-            solver_position_iterations=8, solver_velocity_iterations=0,
-        ),
-        apply_physx_articulation=True,
-    )
+    if env.robot_profile.name == "m6s-wuji":
+        # Already built with the fixed right side, self-collision filters and SI drives.
+        robot_usd_path = assets_cfg.m6s_usd
+    else:
+        robot_converted_usd = _convert_urdf_to_usd(
+            assets_cfg.robot_urdf, usd_work_dir,
+            fix_base=True, self_collision=True,
+            joint_drive=_robot_joint_drive_cfg(),
+        )
+        # Isaac Gym enables all robot self-collisions then masks adjacent links; mirror
+        # that by authoring FilteredPairsAPI for the adjacent_links.py pairs before the
+        # bake (PhysX additionally auto-filters directly-jointed parent/child links).
+        _apply_self_collision_filters(robot_converted_usd)
+        robot_usd_path = _bake_usd(
+            robot_converted_usd,
+            bake_root, "robot",
+            props=dict(
+                disable_gravity=True, max_depenetration_velocity=1000.0,
+                enabled_self_collisions=True,
+                solver_position_iterations=8, solver_velocity_iterations=0,
+            ),
+            apply_physx_articulation=True,
+        )
     # Table USD(s). When table_scale_range_x/y are non-trivial and
     # table_scale_num_variants > 1, pre-bake N scaled URDF variants and pass
     # them as a list to RigidObject — Isaac Lab's MultiUsdFileCfg cycles

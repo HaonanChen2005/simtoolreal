@@ -46,9 +46,10 @@ OBS_FIELD_SIZES: dict[str, int] = {
 }
 
 
-def compute_obs_dim(field_list) -> int:
+def compute_obs_dim(field_list, num_joints: int = NUM_JOINTS) -> int:
     """Return total tensor dim for an ordered list of obs field names."""
-    return sum(OBS_FIELD_SIZES[f] for f in field_list)
+    joint_fields = ("joint_pos", "joint_vel", "prev_action_targets")
+    return sum(num_joints if f in joint_fields else OBS_FIELD_SIZES[f] for f in field_list)
 
 
 def _stack_obs_dict(obs_dict: dict[str, torch.Tensor], field_list) -> torch.Tensor:

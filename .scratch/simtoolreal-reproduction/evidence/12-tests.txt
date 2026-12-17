@@ -1,0 +1,111 @@
+2026-12-18 • Isaac Lab 3.0 • PhysX • isaac3
+
+SHA-256
+234939ed9a71ec8385a97185074152b5bc51abfac91215acd8f374825a6adcd0  /home/daisy/Desktop/simtoolreal-integration/outputs/spec-tickets/11/asset/m6s.usdc
+802c3f8d6d62691991dd003db145e6596c2772eb2351ccc2bad1d964fc5124e2  /home/daisy/Desktop/simtoolreal-integration/outputs/spec-tickets/11/asset/model.json
+4cb0d09833326de6878ee5681c2b14521823fa616e01b135214a51ffe41c63b9  pretrained_policy/model.pth
+147717cfdf1d19c06d5d443e428d84f8c2adb0b00abc7c159f6a3fa1ea7becea  pretrained_policy/config.yaml
+
+Offline device contracts
+ccs_m6_40.MvKDCfg ce20b1a80974c3ed58cdac4973152625096c8ad93a779e5fd4108c26ce19bd52
+state.py 5358f63f9f5e6d7e9c7f726ca94cafb2c4ca862252c9f962f5701544ac8c029f
+_native.py fbc110afa2d861d79f1a0c1ca6ff77fcbc0aaaac86c21b659dc9e3a86fddb22f
+hand2_control.py 3ea648bfc68d5f5b9d6e00821f9ed5108d5e006338a93b126b0e9b62984e4e64
+gen2.py 9497a2a59d8550ad91a1591163b20c2145b1c4f0e62791b65474105e26db1ec0
+Joint names ('Joint1_L', 'Joint2_L', 'Joint3_L', 'Joint4_L', 'Joint5_L', 'Joint6_L', 'Joint7_L', 'l_thumb_cmc_flex', 'l_thumb_cmc_abd', 'l_thumb_mcp', 'l_thumb_ip', 'l_index_finger_mcp_flex', 'l_index_finger_mcp_abd', 'l_index_finger_pip', 'l_index_finger_dip', 'l_middle_finger_mcp_flex', 'l_middle_finger_mcp_abd', 'l_middle_finger_pip', 'l_middle_finger_dip', 'l_ring_finger_mcp_flex', 'l_ring_finger_mcp_abd', 'l_ring_finger_pip', 'l_ring_finger_dip', 'l_pinky_mcp_flex', 'l_pinky_mcp_abd', 'l_pinky_pip', 'l_pinky_dip')
+Arm axes (degrees) (1, 2, 3, 4, 5, 6, 7)
+Hand NIDs (radians) (1, 2, 3, 4, 6, 7, 8, 9, 11, 12, 13, 14, 16, 17, 18, 19, 21, 22, 23, 24)
+Maximum round-trip error (rad) 2.7755575615628914e-17
+Maximum PhysX vs model limit error (rad) 1.0108947767761833e-07
+Max hand URDF vs driver limit difference (rad) 0.0007963267948964958
+Model exceeds local driver table (rad) l_thumb_cmc_flex lower 0.00017610864385586567
+Model exceeds local driver table (rad) l_thumb_cmc_abd lower 0.00047013580481980455
+No hardware or ROS sessions.
+
+Offline controls
+test_arm_delta_is_limited_before_smoothing_and_both_outputs_are_bounded (__main__.TestInstalledRobot.test_arm_delta_is_limited_before_smoothing_and_both_outputs_are_bounded) ... ok
+test_device_commands_must_be_finite_and_in_model_limits (__main__.TestInstalledRobot.test_device_commands_must_be_finite_and_in_model_limits) ... ok
+test_device_must_respect_both_handover_and_urdf_ranges (__main__.TestInstalledRobot.test_device_must_respect_both_handover_and_urdf_ranges) ... ok
+test_invalid_device_samples_do_not_replace_measured_positions (__main__.TestInstalledRobot.test_invalid_device_samples_do_not_replace_measured_positions) ... ok
+test_known_actions_accumulate_arm_and_smooth_absolute_hand_targets (__main__.TestInstalledRobot.test_known_actions_accumulate_arm_and_smooth_absolute_hand_targets) ... ok
+test_left_arm_degrees_and_wuji_motor_ids_follow_the_sdk (__main__.TestInstalledRobot.test_left_arm_degrees_and_wuji_motor_ids_follow_the_sdk) ... ok
+test_mismatched_model_limits_cannot_silently_change_actions (__main__.TestInstalledRobot.test_mismatched_model_limits_cannot_silently_change_actions) ... ok
+test_policy_limits_include_the_source_velocity_for_each_joint (__main__.TestInstalledRobot.test_policy_limits_include_the_source_velocity_for_each_joint) ... ok
+test_simulation_feedback_follows_policy_order (__main__.TestInstalledRobot.test_simulation_feedback_follows_policy_order) ... ok
+test_simulation_limit_mismatch_is_rejected_by_name (__main__.TestInstalledRobot.test_simulation_limit_mismatch_is_rejected_by_name) ... ok
+test_unexpected_or_duplicate_simulation_axes_cannot_drive_a_joint (__main__.TestInstalledRobot.test_unexpected_or_duplicate_simulation_axes_cannot_drive_a_joint) ... ok
+test_config_rejects_wrong_profile_and_missing_asset (__main__.TestOriginalRobot.test_config_rejects_wrong_profile_and_missing_asset) ... ok
+test_incompatible_policy_cannot_drive_a_different_robot (__main__.TestOriginalRobot.test_incompatible_policy_cannot_drive_a_different_robot) ... ok
+test_invalid_smoothing_or_timing_cannot_reverse_the_direction (__main__.TestOriginalRobot.test_invalid_smoothing_or_timing_cannot_reverse_the_direction) ... ok
+test_kuka_and_sharpa_follow_original_policy_and_ros_commands (__main__.TestOriginalRobot.test_kuka_and_sharpa_follow_original_policy_and_ros_commands) ... ok
+
+----------------------------------------------------------------------
+Ran 15 tests in 0.642s
+
+OK
+
+m6s.log
+[test] command_error=9.96515154838562e-08 drive_error=2.6181340217590332e-05 min_signed=9.977733861887828e-05
+[test] max relative rotation error: 3.674625055439735e-07 rad
+[test] independent reset and next targets OK
+[test] independent delayed targets OK
+
+kuka.log
+[test] command_error=9.5367431640625e-07 drive_error=0.0001735687255859375 min_signed=7.393980922643095e-05
+[test] max relative rotation error: 5.549084326794185e-07 rad
+[test] independent reset and next targets OK
+[test] independent delayed targets OK
+
+test_gym_register.log
+[test] gym.spec('Isaacsimenvs-SimToolReal-Direct-v0') → isaacsimenvs.tasks.simtoolreal.simtoolreal_env:SimToolRealEnv
+[test] configclass default num_envs = 24576
+[test] configclass default sim.dt   = 0.008333333333333333
+[test] agent_cfg['params']['config']['name'] = 0_simtoolreal
+[test] overlay applied: scene.num_envs 24576 → 77
+[test] Phase 1 registration smoke test OK
+
+test_action_pipeline.log
+[test] 20 chained steps, max |sim - gym| target error = 3.32e-06
+[test] action pipeline test OK
+
+test_transfer_invariants.log
+[test] 1. canonical joint order == JOINT_NAMES_ISAACGYM (29 joints)
+[test] 2. lab<->canon permutations consistent with live joint names
+[test] Lab indices in policy order: [0, 1, 2, 3, 4, 5, 6, 7, 12, 17, 22, 27, 8, 13, 18, 23, 9, 14, 19, 24, 10, 15, 20, 25, 11, 16, 21, 26, 28]
+[test] 3. PD gains/armature match canonical tables on all 29 joints
+[test] 4. all joint limits match gym Q_LOWER/UPPER_LIMITS
+[test] 5. arm reset pose == training default ([-1.571, 1.571, 0.0, 1.376, 0.0, 1.485, 1.308])
+[test] URDF effort and velocity limits match all 29 live joints
+[test] 6. reset actor (140), max |sim - gym| = 3.377e-07, joint normalization with rounded limits = 3.395e-05
+[test] 6. step actor (140), max |sim - gym| = 7.956e-05, joint normalization with rounded limits = 2.664e-04
+[test] critic (162) matches original stateList at reset and after step
+[test] 7. contact_offset=0.002 on 34 collision prims, gravity off on 30 bodies, self-collision on with 70 filtered targets, 10 fingertip materials per robot
+[test] transfer invariants test OK
+
+test_dextoolbench_reset.log
+[test] claw hammer: 5 collision shapes from /home/daisy/.cache/simtoolreal-spec/wt-12/assets/urdf/dextoolbench/hammer/claw_hammer/claw_hammer_decomposed.urdf
+[test] reset: policy, viewer and worker match the official poses
+[test] timeout reset: policy, viewer and worker match the official poses
+[test] second manual reset: policy, viewer and worker match the official poses
+[test] DexToolBench reset OK
+
+test_obs_action_spec.log
+[test] saved SAPG IDs [50.0, 40.0, 30.0, 20.0, 10.0, 0.0], block sizes [4096, 4096, 4096, 4096, 4096, 4096]
+[test] saved critic[152] vs closest_keypoint_max_dist: max difference 0
+[test] saved critic[152] vs closest_keypoint_max_dist_fixed_size: max difference 0.214413
+[test] checkpoint expects obs=140, states=162, actions=29
+[test] reset obs shape (4, 140), all finite
+[test] 5 random steps: obs/reward finite
+[test] obs/action spec test OK
+
+final-pretrained.log
+[test] loaded /home/daisy/Desktop/simtoolreal-integration/pretrained_policy/model.pth with matching observation and action configuration
+[test] first policy action (8, 29), range [-1.00000, 1.00000]
+[test] step 100/600: hits=0, lifted=2/8, mean_reward=1.658
+[test] step 200/600: hits=10, lifted=3/8, mean_reward=8.219
+[test] step 300/600: hits=17, lifted=6/8, mean_reward=8.855
+[test] step 400/600: hits=27, lifted=7/8, mean_reward=9.910
+[test] step 500/600: hits=34, lifted=7/8, mean_reward=9.839
+[test] step 600/600: hits=38, lifted=8/8, mean_reward=9.047
+[test] rollout done: total goal hits=38, envs ever lifted=8/8, mean reward/step=9.047
+[test] pretrained rollout test OK
