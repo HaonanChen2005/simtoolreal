@@ -33,7 +33,7 @@ PY="$HOME/.venvs/isaac3/bin/python"
 
 准备命令核对帧号、尺寸、编码、内参和逐文件 SHA-256。同版本输入或副本有变化时停止。需要保留新版本时用 `--version v2`。已有 B 掩码不会被准备命令改写。
 
-[轨迹处理命令](../dextoolbench/process_poses.py)要求用 `--destination-dir` 指定独立目录，拒绝覆盖已有文件。输入格式见[处理说明](data_collection_and_processing.md#step-4-process-poses-into-task-trajectory)。外部工具不受这些检查保护。自录时每次使用新的录制目录。
+[轨迹处理命令](../dextoolbench/process_poses.py)要求用 `--destination-dir` 指定独立目录，拒绝覆盖已有文件。输入格式见[处理说明](data_collection_and_processing.md#step-4-process-poses-into-task-trajectory)。外部工具不受这些检查保护。C 阶段使用独立的离线导入和只读校验入口。每次自录使用新的录制编号。见[自录批次与导入契约](reproduction_c_recordings.md)。
 
 ## 2. 官方清单
 
