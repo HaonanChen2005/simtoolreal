@@ -1,0 +1,111 @@
+2026-12-18  Isaac Lab 3.0 + Isaac Sim 6.2 + PhysX + cuda:0
+
+SHA-256
+e5464f4f2e4baa18da1490694b184723833d0e17f2d0b707af580a36da618873  /home/daisy/Desktop/simtoolreal-integration/outputs/spec-tickets/13/asset/m6s.usdc
+802c3f8d6d62691991dd003db145e6596c2772eb2351ccc2bad1d964fc5124e2  /home/daisy/Desktop/simtoolreal-integration/outputs/spec-tickets/13/asset/model.json
+ed073f90b44acb60332de7e6ff313c010173a7e68b0ef61fe0cfa94c3434a25d  /home/daisy/Desktop/simtoolreal-integration/outputs/spec-tickets/13/validated/eraser/replay.mp4
+c7c96486ae16dcce5d6b8499617ecca9aefd10ff7dcd5097bff8100e96014a1a  /home/daisy/Desktop/simtoolreal-integration/outputs/spec-tickets/13/validated/screwdriver/replay.mp4
+3fb5b15f30cf31a08da34cd70c229e817d45491aa4825941e0ef961098a790da  /home/daisy/Desktop/simtoolreal-integration/outputs/spec-tickets/13/validated/audit.json
+
+Source mesh / exported USD
+Max translation (m), rotation (rad) across all joint origins [5.66405146e-16 9.60307802e-12]
+......./home/daisy/.venvs/isaac3/lib/python3.12/site-packages/cmeel.prefix/lib/python3.12/site-packages/hppfcl/__init__.py:3: DeprecationWarning: Please update your 'hppfcl' imports to 'coal'
+  warnings.warn(
+Wrist (0, 0) STL=2.563 mm, USD=2.573 mm
+Wrist (0.5, 0) STL=2.687 mm, USD=3.094 mm
+Wrist (-0.5, 0) STL=2.500 mm, USD=2.747 mm
+Wrist (1, 0) STL=3.155 mm, USD=3.127 mm
+Wrist (0, 1) STL=2.564 mm, USD=2.616 mm
+Wrist (0, -1) STL=2.564 mm, USD=3.235 mm
+Wrist (0, 1.5) STL=1.694 mm, USD=1.256 mm
+Wrist (-0.7, 1.4) STL=0.000 mm, USD=-1.700 mm
+.Max support gap in metres 0.0005587681973688724 pads 0.00037072452233830044
+..
+----------------------------------------------------------------------
+Ran 10 tests in 12.621s
+
+OK
+Incompatible M6S wrist at Link5_L (3 colliders, expected 9). Rebuild the table approach asset with scripts/build_m6s.py (issue 13).
+issue11 false contact 187 misses 0
+clear count 211 intersections 36 gap MAE, max 11.960888390531084 16.84500575786046
+issue13 false contact 0 misses 0
+clear count 211 intersections 36 gap MAE, max 0.3274498457405811 1.1267781141267035
+
+PhysX contacts / held object / deployment cross checks
+axes
+Max individual axis error (rad) 4.425048828124445e-06
+Peak finger contact (N) 0.42285895
+reset
+Min clearance (m) 0.0024378955147815857 (209, 'Link7_L', 'Link5_L') 0.018938375901145315 (5, 'l_ring_finger_distal')
+eraser
+M6S task reset OK [0.06923645 0.24043003 0.9290189 ]
+Table support (N) 0.48029754
+Lift (m) 0.20939952 hold spread (m) 0.00017738342
+screwdriver
+M6S task reset OK [0.06923645 0.24043003 0.9290189 ]
+Table support (N) 0.5291677
+Lift (m) 0.20938504 hold spread (m) 0.00017756224
+obs
+[test] max palm speed error = 2.4121255e-07
+[test] max critic distance error = 6.1534547e-07 m, tool-specific discrepancy = 0.046745755 m
+[test] 6 envs, steps 0..8, max 134-column actor error = 7.5995922e-07
+[test] +20% box changes only the actor keypoints and scale
+network
+[test] untrained SAPG on cuda:0, selected group 0 of (50.0, 40.0, 30.0, 20.0, 10.0, 0.0)
+[test] procedural objects, 6 envs, 16 forward steps with default DR, action (6, 27), central value (6, 1), finite
+m6s
+[test] command_error=7.152557373046875e-07 drive_error=2.527330070734024e-05 min_signed=0.00018224772065877914
+[test] max relative rotation error: 6.698233552358287e-07 rad
+[test] independent reset and next targets OK
+[test] independent delayed targets OK
+
+Recorded normalized actions in fresh PhysX sessions
+eraser samples 1151
+action peak component error 0.0
+target peak component error 0.0
+joint peak component error 0.0
+bodies peak component error 0.0
+tool peak component error 0.0
+normal peak component error 0.0
+friction peak component error 0.0
+screwdriver samples 1151
+action peak component error 0.0
+target peak component error 0.0
+joint peak component error 0.0
+bodies peak component error 0.0
+tool peak component error 0.0
+normal peak component error 0.0
+friction peak component error 0.0
+
+Regression after merging issue 14
+inputs
+Ran 4 tests in 0.298s
+OK
+deployment
+Ran 6 tests in 1.891s
+OK
+hydra
+[test] verified spaces 27 134 156
+[test] Hydra config and untrained policy forward OK
+legacy
+[test] command_error=9.5367431640625e-07 drive_error=0.0001735687255859375 min_signed=7.393980922643095e-05
+[test] max relative rotation error: 5.549084326794185e-07 rad
+[test] independent reset and next targets OK
+[test] independent delayed targets OK
+gym_register
+[test] Phase 1 registration smoke test OK
+transfer_invariants
+[test] transfer invariants test OK
+obs_action_spec
+[test] obs/action spec test OK
+pretrained_rollout
+[test] rollout done: total goal hits=38, envs ever lifted=8/8, mean reward/step=9.047
+[test] pretrained rollout test OK
+
+Ruff on new scripts, M6S geometry, config and asset test
+All checks passed!
+
+ty on new scripts and M6S geometry/config, external bindings treated as dynamic
+pxr stubs declare Stage.Open as returning None. Coal, Open3D and Pinocchio export compiled symbols dynamically.
+analysis.replace-imports-with-any = ["pxr.**", "coal", "pinocchio", "open3d.**"]
+All checks passed!

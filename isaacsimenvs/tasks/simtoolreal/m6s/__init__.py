@@ -10,6 +10,7 @@ __all__ = ["build_m6s_asset", "m6s_articulation_cfg"]
 
 # The nominal table approach is 210 mm above the grip centre. Keep the
 # standalone asset's assembly reference at zero for import and drive checks.
+# Spread the MCP abduction angles to clear adjacent fingers under reset noise.
 _TASK_JOINT_POS = {
     "Joint1_L": -1.20859308,
     "Joint2_L": 1.55320253,
@@ -23,19 +24,19 @@ _TASK_JOINT_POS = {
     "l_thumb_mcp": 0.06353202,
     "l_thumb_ip": 0.91109299,
     "l_index_finger_mcp_flex": 0.60848997,
-    "l_index_finger_mcp_abd": -0.02732432,
+    "l_index_finger_mcp_abd": -0.20,
     "l_index_finger_pip": 1.09551281,
     "l_index_finger_dip": 0.16259713,
     "l_middle_finger_mcp_flex": 0.74198907,
-    "l_middle_finger_mcp_abd": 0.02058385,
+    "l_middle_finger_mcp_abd": -0.05,
     "l_middle_finger_pip": 1.00985621,
     "l_middle_finger_dip": 0.06405448,
     "l_ring_finger_mcp_flex": 0.69221868,
-    "l_ring_finger_mcp_abd": 0.04639599,
+    "l_ring_finger_mcp_abd": 0.09,
     "l_ring_finger_pip": 0.84807338,
     "l_ring_finger_dip": 0.07474564,
     "l_pinky_mcp_flex": 0.69117661,
-    "l_pinky_mcp_abd": 0.07893699,
+    "l_pinky_mcp_abd": 0.26,
     "l_pinky_pip": 0.35097916,
     "l_pinky_dip": 0.63044253,
 }
