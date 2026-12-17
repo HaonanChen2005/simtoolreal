@@ -12,6 +12,7 @@ from collections.abc import Iterable
 from pathlib import Path
 from statistics import fmean
 
+from dextoolbench.eval_inputs import check_release_task
 from dextoolbench.eval_isaacsim import CONTROL_HZ
 from dextoolbench.prepare_sources import TASKS
 from simtoolreal_shared.task_progress import trial_record
@@ -73,28 +74,6 @@ def _campaign(report: dict, scope: str) -> dict:
         "code_sha256": run.get("code_sha256"),
         **({"z_offset_m": inputs["z_offset_m"]} if scope != "real" else {}),
     }
-
-
-def _check_sim(inputs: dict, frozen: dict) -> None:
-    if not frozen:
-        raise ValueError("Simulation records require a B dataset")
-    item = frozen[inputs["task"]]
-    files = item["files"]
-    for key, source in (
-        ("trajectory", "trajectory"),
-        ("grasp_box", "grasp_box"),
-        ("visual_mesh", "mesh"),
-        ("object_urdf", "tool"),
-        ("table_urdf", "simulation_table"),
-    ):
-        if inputs[key]["sha256"] != files[source]["sha256"]:
-            raise ValueError(f"{key} differs from the B dataset")
-    if inputs["goal_count"] != item["goal_count"]:
-        raise ValueError("Inconsistent goal_count")
-    if [m["sha256"] for m in inputs["collision_meshes"]] != [
-        m["sha256"] for m in files["collision"]
-    ]:
-        raise ValueError("Collision meshes differ from the B dataset")
 
 
 def _check_trial(row: dict, inputs: dict, scope: str, count: int) -> None:
@@ -249,7 +228,7 @@ def summarize(
                 if prior["local_manifest"]["sha256"] != local["local_manifest"]["sha256"]:
                     raise ValueError(f"{task}: mixed C versions")
             else:
-                _check_sim(inputs, frozen)
+                check_release_task(inputs, frozen)
             for row in report["trials"]:
                 _check_trial(row, inputs, scope, count)
                 number = row["trial"]

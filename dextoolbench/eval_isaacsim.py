@@ -21,6 +21,9 @@ Run from the repository root after the Isaac Lab 3 setup in docs/isaac3_baseline
 from __future__ import annotations
 
 import argparse
+from contextlib import nullcontext, redirect_stdout
+from dataclasses import asdict
+import gzip
 import json
 import math
 import sys
@@ -30,11 +33,12 @@ from pathlib import Path
 from dextoolbench.data_paths import OFFICIAL_POLICY
 from dextoolbench.eval_inputs import (
     EvaluationInputs,
+    InputFile,
     check_evaluation_output,
     resolve_inputs,
 )
 from dextoolbench.mesh_geometry import OBJECT_BASE_SIZE_M
-from dextoolbench.prepare_sources import run_metadata
+from dextoolbench.prepare_sources import run_metadata, sha256
 from simtoolreal_shared.task_progress import (
     FIXED_SIZE_M,
     KEYPOINT_SCALE,
@@ -54,6 +58,10 @@ def _build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--scope", choices=["regression", "checkpoint", "formal_sim"],
                         default="regression")
     parser.add_argument("--run_id", help="Campaign identifier shared by all tasks in a trial report.")
+    parser.add_argument("--eval_seed", type=int, default=42, help="First M6S reset seed. Add one per trial.")
+    parser.add_argument("--m6s_usd", type=Path, help="M6S USD with adjacent model.json.")
+    parser.add_argument("--dataset", type=Path, help="Frozen b20-v1.json for M6S execution.")
+    parser.add_argument("--frozen_policy", type=Path, help="Reviewed policy.json for formal simulation only.")
     parser.add_argument("--config_path", type=Path, default=OFFICIAL_POLICY / "config.yaml")
     parser.add_argument("--checkpoint_path", type=Path, default=OFFICIAL_POLICY / "model.pth")
     parser.add_argument("--object_urdf", type=Path, help="Single-link decomposed tool URDF.")
@@ -78,9 +86,20 @@ def _build_parser() -> argparse.ArgumentParser:
     return parser
 
 
-def _select(parser: argparse.ArgumentParser, args: argparse.Namespace) -> tuple[EvaluationInputs, dict]:
-    if args.scope != "regression" and not (args.run_id or "").strip():
-        parser.error("--run_id is required for checkpoint and formal_sim campaigns")
+def _select(parser: argparse.ArgumentParser, args: argparse.Namespace):
+    if (args.scope != "regression" or args.platform == "m6s-wuji") and not (args.run_id or "").strip():
+        parser.error("--run_id is required for M6S, checkpoint and formal_sim campaigns")
+    if args.frozen_policy and args.scope != "formal_sim":
+        parser.error("--frozen_policy requires formal_sim")
+    if args.platform == "m6s-wuji":
+        if not args.check_inputs and not args.output_dir:
+            parser.error("M6S requires --output_dir")
+        if not 0 <= args.eval_seed <= 2**32 - args.num_episodes:
+            parser.error("M6S trial seeds must fit unsigned 32-bit integers")
+        if args.output_dir:
+            args.trace_goals = True
+    elif args.scope != "regression":
+        parser.error("KUKA evaluation is limited to --scope regression")
     if args.num_episodes < 1:
         parser.error("--num_episodes must be positive")
     if args.trace_goals and not args.output_dir:
@@ -90,6 +109,8 @@ def _select(parser: argparse.ArgumentParser, args: argparse.Namespace) -> tuple[
         inputs = resolve_inputs(
             f"{args.object_category}/{args.object_name}/{args.task_name}",
             platform=args.platform,
+            m6s_usd=args.m6s_usd,
+            dataset=args.dataset,
             force_table_urdf=args.force_table_urdf,
             config_path=args.config_path,
             checkpoint_path=args.checkpoint_path,
@@ -99,26 +120,70 @@ def _select(parser: argparse.ArgumentParser, args: argparse.Namespace) -> tuple[
             z_offset=args.z_offset,
             downsample_factor=args.downsample_factor,
         )
-        return inputs, inputs.load_weights()
+        if inputs.m6s_usd:
+            player, policy = load_m6s_policy(
+                inputs, scope=args.scope, device="cpu" if args.check_inputs else args.rl_device,
+                run_id=args.run_id, num_episodes=args.num_episodes, frozen_policy=args.frozen_policy,
+            )
+            return inputs, player, policy
+        return inputs, inputs.load_weights(), None
     except (OSError, ValueError) as exc:
         parser.error(str(exc))
+
+
+def load_m6s_policy(
+    inputs: EvaluationInputs, *, scope: str, run_id: str, num_episodes: int,
+    frozen_policy: Path | None, device: str = "cpu",
+):
+    """Check and identify the policy once before simulation or batch planning."""
+    if frozen_policy and scope != "formal_sim":
+        raise ValueError("A frozen policy is reserved for formal_sim")
+    with redirect_stdout(sys.stderr):
+        player = inputs.load_wuji(device)
+    if scope != "regression":
+        if player.epoch <= 0 or player.frame <= 0:
+            raise ValueError("An untrained policy is only valid for --scope regression")
+        if not player.lineage:
+            raise ValueError("A SAPG training checkpoint with experiment and attempt IDs is required")
+    policy = dict(
+        group_id=player.group_id, epoch=player.epoch, frame=player.frame,
+        actions=player.num_actions, actor=player.num_observations, critic=player.num_states,
+        diagnostic_only=scope == "regression",
+    )
+    if scope != "regression":
+        from dextoolbench.figure7 import formal_binding, training_binding
+
+        policy["lineage"] = player.lineage
+        if scope == "formal_sim":
+            policy = formal_binding(
+                inputs.manifest(), policy, run_id=run_id, episodes=num_episodes,
+                frozen=asdict(InputFile.read(frozen_policy)) if frozen_policy else None,
+            )
+        else:
+            policy["training"] = training_binding(inputs.manifest(), policy)
+    return player, policy
 
 
 def main() -> None:
     parser = _build_parser()
     if "--check_inputs" in sys.argv[1:]:
-        inputs, _ = _select(parser, parser.parse_args())
-        print(json.dumps(inputs.manifest(), indent=2, allow_nan=False))
+        args = parser.parse_args()
+        inputs, _, policy = _select(parser, args)
+        manifest = inputs.manifest()
+        if inputs.m6s_usd:
+            manifest["policy"] = policy
+            manifest["eval_seed"] = args.eval_seed
+        print(json.dumps(manifest, indent=2, allow_nan=False))
         return
 
     from isaaclab.app import add_launcher_args, launch_simulation
 
-    from isaacsimenvs.tasks.simtoolreal import SimToolRealEnvCfg
+    from isaacsimenvs.tasks.simtoolreal import SimToolRealEnvCfg, m6s_training_cfg
 
     add_launcher_args(parser)
     parser.set_defaults(headless=True)
     args = parser.parse_args()
-    inputs, weights = _select(parser, args)
+    inputs, weights, policy = _select(parser, args)
     log = EvaluationLog(
         inputs, scope=args.scope, num_episodes=args.num_episodes, output_dir=args.output_dir,
         trace_goals=args.trace_goals, run_id=args.run_id,
@@ -128,7 +193,17 @@ def main() -> None:
         rl_device=args.rl_device, force_table_urdf=args.force_table_urdf,
     )
     print("[eval] inputs", json.dumps(inputs.manifest(), allow_nan=False))
-    cfg = SimToolRealEnvCfg()
+    if inputs.m6s_usd:
+        cfg = m6s_training_cfg()
+        cfg.assets.m6s_usd = inputs.m6s_usd.path
+        cfg.seed = args.eval_seed
+        log.run.update(
+            group_id=weights.group_id, policy=policy,
+            diagnostic_only=args.scope == "regression", eval_seed=args.eval_seed,
+        )
+    else:
+        cfg = SimToolRealEnvCfg()
+        log.run["group_id"] = 50
     cfg.scene.num_envs = 1
     if args.capture_video:
         from isaaclab.envs.utils.video_recorder_cfg import VideoRecorderCfg
@@ -163,7 +238,7 @@ def _write_isaac_trajectory(goals_xyzw: list[list[float]], out_dir: Path) -> str
     return str(path)
 
 
-def _evaluate(cfg, args, tmp_dir: Path, log: EvaluationLog, weights: dict) -> None:
+def _evaluate(cfg, args, tmp_dir: Path, log: EvaluationLog, weights) -> None:
     import gymnasium as gym
 
     inputs = log.inputs
@@ -189,7 +264,7 @@ def _evaluate(cfg, args, tmp_dir: Path, log: EvaluationLog, weights: dict) -> No
     rs.reset_dof_vel_random_interval = 0.0
     rs.table_reset_z = 0.38
     rs.table_reset_z_range = 0.0
-    rs.start_arm_higher = True
+    rs.start_arm_higher = inputs.platform == "kuka-sharpa"
     # Preserve the fixed-pose configuration's legacy wxyz convention.
     sp = inputs.start_pose
     rs.fixed_start_pose = (sp[0], sp[1], sp[2], sp[6], sp[3], sp[4], sp[5])
@@ -215,8 +290,16 @@ def _evaluate(cfg, args, tmp_dir: Path, log: EvaluationLog, weights: dict) -> No
     term.success_steps = 1
     term.max_consecutive_successes = n_goals
 
-    with gym.make("Isaacsimenvs-SimToolReal-Direct-v0", cfg=cfg) as env:
-        _run_trials(env, args, log, weights)
+    task = "Isaacsimenvs-SimToolReal-M6S-Direct-v0" if inputs.m6s_usd else "Isaacsimenvs-SimToolReal-Direct-v0"
+    log.run["gym_task"] = task
+    with gym.make(task, cfg=cfg) as env:
+        motion = nullcontext()
+        if inputs.m6s_usd:
+            output = Path(args.output_dir)
+            output.mkdir(parents=True, exist_ok=True)
+            motion = gzip.open(output / "motion.jsonl.gz", "xt", encoding="utf-8")
+        with motion as stream:
+            _run_trials(env, args, log, weights, stream)
 
 
 def _verify_pose(actual, expected: list[float], label: str):
@@ -260,6 +343,27 @@ def _verify_reset(inner, obs, inputs: EvaluationInputs, *, trace_goals: bool = F
         "start_pose": state["object_pose"].tolist(),
         "first_goal": state["goal_pose"].tolist(),
     }
+    if inputs.m6s_usd:
+        import torch
+        from simtoolreal_shared.robot_profile import load_robot_profile
+
+        profile = load_robot_profile(inputs.platform, m6s_usd=inputs.m6s_usd.path)
+        if (
+            inner.robot_profile != profile
+            or state["robot_joint_names"] != list(profile.joint_names)
+            or Path(inner.cfg.assets.m6s_usd).resolve() != Path(inputs.m6s_usd.path)
+            or inner.cfg.action_space != 27
+            or obs["policy"].shape != (1, 134) or obs["critic"].shape != (1, 156)
+            or not all(torch.isfinite(value).all() for value in obs.values())
+            or not np.allclose(obs["policy"][0, 54:81].cpu().numpy(), state["robot_joint_pos"], atol=1e-6)
+            or inner.success_tolerance != SIMULATION.tolerance_m
+            or not math.isclose(inner.step_dt, 1 / CONTROL_HZ)
+        ):
+            raise ValueError("Live M6S robot, joint targets, observations, tolerance or rate disagree")
+        result.update(
+            robot_joint_names=state["robot_joint_names"], robot_joint_pos=state["robot_joint_pos"].tolist(),
+            robot_base_pose=state["robot_base_pose"].tolist(), table_pose=state["table_pose"].tolist(),
+        )
     if trace_goals:
         from dextoolbench.eval_geometry import verify_tool_geometry
 
@@ -280,6 +384,7 @@ class EvaluationLog:
         self.scope = scope
         self.num_episodes = num_episodes
         self.trials: list[dict] = []
+        self.resets: list[dict] = []
         self.goal_trace: list[dict] | None = [] if trace_goals else None
         code_files = [
             "dextoolbench/eval_isaacsim.py",
@@ -300,6 +405,18 @@ class EvaluationLog:
                 "isaacsimenvs/tasks/simtoolreal/utils/logging_utils.py",
                 "isaacsimenvs/tasks/simtoolreal/utils/termination_utils.py",
                 "dextoolbench/eval_geometry.py",
+            ])
+        if inputs.m6s_usd:
+            code_files.extend([
+                "deployment/wuji_sapg.py",
+                "isaacsimenvs/cfg/task/SimToolRealM6S.yaml",
+                "isaacsimenvs/tasks/simtoolreal/m6s/observation.py",
+                "isaacsimenvs/tasks/simtoolreal/m6s/asset.py",
+                "isaacsimenvs/tasks/simtoolreal/utils/action_utils.py",
+                "isaacsimenvs/tasks/simtoolreal/utils/reward_utils.py",
+                "simtoolreal_shared/joint_control.py",
+                "simtoolreal_shared/robot_profile.py",
+                "simtoolreal_shared/observation_layout.py",
             ])
         self.run = run_metadata(output_dir, code_files)
         self.run.update(scope=scope, num_episodes=num_episodes, control_hz=CONTROL_HZ)
@@ -364,6 +481,7 @@ class EvaluationLog:
         return {
             "run": self.run,
             "trials": self.trials,
+            **({"resets": self.resets} if self.inputs.m6s_usd else {}),
             "avg_goal_pct": fmean(scores) if scores else None,
             "avg_time_sec": fmean(lengths) / CONTROL_HZ if lengths else None,
             "episode_goal_pcts": scores,
@@ -372,7 +490,7 @@ class EvaluationLog:
         }
 
 
-def _run_trials(env, args, log: EvaluationLog, weights: dict) -> None:
+def _run_trials(env, args, log: EvaluationLog, weights, motion) -> None:
     import torch
 
     from deployment.rl_player import RlPlayer
@@ -386,20 +504,23 @@ def _run_trials(env, args, log: EvaluationLog, weights: dict) -> None:
         inner.goal_viz.set_visibility(False)
 
     n_act = inner.cfg.action_space
-    try:
-        player = RlPlayer(
-            num_observations=inner.cfg.observation_space,
-            num_actions=n_act,
-            config_path=inputs.config.path,
-            checkpoint_path=None,
-            device=args.rl_device,
-            num_envs=1,
-        )
-        player.player.set_weights(weights)
-    except (RuntimeError, ValueError, KeyError) as exc:
-        raise ValueError(
-            f"Checkpoint {inputs.checkpoint.path} does not match config {inputs.config.path}: {exc}"
-        ) from exc
+    if inputs.m6s_usd:
+        player = weights
+    else:
+        try:
+            player = RlPlayer(
+                num_observations=inner.cfg.observation_space,
+                num_actions=n_act,
+                config_path=inputs.config.path,
+                checkpoint_path=None,
+                device=args.rl_device,
+                num_envs=1,
+            )
+            player.player.set_weights(weights)
+        except (RuntimeError, ValueError, KeyError) as exc:
+            raise ValueError(
+                f"Checkpoint {inputs.checkpoint.path} does not match config {inputs.config.path}: {exc}"
+            ) from exc
     print(f"=> loaded checkpoint '{inputs.checkpoint.path}'")
 
     reset = {}
@@ -407,9 +528,12 @@ def _run_trials(env, args, log: EvaluationLog, weights: dict) -> None:
     final = None
     try:
         for ep in range(args.num_episodes):
-            player.player.init_rnn()
-            obs, _ = env.reset()
+            player.reset()
+            seed = args.eval_seed + ep if inputs.m6s_usd else None
+            obs, _ = env.reset(seed=seed)
             reset = _verify_reset(inner, obs, inputs, trace_goals=log.goal_trace is not None)
+            if inputs.m6s_usd:
+                log.resets.append({**reset, "seed": seed, "trial": ep + 1})
             log.activate_goal(0, reset["first_goal"], None)
             if ep == 0:
                 print("[eval] reset", json.dumps(reset))
@@ -430,14 +554,27 @@ def _run_trials(env, args, log: EvaluationLog, weights: dict) -> None:
                 obs, _, terminated, truncated, info = env.step(action)
                 step, final = next_step, info["episode_final"]
                 done = terminated[0].item() or truncated[0].item()
+                scored_goal = reached + 1
                 if log.goal_trace is not None:
                     reached = _trace_goal_step(inner, log, final, step, reached, done)
                 if done:
                     break
                 policy_obs = obs["policy"].to(args.rl_device)
-                action = player.get_normalized_action(
-                    policy_obs, deterministic_actions=True
-                ).to(inner.device)
+                action = player.get_normalized_action(policy_obs).to(inner.device)
+                if motion is not None:
+                    from isaacsimenvs.tasks.simtoolreal.pose_viewer import capture_pose_viewer_frame
+
+                    state = capture_pose_viewer_frame(inner, 0)
+                    # After a hit the distance describes the old goal, while
+                    # the next inference already targets the new one.
+                    motion.write(json.dumps({
+                        "trial": ep + 1, "step": step,
+                        "goal_index": scored_goal, "action_goal_index": reached + 1,
+                        "distance_m": float(inner._keypoints_max_dist[0].item()),
+                        "object_pose": state["object_pose"].tolist(),
+                        "q_rad": state["robot_joint_pos"].tolist(),
+                        "actor": policy_obs[0].tolist(), "action": action[0].tolist(),
+                    }, allow_nan=False) + "\n")
                 next_step += 1
 
             reached = int(final["successes"][0].item())
@@ -463,10 +600,10 @@ def _run_trials(env, args, log: EvaluationLog, weights: dict) -> None:
             log.finish(reached, step, "max_successes")
             step = None
         log.interrupt(reached, step)
-        _save_report(args, log, reset)
+        _save_report(args, log, reset, motion)
         raise
 
-    _save_report(args, log, reset)
+    _save_report(args, log, reset, motion)
 
 
 def _trace_goal_step(inner, log: EvaluationLog, final: dict, step: int,
@@ -490,7 +627,11 @@ def _trace_goal_step(inner, log: EvaluationLog, final: dict, step: int,
     return reached
 
 
-def _save_report(args, log: EvaluationLog, reset: dict) -> None:
+def _save_report(args, log: EvaluationLog, reset: dict, motion) -> None:
+    if motion is not None:
+        motion.close()
+        path = (Path(args.output_dir) / "motion.jsonl.gz").resolve()
+        log.run["motion"] = dict(path=str(path), sha256=sha256(path))
     results = log.summary()
     status = "INTERRUPTED" if any(
         trial["status"] in ("aborted", "missing") for trial in log.trials

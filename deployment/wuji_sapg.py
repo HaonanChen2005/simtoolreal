@@ -53,7 +53,7 @@ def _restore(path, actor, critic, *, ids, block, widths):
                 rollout = state["obs"][name]
                 if rollout.shape != (len(expected), width + 1) or not torch.equal(rollout[:, -1], expected):
                     raise ValueError(f"Saved {name} dimensions or SAPG IDs disagree with training config")
-        return state["frame"], state["epoch"]
+        return state["frame"], state["epoch"], state.get("lineage")
     except (AttributeError, KeyError, TypeError, ValueError, RuntimeError) as exc:
         raise ValueError(f"Invalid SAPG checkpoint {path}: {exc}") from exc
 
@@ -125,7 +125,7 @@ class WujiSapgPlayer:
 
         self._actor = build(params, self.num_observations, train["normalize_input"])
         self._critic = build(dict(central, model={"name": "central_value"}), self.num_states, central["normalize_input"])
-        self.frame, self.epoch = _restore(
+        self.frame, self.epoch, self.lineage = _restore(
             checkpoint_path, self._actor, self._critic, ids=ids, block=block,
             widths=(self.num_observations, self.num_states),
         )
