@@ -1,0 +1,38 @@
+/home/daisy/Desktop/simtoolreal/outputs/reproduction
+eval.json Counter({('regression', 'kuka-sharpa', None): 14, (None, 'kuka-sharpa', None): 13, (None, None, None): 2})
+policy.json 0
+campaign.json 0
+analysis_scope.json 0
+diagnostic C manifests 0
+/home/daisy/Desktop/simtoolreal-integration/outputs
+eval.json Counter({('regression', 'kuka-sharpa', None): 1, ('regression', 'm6s-wuji', True): 1})
+policy.json 0
+campaign.json 0
+analysis_scope.json 0
+diagnostic C manifests 4
+task	planned	measured	missing
+hammer/claw_hammer/swing_down	5	0	5
+hammer/claw_hammer/swing_side	5	0	5
+hammer/mallet_hammer/swing_down	5	0	5
+hammer/mallet_hammer/swing_side	5	0	5
+marker/sharpie_marker/draw_smile	5	0	5
+marker/sharpie_marker/write_c	5	0	5
+marker/staples_marker/draw_smile	5	0	5
+marker/staples_marker/write_c	5	0	5
+eraser/flat_eraser/wipe_smile	5	0	5
+eraser/flat_eraser/wipe_c	5	0	5
+eraser/handle_eraser/wipe_smile	5	0	5
+eraser/handle_eraser/wipe_c	5	0	5
+brush/blue_brush/sweep_forward	5	0	5
+brush/blue_brush/sweep_right	5	0	5
+brush/red_brush/sweep_forward	5	0	5
+brush/red_brush/sweep_right	5	0	5
+spatula/flat_spatula/serve_plate	5	0	5
+spatula/flat_spatula/flip_over	5	0	5
+spatula/spoon_spatula/serve_plate	5	0	5
+spatula/spoon_spatula/flip_over	5	0	5
+screwdriver/long_screwdriver/spin_vertical	5	0	5
+screwdriver/long_screwdriver/spin_horizontal	5	0	5
+screwdriver/short_screwdriver/spin_vertical	5	0	5
+screwdriver/short_screwdriver/spin_horizontal	5	0	5
+overall {"planned": 120, "measured": 0, "missing": 120, "unrecorded": 120, "coverage_pct": 0.0, "completed": 0, "failed": 0, "aborted": 0, "termination_reasons": {}, "mean_progress_pct": null, "completion_pct": null, "mean_elapsed_sec": null}
