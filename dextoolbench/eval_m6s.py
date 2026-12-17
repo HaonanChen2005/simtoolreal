@@ -110,6 +110,20 @@ def campaign_report(plan: dict) -> dict:
     return report
 
 
+def verify_formal_campaign(campaign_path: Path) -> dict:
+    """Rebuild a formal campaign from its original plan and task files."""
+    plan = InputFile.read(campaign_path.with_name("plan.json")).json_object()
+    if plan.get("scope") != "formal_sim":
+        raise ValueError("Expected a formal_sim campaign")
+    try:
+        report = campaign_report(plan)
+    except (AttributeError, KeyError, IndexError, TypeError) as error:
+        raise ValueError(f"{campaign_path}: invalid formal campaign field {error}") from error
+    if InputFile.read(campaign_path).json_object() != report:
+        raise ValueError(f"{campaign_path}: summary differs from raw trials")
+    return report
+
+
 def run_campaign(plan: dict, *, launcher=subprocess.run) -> None:
     """Run one simulator at a time. Preserve the completed prefix on failure."""
     output = Path(plan["output_dir"])
