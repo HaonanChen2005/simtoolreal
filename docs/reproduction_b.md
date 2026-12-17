@@ -61,13 +61,12 @@ ASSET=hammer/claw_hammer/swing_down
 
 抓取框保留其在工具系中的中心和三根轴。当前评估入口向原版策略传入三条边长除以 $0.04\,\mathrm{m}$ 得到的尺度。审计同时记录中心和轴向，供检查抓取区域与策略输入之间的差异。
 
-`--publish` 在全套 24 项通过检查后写入 `outputs/reproduction/B/datasets/`。`--snapshot` 可固定含失败项的审计结果，写入 `outputs/reproduction/B/audits/`。两种清单都记录实际使用的文件和散列，并保护已有的同名版本。用 `--version-map` 指定逐任务的版本，用 `--visual-rejections` 带入目检排除记录。
+`--publish` 在全套 24 项通过检查后写入 `outputs/reproduction/B/datasets/`。`--snapshot` 可固定含失败项的审计结果，写入 `outputs/reproduction/B/audits/`。两种清单都记录实际使用的文件和散列，并保护已有的同名版本。用 `--version-map` 指定逐任务的版本。审计自动读取[已记录的目检排除项](../.scratch/simtoolreal-reproduction/evidence/09-visual-rejections.json)。可用 `--visual-rejections` 增补按版本记录的排除项。
 
 ```bash
 E=.scratch/simtoolreal-reproduction/evidence
 "$HOME/.venvs/isaac3/bin/python" -m dextoolbench.official_b_release \
   --version-map "$E/09-versions.json" \
-  --visual-rejections "$E/09-visual-rejections.json" \
   --snapshot b09-v1
 ```
 

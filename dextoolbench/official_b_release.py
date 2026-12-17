@@ -7,6 +7,7 @@ import hashlib
 import json
 import subprocess
 import xml.etree.ElementTree as ET
+from functools import partial
 from pathlib import Path
 from zipfile import ZipFile
 
@@ -17,6 +18,7 @@ from dextoolbench.data_paths import (
     OFFICIAL_ARCHIVES,
     OFFICIAL_DATA,
     OFFICIAL_TRAJECTORIES,
+    REPO,
     WORK_ROOT,
     check_output,
 )
@@ -37,6 +39,10 @@ from dextoolbench.track_poses import (
     reconstruction_source,
     replay_digests,
     tracking_inputs,
+)
+
+RECORDED_REJECTIONS = (
+    REPO / ".scratch/simtoolreal-reproduction/evidence/09-visual-rejections.json"
 )
 
 
@@ -149,6 +155,30 @@ def tool_mass_kg(urdf: Path) -> float:
     if not np.isfinite(value) or value <= 0:
         raise ValueError(f"Expected positive tool mass in {urdf}")
     return value
+
+
+def file_record(root: Path, path: Path) -> dict:
+    if path.is_relative_to(root):
+        return {"work_path": str(path.relative_to(root)), "sha256": sha256(path)}
+    return {"path": str(path), "sha256": sha256(path)}
+
+
+def present_artifacts(root: Path, work: Path, track: Path, trajectory: Path) -> dict:
+    paths = {
+        "source_manifest": work / "sources.json",
+        "tracking_run": track / "run.json",
+        "tracking": track / "poses.json",
+        "replay": track / "reprojection.mp4",
+        "trajectory": trajectory,
+    }
+    records = {}
+    for name, path in paths.items():
+        if path.is_file():
+            try:
+                records[name] = file_record(root, path)
+            except OSError as error:
+                records[name] = {"path": str(path), "read_error": str(error)}
+    return records
 
 
 def verify_official_raw(task: str, source: dict) -> tuple[Path, bytes]:
@@ -326,11 +356,7 @@ def verify_task(root: Path, work: Path, task: str, track: Path, path: Path) -> d
         else None
     )
 
-    def record(path: Path) -> dict:
-        if path.is_relative_to(root):
-            return {"work_path": str(path.relative_to(root)), "sha256": sha256(path)}
-        return {"path": str(path), "sha256": sha256(path)}
-
+    record = partial(file_record, root)
     return {
         "status": "verified",
         "version": work.name,
@@ -442,6 +468,7 @@ def audit(root: Path, tasks: list[str], version: str, versions: dict) -> dict:
                 result = {
                     "status": "incomplete",
                     "version": work.name,
+                    "files": present_artifacts(root, work, track, path),
                     "published_stages": [
                         name
                         for name in (
@@ -478,6 +505,7 @@ def audit(root: Path, tasks: list[str], version: str, versions: dict) -> dict:
                 "status": "failed",
                 "version": work.name,
                 "reason": str(error),
+                "files": present_artifacts(root, work, track, path),
             }
     return {
         "phase": "B",
@@ -494,6 +522,31 @@ def audit(root: Path, tasks: list[str], version: str, versions: dict) -> dict:
     }
 
 
+def visual_rejections(extra: Path | None) -> dict:
+    sources = [RECORDED_REJECTIONS]
+    if extra is not None and extra.resolve() != RECORDED_REJECTIONS:
+        sources.append(extra)
+    result = {}
+    for path in sources:
+        for task, versions in read_json(path).items():
+            if task not in TASKS or not isinstance(versions, dict):
+                raise ValueError(
+                    f"{path}: expected known tasks with versioned visual rejections"
+                )
+            for version, reason in versions.items():
+                if (
+                    version in ("", ".", "..")
+                    or Path(version).name != version
+                    or not isinstance(reason, str)
+                    or not reason.strip()
+                ):
+                    raise ValueError(
+                        f"{path}: expected a version name and reason for {task}"
+                    )
+                result.setdefault(task, {}).setdefault(version, reason)
+    return result
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--root", type=Path, default=WORK_ROOT)
@@ -504,7 +557,7 @@ def main() -> None:
     parser.add_argument(
         "--visual-rejections",
         type=Path,
-        help="JSON task-to-reason exclusions from visual review.",
+        help="Additional task-to-version-to-reason exclusions from visual review.",
     )
     parser.add_argument("--task", action="append", choices=TASKS)
     output = parser.add_mutually_exclusive_group()
@@ -513,16 +566,11 @@ def main() -> None:
     args = parser.parse_args()
     try:
         versions = read_json(args.version_map) if args.version_map else {}
-        rejections = read_json(args.visual_rejections) if args.visual_rejections else {}
+        rejections = visual_rejections(args.visual_rejections)
     except (OSError, ValueError, TypeError) as error:
         parser.error(str(error))
     if versions.keys() - set(TASKS):
         parser.error("Version map must be an object keyed by known DexToolBench tasks")
-    if rejections.keys() - set(TASKS) or any(
-        not isinstance(reason, str) or not reason.strip()
-        for reason in rejections.values()
-    ):
-        parser.error("Visual rejections must map known DexToolBench tasks to reasons")
     names = [args.version, *versions.values()]
     label = args.publish if args.publish is not None else args.snapshot
     if label is not None:
@@ -540,17 +588,18 @@ def main() -> None:
     if path is not None and (path.exists() or path.is_symlink()):
         parser.error(f"Dataset version already exists: {path}")
     report = audit(root, args.task or TASKS, args.version, versions)
-    for task, reason in rejections.items():
-        row = report["tasks"].get(task)
-        if row is not None and row["status"] == "verified":
+    for task, row in report["tasks"].items():
+        if row["status"] != "verified":
+            continue
+        reason = rejections.get(task, {}).get(row["version"])
+        asset_reason = rejections.get(row["asset_task"], {}).get(row["asset_version"])
+        if reason or asset_reason:
             row.update(
                 status="failed_visual_review",
                 structural_checks="verified",
-                reason=reason,
+                reason=reason or f"Referenced asset: {asset_reason}",
             )
             report["complete"] = False
-    if rejections:
-        report["visual_rejections"] = rejections
     if path is None:
         print(json.dumps(report, indent=2, allow_nan=False))
         return

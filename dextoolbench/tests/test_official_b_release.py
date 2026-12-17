@@ -103,6 +103,32 @@ def test_incomplete_audit_can_be_frozen_without_publishing_a_dataset(tmp_path):
     assert not (tmp_path / "B/datasets").exists()
 
 
+def test_known_visual_rejection_blocks_publication_without_an_override(
+    tmp_path, monkeypatch
+):
+    from dextoolbench import official_b_release
+
+    task = "spatula/flat_spatula/flip_over"
+    row = {
+        "status": "verified",
+        "version": "b09-v3",
+        "asset_task": "spatula/flat_spatula/serve_plate",
+        "asset_version": "b09-v2",
+    }
+    monkeypatch.setattr(
+        official_b_release, "audit", lambda *_: {"complete": True, "tasks": {task: row}}
+    )
+    monkeypatch.setattr(
+        sys, "argv", ["audit", "--root", str(tmp_path), "--publish", "v1"]
+    )
+    with pytest.raises(SystemExit) as failure:
+        official_b_release.main()
+
+    assert failure.value.code == 2
+    assert row["status"] == "failed_visual_review"
+    assert not (tmp_path / "B/datasets/v1.json").exists()
+
+
 def test_invalid_tracking_record_is_reported_for_its_task(tmp_path):
     task = "brush/blue_brush/sweep_right"
     track = tmp_path / "B/derived" / task / "b09-v1/tracking/fp-01"
