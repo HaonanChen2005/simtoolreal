@@ -4,8 +4,6 @@ from __future__ import annotations
 
 import torch
 
-from .reset_utils import reset_goal_trackers
-
 
 def update_tolerance_curriculum(env) -> None:
     """Shrink success tolerance when completed episodes average enough goals."""
@@ -44,11 +42,8 @@ def compute_terminations(env) -> tuple[torch.Tensor, torch.Tensor]:
 
     # Authoritative updates on goal-hit.
     env._successes = env._successes + is_success.long()
-    goal_reset_ids = is_success.nonzero(as_tuple=False).squeeze(-1)
-    if goal_reset_ids.numel() > 0:
-        reset_goal_trackers(env, goal_reset_ids)
-        # zero the length buf so truncation doesn't fire
-        env.episode_length_buf[goal_reset_ids] = 0
+    # A hit extends the time limit even on the last allowed step.
+    env.episode_length_buf.masked_fill_(is_success, 0)
 
     # Termination causes.
     object_z_local = env.object.data.root_pos_w.torch[:, 2] - env_origins[:, 2]

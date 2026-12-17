@@ -86,11 +86,11 @@ def allocate_state_buffers(env) -> None:
     env._lifted_object = torch.zeros(
         env.num_envs, dtype=torch.bool, device=env.device
     )
-    # the maximum distance between the object and the goal since the last goal reset
+    # Best maximum keypoint error for the current goal.
     env._closest_keypoint_max_dist = torch.full(
         (env.num_envs,), -1.0, device=env.device
     )
-    # the minimum distance between a fingertip and the object since the last goal reset
+    # Best fingertip distances over this grasp (legacy KUKA: current goal).
     env._closest_fingertip_dist = torch.full(
         (env.num_envs, NUM_FINGERTIPS), -1.0, device=env.device
     )
@@ -365,13 +365,14 @@ def _reset_goal_pose(env, env_ids: torch.Tensor, mode: str) -> None:
 
 def _clear_goal_trackers(env, env_ids: torch.Tensor) -> None:
     env._closest_keypoint_max_dist[env_ids] = -1.0
-    env._closest_fingertip_dist[env_ids] = -1.0
     env._near_goal_steps[env_ids] = 0
 
 
 def reset_goal_trackers(env, env_ids: torch.Tensor) -> None:
     """Clear per-goal trackers and sample the next goal."""
     _clear_goal_trackers(env, env_ids)
+    if env.robot_profile.name == "kuka-sharpa":
+        env._closest_fingertip_dist[env_ids] = -1.0
     _reset_goal_pose(env, env_ids, mode=env.cfg.reset.goal_sampling_type)
 
 
@@ -387,6 +388,7 @@ def reset_env_state(env, env_ids: torch.Tensor) -> None:
     env._prev_episode_successes[env_ids] = env._successes[env_ids]
 
     _clear_goal_trackers(env, env_ids)
+    env._closest_fingertip_dist[env_ids] = -1.0
     env._lifted_object[env_ids] = False
     env._successes[env_ids] = 0
 

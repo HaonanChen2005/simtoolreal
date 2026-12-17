@@ -22,7 +22,7 @@ from .utils.obs_utils import (
     build_student_observations,
     compute_intermediate_values,
 )
-from .utils.reset_utils import allocate_state_buffers, reset_env_state
+from .utils.reset_utils import allocate_state_buffers, reset_env_state, reset_goal_trackers
 from .utils.reward_utils import compute_rewards
 from .utils.scene_utils import apply_physx_material_properties, setup_scene
 from .utils.termination_utils import compute_terminations, update_tolerance_curriculum
@@ -82,7 +82,17 @@ class SimToolRealEnv(DirectRLEnv):
         return compute_terminations(self)
 
     def _get_rewards(self) -> torch.Tensor:
+        # Lab computes done flags before rewards. Score the old goal before
+        # clearing its best distance. Preserve the published KUKA rollout's
+        # reset-before-reward convention, including its terminal resampling.
+        legacy = self.robot_profile.name == "kuka-sharpa"
+        advance = self._is_success if legacy else self._is_success & ~self.reset_buf
+        ids = advance.nonzero(as_tuple=False).squeeze(-1)
+        if legacy and ids.numel():
+            reset_goal_trackers(self, ids)
         reward = compute_rewards(self)
+        if not legacy and ids.numel():
+            reset_goal_trackers(self, ids)
         log_step_metrics(self)
         return reward
 
