@@ -18,3 +18,9 @@ Blocked by: 21, 28
 - [ ] 保存逐任务进度、完整轨迹成功率和耗时，说明异常及复测原因。
 
 ## Comments
+
+2026-12-18 离线准备。核对了 [#27 现场索引](../evidence/27-site.md)、[#28 辨识报告](../evidence/28-identify.md)、[#30 逐次汇总](../evidence/30-report.md)和 [C 阶段交付格式](../../../docs/reproduction_c_processing.md)。#21 尚无正式仿真结果，#28 尚无实测批次。按规格 Testing Decisions 登记公开测试入口。
+
+- `python -m dextoolbench.real_trials` 在无现场记录时只列 $24\times5=120$ 次计划。检查任务、覆盖和缺项。空计划不能说明策略表现。
+- `dextoolbench.real_trials.import_trials(plan, output)` 及对应命令核对获准离线分析的逐次记录、冻结策略、#21 正式仿真、#27 批次、#28 辨识和 C 自录版本。按 [#19 判据](../../../docs/task_progress.md)复查位姿和终止计数，按 #30 汇总首次试验，保留复测原因与原件。用临时样本核对缺项、失败、安全中止和错误输入的处理。测试不验证现场签核真实性、跟踪精度或硬件保护。
+- 单次复查入口 `review_trial` 读取同一任务的 C 目标和按采集顺序保存的有效位姿，核对 $d<0.03\,\mathrm m$、逐帧推进和终止计数。逐批复查入口 `review_batch` 检查 #27、#28、数据使用记录和实物是否相符。这两个入口不单独发布结果。正式仿真和冻结策略由导入入口复核。
