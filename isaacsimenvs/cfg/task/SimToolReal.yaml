@@ -5,7 +5,7 @@ decimation: 2
 episode_length_s: 10.0
 action_space: 29
 # observation_space / state_space are computed in SimToolRealEnv.__init__ from
-# obs.obs_list / obs.state_list (see Phase D). Configclass defaults (140/140)
+# obs.obs_list / obs.state_list (see Phase D). Configclass defaults (140/162)
 # act only as transient placeholders before __init__ overwrites them.
 
 # -----------------------------------------------------------------------------
@@ -15,7 +15,7 @@ sim:
   dt: 0.00833333333   # 1/120
   render_interval: 2
   gravity: [0.0, 0.0, -9.81]
-  physx:
+  physics:
     solver_type: 1                     # 1 = TGS (matches legacy)
     min_position_iteration_count: 8
     max_position_iteration_count: 8
@@ -32,13 +32,8 @@ sim:
 scene:
   num_envs: 24576
   env_spacing: 1.2
-  # Both must be false for MultiUsdFileCfg to spawn per-env distinct
-  # handle_head USDs: replicate_physics=false makes PhysX parse each env
-  # as its own subtree; clone_in_fabric=false makes the cloner land env
-  # prims in the USD stage (not just Fabric), so the multi-asset
-  # spawner's find_matching_prim_paths sees env_1..env_{N-1}.
+  # PhysX parses each tool variant independently.
   replicate_physics: false
-  clone_in_fabric: false
 
 # -----------------------------------------------------------------------------
 # 3) assets — URDFs, procedural-generation knobs, static per-material frictions

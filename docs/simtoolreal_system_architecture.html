@@ -1,0 +1,297 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SimToolReal · 交互式系统架构</title>
+<style>
+*{box-sizing:border-box}body{margin:0;color:#18263f;background:#f5f7fb;font:14px/1.55 Inter,"Segoe UI","Noto Sans CJK SC",sans-serif;--blue:#245fe5;--line:#dee5ef;--muted:#62748d}button,input{font:inherit}button{color:inherit;border:0;background:none;cursor:pointer;padding:7px 11px;border-radius:8px;display:inline-flex;align-items:center;justify-content:center;gap:7px}button:hover{background:#edf3ff;color:var(--blue)}button:focus-visible,[tabindex]:focus-visible{outline:2px solid #1674e6;outline-offset:2px}button svg,h3 svg,.ico{width:18px;height:18px;flex:none}header,.row,nav,.bar,.brand,.key{display:flex;align-items:center;gap:12px}header,.row,.bar{justify-content:space-between}header{height:70px;background:white;border-bottom:1px solid var(--line);padding:0 3vw}nav{height:100%;gap:10px}nav button{height:100%;position:relative;border-radius:0;padding:0 15px;color:#52647b;font-weight:500}nav button.active{color:var(--blue);font-weight:700}nav .active:after{content:"";position:absolute;bottom:0;left:10px;right:10px;height:3px;background:currentColor;border-radius:4px}.brand{font:bold 22px Arial;letter-spacing:-.7px;gap:9px}.brand svg{width:35px;height:35px}.border,.seg{border:1px solid var(--line);background:#fff}main{max-width:1780px;margin:auto;padding:24px 3vw}.intro{margin-bottom:20px;flex-wrap:wrap}h1,h2,h3,p{margin:0}h1{font-size:26px;letter-spacing:.3px}p,small{color:var(--muted)}.intro p{margin-top:4px}.seg{border-radius:10px;padding:4px;display:flex;flex-wrap:wrap;gap:2px;font-size:13px}.seg button.on{background:#e9f1ff;color:#1757d0;font-weight:650}.layout{display:grid;grid-template-columns:minmax(0,1fr) clamp(322px,25vw,408px);gap:18px}.panel{background:white;border:1px solid #dae3ef;box-shadow:0 3px 10px #26395205;border-radius:16px;overflow:hidden}.graph{display:flex;flex-direction:column}.bar{padding:12px 18px;min-height:56px;flex-wrap:wrap}.bar.top{border-bottom:1px solid var(--line)}.key{font-size:12px;color:#586983;flex-wrap:wrap;gap:14px}.key span{display:flex;align-items:center;gap:6px}.key i{width:9px;height:9px;border-radius:3px}.tools{display:flex;gap:2px;align-items:center;font-size:12px;color:#51657f}.tools button{padding:6px}.bottom .tools button{padding:8px 12px;font-size:14px}.tools output{min-width:40px;text-align:center}.canvas{position:relative;flex:1;background:radial-gradient(#d7e1f0 0.8px,transparent 1px) 0 0/16px 16px,#fcfdff;overflow:hidden;min-height:410px}#map{display:block;width:100%;height:100%;position:absolute;touch-action:none;cursor:grab;user-select:none}.node,.laneTitle,.edge,.hot{cursor:pointer}.node:hover rect.box,.node:focus rect.box{stroke:var(--blue);stroke-width:2}.edge:hover path.wire{stroke:#216afa;stroke-width:3}.laneTitle:hover text{fill:#245fe5}.wire{fill:none;stroke-linecap:round;stroke-linejoin:round}.bottom{border-top:1px solid var(--line);min-height:66px}.primary{background:var(--blue);color:white;font-weight:500;padding:9px 16px}.primary:hover{background:#164cc3;color:white}.hint{font-size:12px;color:var(--muted)}.layout{height:clamp(620px,calc(100dvh - 230px),880px)}aside{overflow:auto!important;scrollbar-width:thin}aside>.bar{font-weight:650}.tag{font-size:11px;color:#536581;background:#f2f5fa;padding:4px 8px;border-radius:6px;font-weight:500}.detail{padding:20px 22px}.head{display:flex;align-items:center;gap:13px;margin:0 0 20px}.tile{width:46px;height:46px;border-radius:12px;display:grid;place-items:center}.tile svg{width:26px;height:26px}h2{font-size:19px}.en{color:var(--muted);font:12px/1.5 ui-monospace,monospace}.section{padding:16px 0;border-top:1px solid #e8edf5}.section h3{display:flex;align-items:center;gap:8px;font-size:14px;margin-bottom:10px}.section h3 span{font:600 11px monospace;letter-spacing:1px;color:#7d8da4}.section p,.field{color:#40536c;font-size:13px;line-height:1.8}.field{padding:6px 9px;background:#f5f8fc;margin-top:5px;border-radius:6px;display:flex;justify-content:space-between;gap:6px}.field b{color:#235dcc;font-size:12px;font-weight:500}details{margin:9px 0;background:#f5f8fe;border-radius:8px;padding:11px;overflow:auto;font-size:13px}summary{cursor:pointer;color:#2458bd}math{font-size:16px;margin:12px 0}.vec{display:flex;gap:2px;height:26px;margin:12px 0}.vec button{padding:0;border-radius:3px;min-width:3px}.vec button:hover{outline:2px solid #172d50}.list button{width:100%;justify-content:space-between;font-size:12px;padding:6px 8px}.list button.on{background:#eaf2ff;color:#174cb1}footer{margin-top:14px;font-size:12px;color:#657791}.tip{position:fixed;pointer-events:none;background:#162844;color:white;padding:10px 14px;max-width:290px;border-radius:9px;font-size:13px;z-index:5;box-shadow:0 4px 18px #14265226}.tip small{color:#c8d9f8}#status{max-width:52%;text-align:right}.mobile{display:none}.range{display:flex;align-items:center;gap:6px;font-size:12px}input{min-width:0;flex:1;accent-color:#2564db}
+@media(max-width:1080px){nav{gap:0}nav button{padding:0 10px}main{padding:16px}.layout{gap:10px;grid-template-columns:minmax(0,1fr) 300px}.bar{padding:10px}.key{gap:7px}.detail{padding:14px}.bottom{gap:3px}.bottom .tools button{padding:5px}}
+@media(max-width:900px){.layout{display:block;height:auto}.canvas{height:64vw;min-height:300px}aside{margin-top:12px}header{height:auto;flex-wrap:wrap;padding:10px 16px 0;gap:6px}nav{order:3;width:100%;justify-content:space-between;overflow:auto;height:46px}nav button{white-space:nowrap;font-size:13px;padding:0 8px}.brand{font-size:19px}.intro{margin-bottom:12px}h1{font-size:22px}.intro p{font-size:12px}.mobile{display:inline}footer{flex-wrap:wrap}#status{max-width:100%;text-align:left}.bar{gap:6px}.bottom{font-size:12px}}
+#picker{display:none}
+@media(max-width:700px){#picker{display:block;max-width:90%;padding:6px 9px;color:#214479;background:white;border:1px solid #cfdbef;border-radius:7px;font-size:14px}.bottom .tools button{font-size:12px;padding:6px 8px}.canvas{min-height:265px}}
+</style>
+<header><div class="brand"><svg viewBox="0 0 36 36" fill="none"><rect width="36" height="36" rx="10" fill="#245fe5"/><path d="M8 12 18 6l10 6-10 6z" fill="white"/><path d="m8 16 10 6 10-6M8 22l10 6 10-6" stroke="white" stroke-width="2.5" stroke-linejoin="round"/></svg>SimToolReal</div><nav></nav><button id="full" class="border"></button></header>
+<main>
+<div class="row intro"><div><h1></h1><p id="desc"></p></div><div class="seg" id="mode"></div></div>
+<div class="layout"><div class="panel graph">
+<div class="bar top"><div class="key" id="key"></div><div class="tools" id="zoom"></div></div>
+<div class="canvas"><svg id="map" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 930 600" aria-label="交互式系统数据流图"></svg></div>
+<div class="bar bottom"><div class="tools"><button class="primary" id="play"></button><button id="step"></button><button id="reset"></button></div><span class="hint" id="status" aria-live="polite"></span></div>
+</div><aside class="panel"><div class="bar top"><span id="sideTitle"></span><select aria-label="选择模块" id="picker"></select><span class="tag">架构设计 · 待验证</span></div><div class="detail" id="detail"></div></aside></div>
+<footer class="row"><span>天机 M6 左臂　/　Wuji Hand 2.2 左手　/　ZED 2i</span><span>离线交互示意 · 无设备连接 · 数值为设计值或示例</span></footer>
+</main><div class="tip" hidden></div>
+<script>
+'use strict';
+const $=s=>document.querySelector(s), map=$('#map'), tip=$('.tip');
+const paths={
+box:'M3 7l9-5 9 5v10l-9 5-9-5z M3 7l9 5 9-5 M12 12v10',
+sim:'M2 4h20v13H2z M8 21h8 M12 17v4 M7 12l3-4 4 5 2-3 2 2',
+net:'M5 5l7 7-7 7m14-14-7 7 7 7M5 5v14M19 5v14M7 5a2 2 0 1 1-4 0 2 2 0 1 1 4 0 M21 5a2 2 0 1 1-4 0 2 2 0 1 1 4 0M7 19a2 2 0 1 1-4 0 2 2 0 1 1 4 0M21 19a2 2 0 1 1-4 0 2 2 0 1 1 4 0',
+chip:'M5 5h14v14H5z M9 9h6v6H9z M9 2v3m6-3v3M9 19v3m6-3v3M2 9h3m-3 6h3m14-6h3m-3 6h3',
+cam:'M2 6h20v12H2z M10 12a2.5 2.5 0 1 1-5 0 2.5 2.5 0 1 1 5 0M19 12a2.5 2.5 0 1 1-5 0 2.5 2.5 0 1 1 5 0',
+scan:'M3 8V3h5m8 0h5v5M3 16v5h5m8 0h5v-5M7 14l2-6 6-1 2 7-4 3z',
+axis:'M6 18V2m-3 3 3-3 3 3M6 18h16m-3-3 3 3-3 3M6 18 18 6m-5 0h5v5',
+goal:'M20 12a8 8 0 1 1-8-8M16 12a4 4 0 1 1-4-4M12 12l9-9M17 3v4h4',
+arm:'M3 21h13l-2-4H5zM7 17l-2-7 4-4 4 3-3 8M10 6l7-3 2 4-6 3M18 7l1 4m-3 3 3-3 3 3M8 10h1',
+layers:'M2 7l10-5 10 5-10 5zM2 12l10 5 10-5M2 17l10 5 10-5',
+tune:'M3 5h5m4 0h9M3 12h10m4 0h4M3 19h3m4 0h11M8 3h4v4H8zM13 10h4v4h-4zM6 17h4v4H6z',
+graph:'M3 3v18h18M6 15l5-6 3 3 7-8',
+play:'M6 4l13 8-13 8z',pause:'M8 4v16m8-16v16',step:'M5 5l10 7-10 7zM19 5v14',reset:'M4 11a8 8 0 1 1 2 7M4 5v6h6',plus:'M4 12h16M12 4v16',minus:'M4 12h16',full:'M3 9V3h6m6 0h6v6M3 15v6h6m6 0h6v-6',arrow:'M3 12h18l-6-6m6 6-6 6',input:'M3 12h12l-4-4m4 4-4 4M14 4h6v16h-6',output:'M10 4H4v16h6m-1-8h12l-5-5m5 5-5 5'
+};
+const glyph=k=>'<path d="'+paths[k]+'" fill="'+(k==='play'?'currentColor':'none')+'" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>',icon=k=>'<svg viewBox="0 0 24 24" aria-hidden="true">'+glyph(k)+'</svg>';
+const colors=['#2168dc','#078268','#774aca','#d56224','#af7608','#526b8a'];
+$('#key').innerHTML=['感知与输入','仿真环境','策略网络','动作执行','任务目标','数据处理'].map((t,i)=>'<span><i style="background:'+colors[i]+'"></i>'+t+'</span>').join('');
+const data={};
+function def(id,title,en,type,ico,inputs,process,outputs,formula=''){data[id]={id,title,en,type,ico,inputs,process,outputs,formula}}
+
+def('tool','训练工具生成','Tool Generator',1,'box','手柄与工具头|几何参数与随机种子','组合手柄和工具头，生成不同尺寸的训练物体及碰撞几何。DexToolBench 的 12 件测试工具单独保留。','工具模型 · URDF|物体尺度 · 3 维');
+def('dr','域随机化','Randomization',1,'tune','物理参数范围|感知与控制延迟分布','分别采样质量、摩擦、初始状态和观测噪声。用延迟缓冲区模拟通信和感知延迟。','随机化配置');
+def('sim','物理仿真','Isaac Lab · PhysX',1,'sim','工具模型与场景参数|关节目标 · 27 维 (rad)|目标位姿 · 7 维','Isaac Lab 调用 PhysX 计算关节运动、物体接触和工具位姿。训练时可直接读取物理状态，并模拟感知误差。','机器人与工具状态|接触与终止信号');
+def('sapg','策略优化','SAPG',2,'graph','观测、动作与奖励|价值估计、终止信号','多个探索分组并行采样。利用回报与价值估计计算优势，更新策略网络和价值网络。部署时导出 Actor 及其归一化统计量。','更新后的网络参数|归一化统计量');
+def('weights','策略权重','Checkpoint',2,'layers','SAPG 参数|观测归一化统计量','保存训练检查点。部署时载入冻结的 Actor、归一化统计量和匹配的机器人配置。','策略参数与统计量');
+def('zed','双目相机','ZED 2i',0,'cam','双目图像|相机标定参数','输出校正左目彩色图和对齐的深度图。沿用本机 ZED 2i 配置，基准分辨率为 1280 × 720。深度进入几何计算前从毫米换算为米。','RGB · rgb8|深度 · 16UC1 mm|相机内参 K 与时间戳');
+def('sam','工具分割','SAM3',0,'scan','冻结帧 · RGB|工具文本提示','工作站在注册帧上提取目标工具的像素区域。初始化或重新注册时调用，正常跟踪时跳过。','工具掩膜 · H × W');
+def('mesh','工具模型','Object Mesh',0,'box','实物尺寸和几何|工具局部坐标系','对齐 CAD 模型、任务轨迹和仿真工具的原点、轴向与尺度。','三角网格 · m|工具局部关键点');
+def('fp','位姿估计','FoundationPose',0,'axis','RGB-D 与内参 K|工具网格和初始掩膜','Jetson 上的 FoundationPose 将三维模型与图像中的工具配准，估计工具在左目光学坐标系中的位置和姿态。','相机系工具位姿 · SE(3)');
+def('prior','上一帧位姿','Pose Cache',5,'layers','上次跟踪结果|时间戳与有效性','缓存最近一次有效位姿，为下一帧的姿态更新提供初值。跟踪丢失时重新注册。','跟踪初值 · SE(3)');
+def('track','连续跟踪','Pose Tracking',0,'scan','当前 RGB-D 与内参|上一帧位姿|工具网格','沿用初始注册的模型，根据新帧细化位姿。标记跟踪丢失或过期的结果，避免把旧帧当成新测量。','相机系工具位姿 · SE(3)|时间戳与有效性');
+def('pose','坐标变换','Base Transform',5,'axis','相机系工具位姿|相机到基座的外参','将 ZED 左目光学系中的工具位姿变换至天机基座 base_link。保持工具模型原点一致。B、C、O 分别表示基座、相机和工具。','基座系工具位姿 · 7 维|位置 m，四元数 XYZW','<span class="katex"><math xmlns="http://www.w3.org/1998/Math/MathML" display="block"><semantics><mrow><msup><mrow></mrow><mi>B</mi></msup><msub><mi>T</mi><mi>O</mi></msub><mo>=</mo><msup><mrow></mrow><mi>B</mi></msup><msub><mi>T</mi><mi>C</mi></msub><mtext> </mtext><msup><mrow></mrow><mi>C</mi></msup><msub><mi>T</mi><mi>O</mi></msub></mrow><annotation encoding="application/x-tex">{}^BT_O={}^BT_C\\,{}^CT_O</annotation></semantics></math></span>');
+def('goal','目标管理','Goal Manager',4,'goal','工具当前位姿|目标轨迹与工具尺度','比较当前和目标位姿对应的四个工具关键点。最大距离满足当前任务的阈值与保持条件时，推进到下一个目标。训练中可从随机目标采样。','当前目标位姿 · 7 维|目标序号与完成状态','<span class="katex"><math xmlns="http://www.w3.org/1998/Math/MathML" display="block"><semantics><mrow><mi>d</mi><mo>=</mo><munderover><mrow><mi>max</mi><mo>⁡</mo></mrow><mrow><mi>i</mi><mo>=</mo><mn>1</mn></mrow><mn>4</mn></munderover><mi mathvariant="normal">∥</mi><msub><mi>p</mi><mi>i</mi></msub><mo>−</mo><msubsup><mi>p</mi><mi>i</mi><mo lspace="0em" rspace="0em">∗</mo></msubsup><msub><mi mathvariant="normal">∥</mi><mn>2</mn></msub></mrow><annotation encoding="application/x-tex">d=\\max_{i=1}^4\\|p_i-p_i^{*}\\|_2</annotation></semantics></math></span>');
+def('robot','机器人反馈','Joint Feedback',0,'arm','天机 M6 左臂 · 7 关节|Wuji 左手 · 20 关节','统一关节顺序、单位与时间戳。仿真从物理引擎读取反馈，真机从驱动读取实际位置和速度。','关节位置 · 27 维 (rad)|关节速度 · 27 维 (rad/s)');
+def('fk','正运动学','Forward Kinematics',5,'axis','关节位置 · 27 维 (rad)|机器人模型与参考点偏移','按运动链计算掌心与五个指腹中心在基座系下的位置和方向。仿真端可读取连杆状态进行对照。','掌心位姿 · 7 维|指腹位置 · 15 维');
+def('obs','观测构造','Observation Builder',5,'layers','关节位置、速度与历史目标 · 81 维|掌心位姿与相对指尖位置 · 22 维|工具姿态、尺度与关键点差 · 31 维','将工具关键点分别与掌心、目标关键点做差。按固定顺序拼接十组特征，生成策略输入。策略接收几何特征，无需直接处理图像。','策略观测 · 134 维','<span class="katex"><math xmlns="http://www.w3.org/1998/Math/MathML" display="block"><semantics><mrow><mo stretchy="false">[</mo><msub><mi>p</mi><mi>i</mi></msub><mo>−</mo><msub><mi>p</mi><mrow><mi mathvariant="normal">p</mi><mi mathvariant="normal">a</mi><mi mathvariant="normal">l</mi><mi mathvariant="normal">m</mi></mrow></msub><mo separator="true">,</mo><mtext> </mtext><msub><mi>p</mi><mi>i</mi></msub><mo>−</mo><msubsup><mi>p</mi><mi>i</mi><mo lspace="0em" rspace="0em">∗</mo></msubsup><msubsup><mo stretchy="false">]</mo><mrow><mi>i</mi><mo>=</mo><mn>1</mn></mrow><mn>4</mn></msubsup></mrow><annotation encoding="application/x-tex">[p_i-p_{\\rm palm},\\ p_i-p_i^{*}]_{i=1}^4</annotation></semantics></math></span>');
+def('norm','观测归一化','Normalization',5,'tune','策略观测 · 134 维|训练统计量','按训练配置进行裁剪和标准化。部署时冻结统计量，保持与训练相同的特征顺序。','标准化观测 · 134 维','<span class="katex"><math xmlns="http://www.w3.org/1998/Math/MathML" display="block"><semantics><mrow><mover accent="true"><mi>x</mi><mo>^</mo></mover><mo>=</mo><mo stretchy="false">(</mo><mi>x</mi><mo>−</mo><mi>μ</mi><mo stretchy="false">)</mo><mi mathvariant="normal">/</mi><msqrt><mrow><msup><mi>σ</mi><mn>2</mn></msup><mo>+</mo><mi>ϵ</mi></mrow></msqrt></mrow><annotation encoding="application/x-tex">\\hat x=(x-\\mu)/\\sqrt{\\sigma^2+\\epsilon}</annotation></semantics></math></span>');
+def('actor','策略推理','Actor Network',2,'net','标准化观测 · 134 维|策略参数与探索条件','策略网络根据机器人状态、工具相对位置和目标误差预测动作。训练时按探索分组采样，部署时使用确定性输出。','归一化动作 · 27 维','<span class="katex"><math xmlns="http://www.w3.org/1998/Math/MathML" display="block"><semantics><mrow><msub><mi>a</mi><mi>t</mi></msub><mo>=</mo><msub><mi>π</mi><mi>θ</mi></msub><mo stretchy="false">(</mo><msub><mover accent="true"><mi>o</mi><mo>^</mo></mover><mi>t</mi></msub><mo stretchy="false">)</mo><mo>∈</mo><mo stretchy="false">[</mo><mo>−</mo><mn>1</mn><mo separator="true">,</mo><mn>1</mn><msup><mo stretchy="false">]</mo><mn>27</mn></msup></mrow><annotation encoding="application/x-tex">a_t=\\pi_\\theta(\\hat o_t)\\in[-1,1]^{27}</annotation></semantics></math></span>');
+def('critic','价值估计','Critic Network',2,'net','特权状态 · 156 维','训练时使用完整状态估计未来折扣回报。比 Actor 多出速度、距离、进度和奖励等 22 维信息。部署时不调用。','状态价值 · 标量');
+def('rew','奖励计算','Reward',1,'graph','工具运动与目标误差|指尖距离与关节速度','合并抬升、指尖接近、关键点跟踪、成功奖励和运动惩罚。记录各项贡献和回合终止状态。','即时奖励 · 标量|终止标记');
+def('cmd','动作转换','Action Processing',3,'tune','策略动作 · 27 维|上一周期关节目标 · 27 维 (rad)|关节范围与控制周期','前 7 维累加到上次机械臂目标。后 20 维映射到手指关节范围。分别平滑和限幅，并缓存本次目标。','左臂目标 · 7 维 (rad)|左手目标 · 20 维 (rad)','<span class="katex"><math xmlns="http://www.w3.org/1998/Math/MathML" display="block"><semantics><mrow><msup><mi>q</mi><mo>∗</mo></msup><mo>=</mo><msubsup><mi>q</mi><mrow><mi>t</mi><mo>−</mo><mn>1</mn></mrow><mo>∗</mo></msubsup><mo>+</mo><mi>s</mi><mi mathvariant="normal">Δ</mi><mi>t</mi><mtext> </mtext><msub><mi>a</mi><mrow><mi>a</mi><mi>r</mi><mi>m</mi></mrow></msub></mrow><annotation encoding="application/x-tex">q^*=q^*_{t-1}+s\\Delta t\\, a_{arm}</annotation></semantics></math></span><span class="katex"><math xmlns="http://www.w3.org/1998/Math/MathML" display="block"><semantics><mrow><msup><mi>q</mi><mo>∗</mo></msup><mo>=</mo><msub><mi>q</mi><mi>l</mi></msub><mo>+</mo><mfrac><mrow><msub><mi>a</mi><mrow><mi>h</mi><mi>a</mi><mi>n</mi><mi>d</mi></mrow></msub><mo>+</mo><mn>1</mn></mrow><mn>2</mn></mfrac><mo>⊙</mo><mo stretchy="false">(</mo><msub><mi>q</mi><mi>u</mi></msub><mo>−</mo><msub><mi>q</mi><mi>l</mi></msub><mo stretchy="false">)</mo></mrow><annotation encoding="application/x-tex">q^*=q_l+\\frac{a_{hand}+1}{2}\\odot(q_u-q_l)</annotation></semantics></math></span>');
+def('arm','天机左臂','Tianji M6',3,'arm','左臂动作 · 7 维|历史目标与位置限制','按速度比例和时间步长计算目标增量，再限幅和平滑。部署接口负责关节顺序和单位转换。','左臂关节目标 · 7 维 (rad)','<span class="katex"><math xmlns="http://www.w3.org/1998/Math/MathML" display="block"><semantics><mrow><msup><mi>q</mi><mo>∗</mo></msup><mo>=</mo><msubsup><mi>q</mi><mrow><mi>t</mi><mo>−</mo><mn>1</mn></mrow><mo>∗</mo></msubsup><mo>+</mo><mi>s</mi><mi mathvariant="normal">Δ</mi><mi>t</mi><mtext> </mtext><msub><mi>a</mi><mrow><mi>a</mi><mi>r</mi><mi>m</mi></mrow></msub></mrow><annotation encoding="application/x-tex">q^*=q^*_{t-1}+s\\Delta t\\, a_{arm}</annotation></semantics></math></span>');
+def('hand','Wuji 左手','Wuji Hand 2.2',3,'tune','左手动作 · 20 维|各关节上下限','将归一化动作映射到各关节的目标角度，再平滑并限幅。','左手关节目标 · 20 维 (rad)','<span class="katex"><math xmlns="http://www.w3.org/1998/Math/MathML" display="block"><semantics><mrow><msup><mi>q</mi><mo>∗</mo></msup><mo>=</mo><msub><mi>q</mi><mi>l</mi></msub><mo>+</mo><mfrac><mrow><msub><mi>a</mi><mrow><mi>h</mi><mi>a</mi><mi>n</mi><mi>d</mi></mrow></msub><mo>+</mo><mn>1</mn></mrow><mn>2</mn></mfrac><mo>⊙</mo><mo stretchy="false">(</mo><msub><mi>q</mi><mi>u</mi></msub><mo>−</mo><msub><mi>q</mi><mi>l</mi></msub><mo stretchy="false">)</mo></mrow><annotation encoding="application/x-tex">q^*=q_l+\\frac{a_{hand}+1}{2}\\odot(q_u-q_l)</annotation></semantics></math></span>');
+def('exec','机器人执行','M6 + Wuji Hand',3,'arm','左臂目标 · 7 维 (rad)|左手目标 · 20 维 (rad)','部署接口校验指令并分别交给机械臂和手部驱动。下一周期读取实测关节状态，同时视觉系统更新工具位姿。页面仅演示信息流。','实际关节状态|工具与场景变化');
+const fields=[
+['关节位置',27,'按左臂、左手的顺序排列关节角。','rad'],['关节速度',27,'同一顺序的关节角速度。','rad/s'],['上一周期关节目标',27,'来自动作转换模块的缓存，反映上次下发的目标。','rad'],['掌心位置',3,'由正运动学和掌心中心偏移计算。','m'],['掌心姿态',4,'掌心在基座系下的旋转。','XYZW'],['工具姿态',4,'仿真或视觉跟踪得到的工具方向。','XYZW'],['指尖相对掌心位置',15,'五个指腹中心分别减去掌心位置。','m'],['工具关键点相对掌心',12,'四个工具关键点分别减去掌心位置。','m'],['工具与目标关键点差',12,'当前与目标的四对对应点分别做差。','m'],['工具尺度',3,'模型提供的三个尺度特征，沿用训练时的归一化约定。','无量纲']];
+const views=['整体架构','仿真训练','策略网络','视觉感知','真机部署'];
+const titles=['系统架构总览','仿真训练闭环','策略网络与动作空间','工具位姿感知','真机控制闭环'];
+const subtitles=['从仿真学习到真机执行，沿箭头查看各模块如何传递数据。','观察环境采样、奖励计算和策略更新如何衔接。','点选观测字段，拖动工具或目标，查看关键点误差。','从 ZED 2i 图像到机器人基座系中的工具位姿。','逐步查看一个控制周期内的测量、推理、执行与反馈。'];
+const modes=[['全部','训练路径','部署路径'],['单环境','并行环境'],['观测向量','关键点实验'],['首次注册','持续跟踪'],['真机','Sim2Sim']];
+let view=0,mode=0,selected='',field=7,edges=[],nodes={},lanes=[],order=[],timer=null,idx=-1,scale=1,tx=0,ty=0,drag=null,focus=false,wireIndex=-1;
+let obj=[254,335,0],target=[480,286,18],camera=[200,305],tool=[481,323];
+const xy=[144,358,572,786],ys=[111,296,481];
+function lane(label,sub,ids,link){
+ const j=lanes.length;lanes.push({label,sub,link});
+ ids.forEach((id,i)=>{if(id)nodes[id]={...data[id],x:ids.length===3? [165,465,765][i]:xy[i],y:ys[j]}});
+}
+function edge(a,b,t,route='',dashed=false){edges.push({a,b,t,route,dashed})}
+function chain(ids,labels){for(let i=1;i<ids.length;i++)edge(ids[i-1],ids[i],labels[i-1])}
+function model(){
+ edges=[];nodes={};lanes=[];
+ if(view===0){
+ lane('仿真训练','TRAINING',['tool','sim','sapg','weights'],1);
+ lane('视觉感知','PERCEPTION',['zed','sam','fp','pose'],3);
+ lane('真机控制','DEPLOYMENT',['robot','obs','actor','cmd'],4);
+ chain(['tool','sim','sapg','weights'],['模型尺度','采样批次','网络参数']);
+ edge('sapg','sim','更新后的策略','under');
+ edge('zed','sam','RGB');edge('sam','fp','初始掩膜');edge('zed','fp','RGB-D、内参','under');edge('fp','pose','相机系位姿');
+ edge('weights','actor','载入权重','weights',true);edge('pose','obs','工具位姿 + 轨迹目标','bridge');
+ chain(['robot','obs','actor','cmd'],['关节状态','134 维','27 维']);edge('cmd','robot','执行关节目标，读取新反馈','under');
+ order=mode===1?['tool','sim','sapg','weights','actor']:mode===2?['zed','sam','fp','pose','robot','obs','actor','cmd','robot']:['tool','sim','sapg','weights','zed','sam','fp','pose','robot','obs','actor','cmd','robot'];
+ }else if(view===1){
+ lane('场景与任务',mode?'N 个环境并行采样':'单个环境采样',['tool','dr','goal','sim']);
+ lane('环境采样','ROLLOUT',['cmd','actor','obs','rew']);
+ lane('网络更新','OPTIMIZATION',['weights','sapg','critic']);
+ edge('tool','sim','工具资产','assets');edge('dr','sim','采样参数','over');edge('goal','sim','目标');
+ edge('sim','obs','物理状态','down');edge('sim','rew','状态');edge('obs','actor',mode?'N × 134':'134 维');edge('actor','cmd',mode?'N × 27':'27 维');
+ edge('cmd','sim','关节目标','loop');edge('rew','sapg','奖励与终止','down2');edge('sim','critic','156 维','right');edge('critic','sapg','价值估计');edge('actor','sapg','采样动作','down');edge('sapg','weights','保存参数');edge('sapg','actor','更新','up',true);
+ order=['tool','dr','goal','sim','obs','actor','cmd','sim','rew','critic','sapg','weights'];
+ }else if(view===2){
+ lane('状态与目标','FEATURES',['robot','fk','goal','pose']);lane('策略推理','ACTOR',['obs','norm','actor']);lane('动作解码','ACTIONS',['arm','cmd','hand']);
+ edge('robot','fk','关节角');edge('pose','goal','位姿');edge('robot','obs','状态','down');edge('fk','obs','掌心与指尖','down');edge('goal','obs','关键点差','down2');
+ chain(['obs','norm','actor'],['134 维','134 维']);edge('actor','cmd','27 维动作','down');Object.assign(nodes.cmd,{title:'动作拆分',en:'Action Split',inputs:'归一化动作 · 27 维',process:'按关节顺序切分动作。左臂和左手分别使用增量与绝对位置映射。',outputs:'左臂归一化动作 · 7 维|左手归一化动作 · 20 维'});
+ edge('cmd','arm','7 维增量');edge('cmd','hand','20 维绝对量');
+ order=['robot','fk','pose','goal','obs','norm','actor','cmd','arm','hand'];
+ }else if(view===3){
+ const m=mode?'prior':'sam',p=mode?'track':'fp';
+ lane('视觉输入','ZED 2i · RGB-D',['zed',m,'mesh',p]);lane('空间变换','BASE FRAME',['pose','goal','obs']);
+ if(!mode)edge('zed','sam','RGB');edge('zed',p,'RGB-D、K','under');edge(m,p,mode?'初值':'初始掩膜','over');edge('mesh',p,'网格');
+ edge(p,'pose','工具位姿','down2');chain(['pose','goal','obs'],['基座系位姿','目标与当前位姿']);
+ if(mode)edge('track','prior','更新缓存','return');
+ order=['zed',m,'mesh',p,'pose','goal','obs'];
+ }else{
+ lane('传感与状态',mode?'SIMULATED FEEDBACK':'SENSOR FEEDBACK',[mode?'sim':'zed','pose','robot','fk']);
+ lane('观测与决策','DECISION',['goal','obs','actor']);
+ lane('执行与反馈','CLOSED LOOP',['exec','cmd','weights']);
+ edge(mode?'sim':'zed','pose',mode?'仿真位姿':'感知结果');edge('robot','fk','关节角');edge('pose','goal','工具位姿','down');edge('robot','obs','状态','down');edge('fk','obs','几何特征','down2');
+ edge('goal','obs','目标与当前位姿');edge('obs','actor','134 维');edge('weights','actor','权重','',true);edge('actor','cmd','27 维动作','down');edge('cmd','exec','关节目标');edge('exec',mode?'sim':'zed','场景反馈','left');edge('exec','robot','关节反馈','outer');
+ if(mode){Object.assign(nodes.exec,{title:'仿真执行',en:'Simulated Robot',process:'Isaac Sim 接收关节目标，输出机器人关节反馈和工具状态，使用与真机相同的部署接口。'});Object.assign(nodes.pose,{inputs:'模拟测量 · 7 维',process:'将仿真工具位姿对齐到基座系，注入模拟测量延迟和噪声。',formula:''})}
+ else Object.assign(nodes.zed,{title:'视觉感知',en:'ZED 2i + Tracking',process:'SAM3 在首帧提取工具掩膜。FoundationPose 使用 RGB-D 和工具网格注册并持续估计位姿。',outputs:'相机系工具位姿 · SE(3)'});
+ order=[mode?'sim':'zed','pose','goal','robot','fk','obs','actor','cmd','exec','robot'];
+ }
+}
+
+const text=(x,y,t,size=14,color='#263953',w=500,anchor='middle')=>'<text x="'+x+'" y="'+y+'" fill="'+color+'" font-size="'+size+'" font-weight="'+w+'" text-anchor="'+anchor+'">'+t+'</text>';
+const rect=(x,y,w,h,r,c,s='none',width=1)=>'<rect x="'+x+'" y="'+y+'" width="'+w+'" height="'+h+'" rx="'+r+'" fill="'+c+'" stroke="'+s+'" stroke-width="'+width+'"/>';
+function titleBlock(l,i){
+ const y=13+185*i;
+ return rect(22,y,886,171,15,'#f6f9fee8','#dae4f1')+'<g '+(l.link?'class="laneTitle" tabindex="0" role="button" data-view="'+l.link+'"':'')+'>'+rect(40,y+12,29,23,6,'#e4ecfb')+text(54,y+28,'0'+(i+1),12,'#3e64a8',700)+text(79,y+29,l.label,15,'#263b59',700,'start')+text(92+15*l.label.length,y+28,l.sub,11,'#71839c',600,'start')+(l.link?text(882,y+29,'进入视图  ↗',12,'#4369a5',500,'end'):'')+'</g>';
+}
+function node(n){
+ const {x,y,id,type,title,en,ico}=n,c=colors[type],sel=id===selected,hot=sel||related(id),fade=dim(id);
+ return '<g class="node" role="button" tabindex="0" aria-label="'+title+'" data-id="'+id+'" opacity="'+(fade?.36:1)+'" transform="translate('+(x-82)+' '+(y-36)+')">'+
+ rect(0,3,164,72,11,'#2139590a')+'<rect class="box" width="164" height="72" rx="11" fill="'+(sel?'#eef5ff':'white')+'" stroke="'+(sel?'#2563ed':hot?c:'#cbd8e9')+'" stroke-width="'+(sel?2.3:1.3)+'"/>'+
+ rect(11,17,36,36,9,c+'15')+'<g color="'+c+'" transform="translate(18,24) scale(.92)">'+glyph(ico)+'</g>'+text(56,32,title,15,'#1c304f',650,'start')+text(56,51,en,en.length>14?10:11,'#60728c',500,'start')+'</g>';
+}
+function related(id){return edges.some((e,i)=>(wireIndex<0?(e.a===selected||e.b===selected):i===wireIndex)&&(id===e.a||id===e.b))}
+function dim(id){return focus?!related(id)&&id!==selected:view===0&&(mode===1?!['tool','sim','sapg','weights','actor'].includes(id):mode===2?['tool','sim','sapg'].includes(id):false)}
+function route(e){
+ const {x,y}=nodes[e.a],{x:X,y:Y}=nodes[e.b],dx=Math.sign(X-x),dy=Math.sign(Y-y),mid=(X+x)/2;
+ let p=[[x+dx*82,y],[X-dx*85,Y]],lx=mid,ly=y-9;
+ if(!dx){p=[[x,y+dy*36],[X,Y-dy*40]];ly=(y+Y)/2;lx=x+22}
+ switch(e.route){
+ case 'under':case 'over':case 'return':{
+ const d=e.route==='over'?-1:1, z=y+(e.route==='return'?49:d*58);
+ p=[[x,d*36+y],[x,z],[X,z],[X,Y+d*40]];ly=z+4;
+ if(e.route==='return'){p=[[x+20,y+36],[x+20,155],[X,155],[X,Y+40]];ly=159}
+ break}
+ case 'weights':p=[[x,y+36],[x,175],[679,175],[679,428],[X,428],[X,Y-40]];lx=680;ly=265;break;
+ case 'bridge':p=[[x,y+36],[x,374],[X,374],[X,Y-40]];ly=378;break;
+ case 'down':case 'down2':case 'up':{
+ let z=y+dy*(e.route==='down2'?76:e.route==='up'?85:57),off=e.route==='up'?22:e.route==='down2'?-22:0;
+ p=[[x+off,y+dy*36],[x+off,z],[X+off,z],[X+off,Y-dy*40]];ly=z+4;lx+=off;
+ if(e.a==='robot'&&e.b==='obs'){p=[[x,y+36],[x,Y-40]];lx=x-19;ly=y+91}
+ if(e.a==='sim'&&e.b==='obs'){p=[[x-12,y+36],[x-12,173],[X,173],[X,Y-40]];ly=177}
+ if(e.a==='fk'&&view===4)lx=708;
+ break}
+ case 'assets':p=[[x,y+36],[x,158],[X-32,158],[X-32,Y+40]];ly=162;break;
+ case 'loop':p=[[x,y-36],[x,188],[X+28,188],[X+28,Y+40]];ly=192;break;
+ case 'left':p=[[x-82,y],[36,y],[36,Y],[X-86,Y]];lx=48;ly=260;break;
+ case 'outer':p=[[x,y+36],[x,556],[900,556],[900,205],[X+18,205],[X+18,Y+40]];lx=510;ly=560;break;
+ case 'right':p=[[x+82,y],[898,y],[898,Y],[X+86,Y]];lx=894;ly=260;break;
+ }
+ if(e.a==='sim'&&e.b==='rew'){lx=x+50;ly=222}
+ if(view===2&&e.b==='obs'){
+ const z={robot:235,fk:253,goal:232}[e.a],endX={robot:133,fk:165,goal:197}[e.a];
+ if(e.a==='goal'){p=[[x,y+36],[x,175],[315,175],[315,z],[endX,z],[endX,Y-40]];lx=430;ly=179}
+ else if(e.a==='fk'){p=[[x,y+36],[x,156],[288,156],[288,z],[endX,z],[endX,Y-40]];lx=249;ly=z+4}
+ else{p=[[x-31,y+36],[x-31,169],[32,169],[32,z+17],[endX,z+17],[endX,Y-40]];lx=91;ly=173}
+ }
+ return {p,lx,ly};
+}
+function drawEdge(e,i){
+ const {p,lx,ly}=route(e),d='M'+p.map(v=>v.join(' ')).join(' L'),active=wireIndex>=0?wireIndex===i:e.a===selected||e.b===selected;
+ const k=active?'blue':e.dashed?'violet':'grey',c=ink[k],width=[...e.t].reduce((a,b)=>a+(b.charCodeAt(0)>255?11:6),0)+8;
+ const near=!e.route&&Math.abs(nodes[e.a].x-nodes[e.b].x)===214;
+ const label=near&&width>54?'':rect(lx-width/2,ly-13,width,18,4,'#f7faff')+text(lx,ly,e.t,11,active?'#1a59c8':'#506782');
+ return '<g class="edge" data-edge="'+i+'" tabindex="0" role="button" aria-label="'+nodes[e.a].title+'到'+nodes[e.b].title+' '+e.t+'" opacity="'+(dim(e.a)||dim(e.b)?.33:1)+'"><path d="'+d+'" stroke="#f7faff" stroke-width="5" fill="none"/><path class="wire" d="'+d+'" stroke="'+c+'" stroke-width="'+(active?2.5:1.7)+'" marker-end="url(#'+k+')" '+(e.dashed?'stroke-dasharray="6 5"':'')+'/>'+(timer&&active?'<circle r="4" fill="#2563eb"><animateMotion dur="1.4s" path="'+d+'" repeatCount="indefinite"/></circle>':'')+label+'<path d="'+d+'" stroke="transparent" stroke-width="14" fill="none"/></g>';
+}
+const ink={blue:'#2466df',violet:'#8155c9',grey:'#91a4bf'};
+function paint(){
+ const defs='<defs>'+Object.entries(ink).map(([k,c])=>'<marker id="'+k+'" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" markerUnits="userSpaceOnUse" orient="auto"><path d="M0 0L10 5L0 10Z" fill="'+c+'"/></marker>').join('')+'</defs>';
+ map.innerHTML=defs+'<g id="world">'+(view===2&&mode?experiment():lanes.map(titleBlock).join('')+edges.map(drawEdge).join('')+Object.values(nodes).map(node).join('')+(view===3?frames():text(465,590,view===0?'实线  数据流      ·      虚线  参数传递      ·      回路  状态反馈':'点击模块查看上下游  ·  悬停连线查看数据',12,'#70849e')))+'</g>';transform();
+}
+function transform(){ $('#world').setAttribute('transform','translate('+tx+' '+ty+') scale('+scale+')');$('output').textContent=Math.round(scale*100)+'%'}
+const points=([x,y,a])=>[[-63,-24],[63,-24],[63,24],[-63,24]].map(([i,j])=>[x+i*Math.cos(a*Math.PI/180)-j*Math.sin(a*Math.PI/180),y+j*Math.cos(a*Math.PI/180)+i*Math.sin(a*Math.PI/180)]);
+const line=(a,b,c)=>'<path d="M'+a.join(' ')+'L'+b.join(' ')+'" stroke="'+ink[c]+'" stroke-width="2" marker-end="url(#'+c+')"/>';
+function handle(name,[x,y,a],c,label){return '<g class="hot" data-drag="'+name+'" transform="translate('+x+' '+y+')">'+text(0,-84,label,16,c,650)+'<g transform="rotate('+a+')">'+rect(-63,-24,126,48,9,c+'22',c,2)+text(0,5,'✥',21,c)+'</g></g>'}
+function experiment(){
+ const a=points(obj),b=points(target),ds=a.map(([x,y],i)=>Math.hypot(x-b[i][0],y-b[i][1]));
+ return text(46,55,'工具关键点误差',23,'#162947',700,'start')+text(46,84,'拖动矩形改变位置，用右侧滑块旋转。箭头由目标指向当前关键点。',15,'#657892',500,'start')+
+ a.map((p,i)=>line(b[i],p,'violet')+'<circle cx="'+p[0]+'" cy="'+p[1]+'" r="5" fill="#2065dc"/><circle cx="'+b[i][0]+'" cy="'+b[i][1]+'" r="5" fill="#af7608"/>').join('')+
+ handle('obj',obj,'#2168dc','当前工具')+handle('target',target,'#af7608','目标位姿')+rect(45,500,840,70,12,'#eff4fc')+
+ [...ds,Math.max(...ds)].map((d,i)=>text(130+i*165,525,i===4?'最大误差':'关键点 '+(i+1),13)+text(130+i*165,553,d.toFixed(1)+' mm',18, i===4?'#245fe5':'#263953',700)).join('');
+}
+function frames(){
+ const base=[104,542],cam=[camera[0],camera[1]+175],o=[tool[0],tool[1]+175];
+ return rect(22,390,886,193,14,'#f6f9fee8','#dce5f0')+text(44,417,'坐标变换 · 拖动 C 或 O',15,'#2a4262',650,'start')+line(base,cam,'blue')+line(cam,o,'violet')+line(base,o,'grey')+
+ [base,cam,o].map(([x,y],i)=>'<g '+(i?'class="hot" data-drag="'+(i===1?'camera':'tool')+'"':'')+'><circle cx="'+x+'" cy="'+y+'" r="18" fill="'+[colors[5],colors[0],colors[2]][i]+'"/>'+text(x,y+5,'BCO'[i],15,'white',700)+text(x,y-24,['基座','相机','工具'][i],13)+'</g>').join('')+
+ [['B ← C',base,cam],['C ← O',cam,o],['B ← O',base,o]].map(([name,u,v],i)=>text(764,448+i*40,name+'   ('+(v[0]-u[0])+', '+(u[1]-v[1])+') mm',14,'#355075')).join('')+text(764,563,'平面示意 · 轴向一致',12);
+}
+function detail(){
+ const n=nodes[selected],c=colors[n.type],items=t=>t.split('|').map(v=>{const [a,b]=v.split(' · ');return '<div class="field">'+a+(b?'<b>'+b+'</b>':'')+'</div>'}).join('');
+ const section=(k,l,en,t)=>'<div class="section"><h3 style="color:'+({input:colors[0],tune:colors[2],output:colors[3]})[k]+'">'+icon(k)+l+'<span>'+en+'</span></h3>'+t+'</div>';
+ $('#sideTitle').textContent='模块详情';
+ $('#picker').innerHTML=view===2&&mode?'':Object.values(nodes).map(n=>'<option value="'+n.id+'">'+n.title+'</option>').join('');
+ $('#picker').value=selected;$('#picker').style.display=view===2&&mode?'none':'';
+ let body='<div class="head"><div class="tile" style="color:'+c+';background:'+c+'13">'+icon(n.ico)+'</div><div><h2>'+n.title+'</h2><div class="en">'+n.en+'</div></div></div>';
+ if(view===2&&mode){
+ body='<h2>四个关键点</h2><p>平面投影示例 · 仅演示几何误差</p>'+section('input','输入','INPUT',['当前工具','目标位姿'].map((v,i)=>'<label class="range">'+v+'<input type="range" min="-180" max="180" value="'+[obj,target][i][2]+'" data-rotate="'+i+'"><b>'+[obj,target][i][2]+'°</b></label>').join(''))+section('tune','处理','PROCESS','对应关键点逐一相减，取欧氏距离的最大值。<span class="katex"><math xmlns="http://www.w3.org/1998/Math/MathML" display="block"><semantics><mrow><mi>d</mi><mo>=</mo><munderover><mrow><mi>max</mi><mo>⁡</mo></mrow><mrow><mi>i</mi><mo>=</mo><mn>1</mn></mrow><mn>4</mn></munderover><mi mathvariant="normal">∥</mi><msub><mi>p</mi><mi>i</mi></msub><mo>−</mo><msubsup><mi>p</mi><mi>i</mi><mo lspace="0em" rspace="0em">∗</mo></msubsup><msub><mi mathvariant="normal">∥</mi><mn>2</mn></msub></mrow><annotation encoding="application/x-tex">d=\\max_{i=1}^4\\|p_i-p_i^{*}\\|_2</annotation></semantics></math></span>')+section('output','输出','OUTPUT','每个关键点的距离和最大误差。示意图中 1 个坐标单位代表 1 mm。<br><button class="border" id="align">对齐目标</button>');
+ }else{
+ body+=section('input','输入','INPUT',items(n.inputs))+section('tune','处理方式','PROCESS','<p>'+n.process+'</p>'+(n.formula?'<details><summary>查看计算公式</summary>'+n.formula+'</details>':''))+section('output','输出','OUTPUT',items(n.outputs));
+ if(view===2||selected==='obs')body+='<details '+(view===2?'open':'')+'><summary>观测字段 · 134 维</summary><div id="vector"></div></details>';
+ if(view===0)body+='<button class="border" data-view="'+(selected==='actor'||selected==='obs'?2:['tool','sapg','weights','sim'].includes(selected)?1:['zed','sam','fp','pose'].includes(selected)?3:4)+'">探索子系统 '+icon('arrow')+'</button>';
+ if(view===3)body+='<small>本机 ZED 2i 方案沿用独立 ROS 2 域 181。已有 KettleBlack 记录，其他工具待验证。</small>';
+ if(view===1)body+='<p class="hint">'+(mode?'并行示例中 N = 384，按 6 个探索分组采样。所有环境共享网络。':'单环境展示一次采样的数据关系。实际 SAPG 训练使用多组并行环境。')+'</p>';
+ }
+ if(view===2&&!mode&&selected==='obs'){const k=body.indexOf('<details open>');body=body.slice(0,body.indexOf('<div class="section">'))+body.slice(k)+body.slice(body.indexOf('<div class="section">'),k)}
+ $('#detail').innerHTML=body;$('aside').scrollTop=0;vector();
+}
+function vector(){
+ const el=$('#vector');if(!el)return;
+ let offset=0;const list=fields.map(([t,d],i)=>{const begin=offset;offset+=d;return '<button data-field="'+i+'" class="'+(i===field?'on':'')+'"><span>'+t+'</span><b>'+begin+'–'+(offset-1)+'</b></button>'}).join('');
+ el.innerHTML='<div class="vec">'+fields.map(([t,d],i)=>'<button data-field="'+i+'" aria-label="'+t+'" title="'+t+' · '+d+' 维" style="flex:'+d+';background:'+colors[i%6]+';opacity:'+(i===field?1:.44)+'"></button>').join('')+'</div><b>'+fields[field][0]+' · '+fields[field][1]+' 维</b><p>'+fields[field][2]+'（'+fields[field][3]+'）</p><small>字段名称 / 索引范围（从 0 开始）</small><div class="list">'+list+'</div>';
+}
+
+const buttons=(labels,key,sel)=>labels.map((t,i)=>'<button data-'+key+'="'+i+'" aria-pressed="'+(i===sel)+'" class="'+(i===sel?'active on':'')+'">'+t+'</button>').join('');
+function fullLabel(){$('#full').innerHTML=icon('full')+(document.fullscreenElement?'退出全屏':'全屏')}
+fullLabel();document.onfullscreenchange=fullLabel;
+$('#full').onclick=()=>document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen();
+$('#zoom').innerHTML='<button aria-label="缩小" data-z="-1">'+icon('minus')+'</button><output></output><button aria-label="放大" data-z="1">'+icon('plus')+'</button><button aria-label="适应画布" data-z="0">'+icon('full')+'</button>';
+$('#step').innerHTML=icon('step')+'单步';$('#reset').innerHTML=icon('reset')+'重置';
+function pause(){clearInterval(timer);timer=null;$('#play').innerHTML=icon('play')+(idx>=0&&idx<order.length-1?'继续':'播放数据流')}
+function refresh(){
+ paint();detail();
+ $('#status').textContent=idx>=0?(idx+1)+' / '+order.length+'　'+nodes[selected].title+(idx===order.length-1?' · 结束':''):view===2&&mode?'拖动矩形 · 滑块旋转':focus?'已高亮相邻模块 · 点击空白取消':'点击模块查看详情 · 拖动画布平移';
+}
+function start(v,m=0){
+ view=v;mode=m;focus=false;idx=wireIndex=-1;scale=1;tx=ty=0;tip.hidden=true;pause();model();
+ selected=['obs','sim','obs',mode?'track':'fp','actor'][view];if(view===0&&mode===1)selected='sapg';
+ $('nav').innerHTML=buttons(views,'view',view);$('#mode').innerHTML=buttons(modes[view],'mode',mode);
+ $('h1').textContent=titles[view];$('#desc').textContent=subtitles[view];
+ const disabled=view===2&&mode;$('#play').style.display=$('#step').style.display=disabled?'none':'';refresh();
+}
+function advance(){
+ if(idx>=order.length-1)idx=-1;
+ const prev=order[idx];selected=order[++idx];focus=true;wireIndex=edges.findIndex(e=>e.a===prev&&e.b===selected);
+ if(idx===order.length-1)pause();refresh();
+}
+$('#play').onclick=()=>{if(timer){pause();paint();return}timer=setInterval(advance,1850);$('#play').innerHTML=icon('pause')+'暂停';advance()};
+$('#step').onclick=()=>{pause();advance();pause()};
+$('#reset').onclick=()=>{obj=[254,335,0];target=[480,286,18];camera=[200,305];tool=[481,323];field=7;start(view,mode)};
+function zoom(d,x=465,y=300){const s=d?Math.max(.6,Math.min(3.5,scale*1.18**d)):1;tx=d?x-(x-tx)*s/scale:0;ty=d?y-(y-ty)*s/scale:0;scale=s;transform()}
+function coords(e){return new DOMPoint(e.clientX,e.clientY).matrixTransform(map.getScreenCTM().inverse())}
+map.addEventListener('wheel',e=>{e.preventDefault();const p=coords(e);zoom(e.deltaY<0?1:-1,p.x,p.y)},{passive:false});
+let moved=false;
+map.onpointerdown=e=>{
+ moved=false;const name=e.target.closest('[data-drag]')?.dataset.drag;
+ if(!name&&e.target.closest('.node,.laneTitle,.edge'))return;
+ const p=coords(e),a=({obj,target,camera,tool})[name];drag={name,a,p,x:a?a[0]:tx,y:a?a[1]:ty};map.setPointerCapture(e.pointerId);
+};
+map.onpointerup=map.onpointercancel=()=>{drag=null};
+map.onpointermove=e=>{
+ const p=coords(e);
+ if(drag){
+ const {name,a,x,y}=drag,dx=p.x-drag.p.x,dy=p.y-drag.p.y;
+ if(Math.abs(dx)+Math.abs(dy)<2&&!moved)return;moved=true;
+ if(a){const f=['tool','camera'].includes(name);a[0]=Math.round(Math.max(f?145:94,Math.min(f?595:836,x+dx/scale)));a[1]=Math.round(Math.max(f?289:193,Math.min(f?382:415,y+dy/scale)));paint()}
+ else{tx=x+dx;ty=y+dy;transform()}return;
+ }
+ const hit=e.target.closest('.edge');tip.hidden=!hit;if(!hit)return;
+ const z=edges[+hit.dataset.edge],n=nodes[z.a];tip.innerHTML=n.title+' → '+nodes[z.b].title+'<br>'+z.t+'<br><small>来源输出 · '+n.outputs.split('|').join(' / ')+'</small>';
+ tip.style.left=Math.max(0,Math.min(innerWidth-tip.offsetWidth-10,e.clientX+14))+'px';tip.style.top=Math.max(0,Math.min(innerHeight-tip.offsetHeight-10,e.clientY+14))+'px';
+};
+map.onpointerleave=()=>tip.hidden=true;
+document.addEventListener('click',e=>{
+ const b=e.target.closest('[data-view],[data-id],[data-mode],[data-field],[data-z],[data-edge],#align');
+ if(!b){if(map.contains(e.target)&&!moved){idx=wireIndex=-1;focus=false;pause();refresh()}return}
+ const d=b.dataset;
+ if('view'in d)return start(+d.view);
+ if('mode'in d)return start(view,+d.mode);
+ if('field'in d){field=+d.field;vector();return}
+ if('z'in d)return zoom(+d.z);
+ if(b.id==='align'){obj=[...target];refresh();return}
+ idx=-1;pause();focus=true;wireIndex='edge'in d?+d.edge:-1;selected=d.id||edges[wireIndex].b;tip.hidden=true;refresh();
+ if(wireIndex>=0)$('#status').textContent=nodes[edges[wireIndex].a].title+' → '+nodes[selected].title+' · '+edges[wireIndex].t;
+});
+map.onkeydown=e=>{if(['Enter',' '].includes(e.key)){e.preventDefault();e.target.dispatchEvent(new MouseEvent('click',{bubbles:true}))}};
+$('#detail').oninput=e=>{if(e.target.matches('input')){[obj,target][+e.target.dataset.rotate][2]=+e.target.value;e.target.nextElementSibling.textContent=e.target.value+'°';paint()}};
+$('#picker').onchange=e=>{idx=wireIndex=-1;pause();focus=true;selected=e.target.value;refresh()};
+start(0);
+</script></html>

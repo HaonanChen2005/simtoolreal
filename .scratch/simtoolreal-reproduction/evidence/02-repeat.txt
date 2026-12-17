@@ -1,0 +1,20 @@
+> python download_dextoolbench_data.py --object-category hammer --object-name claw_hammer --task-name swing_down
+Will download 1 dataset(s):
+
+  hammer/claw_hammer/swing_down
+
+Keeping existing /home/daisy/Desktop/simtoolreal/dextoolbench/data/hammer/claw_hammer/swing_down
+> python download_pretrained_policy.py
+Keeping existing /home/daisy/Desktop/simtoolreal/pretrained_policy
+> python -m dextoolbench.prepare_sources --version v1
+DEMO_DIR=/home/daisy/Desktop/simtoolreal/outputs/reproduction/B/derived/hammer/claw_hammer/swing_down/v1/demo
+OUTPUT_DIR=/home/daisy/Desktop/simtoolreal/outputs/reproduction/B/derived/hammer/claw_hammer/swing_down/v1/mesh
+Manifest: /home/daisy/Desktop/simtoolreal/outputs/reproduction/B/derived/hammer/claw_hammer/swing_down/v1/sources.json
+original archives 2 files, name, content, size, inode, mtime_ns unchanged
+official sample 1982 files, name, content, size, inode, mtime_ns unchanged
+official assets 274 files, name, content, size, inode, mtime_ns unchanged
+official trajectories 24 files, name, content, size, inode, mtime_ns unchanged
+official policy 2 files, name, content, size, inode, mtime_ns unchanged
+B 1487 files, name, content, size, inode, mtime_ns unchanged
+C raw 0 files, name, content, size, inode, mtime_ns unchanged
+Checks passed. No data placed into C/raw. See fixture for a populated recording.

@@ -1,0 +1,120 @@
+Started 2026-12-17T17:37:44+08:00
+Logs outputs/reproduction/runs/kuka-sharpa/issue03-zBUfU1od
+313d5aea1f507c6cfe097b672b62945d7b0bbff5
+30af8179869b108ee3160910cb243303ae70a3b1a0829484cf14826c97880250  outputs/reproduction/runs/kuka-sharpa/issue03-zBUfU1od/before.txt
+147717cfdf1d19c06d5d443e428d84f8c2adb0b00abc7c159f6a3fa1ea7becea  pretrained_policy/config.yaml
+4cb0d09833326de6878ee5681c2b14521823fa616e01b135214a51ffe41c63b9  pretrained_policy/model.pth
+3c36492da57eb4326068a0b97b2d064034035d9037c07e345a1317ead195fb71  assets/urdf/kuka_sharpa_description/iiwa14_left_sharpa_adjusted_restricted.urdf
+6716d7fc5a8817f1d8bb60c618f63970b076e5d02ee4b6870aed36daa3475d8a  assets/urdf/dextoolbench/hammer/claw_hammer/claw_hammer_decomposed.urdf
+2e111660e6de31d27c31590b2e1db436486a061646eedc010b8310a494af8550  dextoolbench/trajectories/hammer/claw_hammer/swing_down.json
+Python 3.12.14 PyTorch 2.11.0+cu130 NVIDIA GeForce RTX 3090
+isaacsim 6.2.0.0
+isaaclab 28.0.0
+isaaclab-physx 8.0.0
+numpy 2.3.1
+warp-lang 1.17.0
+gymnasium 1.3.0
+gym 0.23.1
+gym-notices 0.1.0
+tensorboardX 2.6.5
+yourdfpy 0.0.60
+lxml 6.2.1
+rl_games /home/daisy/Desktop/simtoolreal/rl_games/rl_games/__init__.py
+
+$ scripts/isaac3.sh isaacsimenvs/tests/test_gym_register.py
+[test] gym.spec('Isaacsimenvs-SimToolReal-Direct-v0') → isaacsimenvs.tasks.simtoolreal.simtoolreal_env:SimToolRealEnv
+[test] configclass default num_envs = 24576
+[test] configclass default sim.dt   = 0.008333333333333333
+[test] agent_cfg['params']['config']['name'] = 0_simtoolreal
+[test] overlay applied: scene.num_envs 24576 → 77
+[test] Phase 1 registration smoke test OK
+PASS
+
+$ scripts/isaac3.sh isaacsimenvs/tests/test_load_isaacsim.py
+Isaac Sim load OK
+PASS
+
+$ scripts/isaac3.sh isaacsimenvs/tests/test_simtoolreal_env_smoke.py --num_envs 2 --num_assets_per_type 1 --steps 1
+[smoke] OK — 2 Object + 2 GoalViz prims
+[smoke] reset → policy obs torch.Size([2, 140]), critic obs torch.Size([2, 162])
+[smoke] OK — steps=1, observations and rewards finite
+PASS
+
+$ scripts/isaac3.sh isaacsimenvs/tests/test_simtoolreal_env_smoke.py --num_envs 14 --num_assets_per_type 1 --steps 30
+[smoke] OK — 14 Object + 14 GoalViz prims
+[smoke] reset → policy obs torch.Size([14, 140]), critic obs torch.Size([14, 162])
+[smoke] OK — steps=30, observations and rewards finite
+PASS
+
+$ scripts/isaac3.sh isaacsimenvs/tests/test_transfer_invariants.py
+[test] 1. canonical joint order == JOINT_NAMES_ISAACGYM (29 joints)
+[test] 2. lab<->canon permutations consistent with live joint names
+[test] Lab indices in policy order: [0, 1, 2, 3, 4, 5, 6, 7, 12, 17, 22, 27, 8, 13, 18, 23, 9, 14, 19, 24, 10, 15, 20, 25, 11, 16, 21, 26, 28]
+[test] 3. PD gains/armature match canonical tables on all 29 joints
+[test] 4. all joint limits match gym Q_LOWER/UPPER_LIMITS
+[test] 5. arm reset pose == training default ([-1.571, 1.571, 0.0, 1.376, 0.0, 1.485, 1.308])
+[test] URDF effort and velocity limits match all 29 live joints
+[test] 6. reset actor (140), max |sim - gym| = 3.377e-07, joint normalization with rounded limits = 3.395e-05
+[test] 6. step actor (140), max |sim - gym| = 7.956e-05, joint normalization with rounded limits = 2.664e-04
+[test] critic (162) matches original stateList at reset and after step
+[test] 7. contact_offset=0.002 on 34 collision prims, gravity off on 30 bodies, self-collision on with 70 filtered targets, 10 fingertip materials per robot
+[test] transfer invariants test OK
+PASS
+
+$ scripts/isaac3.sh isaacsimenvs/tests/test_action_pipeline.py
+[test] 20 chained steps, max |sim - gym| target error = 3.32e-06
+[test] action pipeline test OK
+PASS
+
+$ scripts/isaac3.sh isaacsimenvs/tests/test_dextoolbench_reset.py
+[test] claw hammer: 5 collision shapes from /home/daisy/Desktop/simtoolreal/assets/urdf/dextoolbench/hammer/claw_hammer/claw_hammer_decomposed.urdf
+[test] reset: policy, viewer and worker match the official poses
+[test] timeout reset: policy, viewer and worker match the official poses
+[test] second manual reset: policy, viewer and worker match the official poses
+[test] DexToolBench reset OK
+PASS
+
+$ scripts/isaac3.sh isaacsimenvs/tests/test_obs_action_spec.py
+[test] saved SAPG IDs [50.0, 40.0, 30.0, 20.0, 10.0, 0.0], block sizes [4096, 4096, 4096, 4096, 4096, 4096]
+[test] saved critic[152] vs closest_keypoint_max_dist: max difference 0
+[test] saved critic[152] vs closest_keypoint_max_dist_fixed_size: max difference 0.214413
+[test] checkpoint expects obs=140, states=162, actions=29
+[test] reset obs shape (4, 140), all finite
+[test] 5 random steps: obs/reward finite
+[test] obs/action spec test OK
+PASS
+
+$ scripts/isaac3.sh isaacsimenvs/tests/test_pretrained_rollout.py --num_envs 8 --num_assets_per_type 2 --num_steps 600
+=> loading checkpoint '/home/daisy/Desktop/simtoolreal/pretrained_policy/model.pth'
+[test] loaded /home/daisy/Desktop/simtoolreal/pretrained_policy/model.pth with matching observation and action configuration
+[test] first policy action (8, 29), range [-1.00000, 1.00000]
+[test] step 100/600: hits=0, lifted=2/8, mean_reward=1.658
+[test] step 200/600: hits=10, lifted=3/8, mean_reward=8.219
+[test] step 300/600: hits=17, lifted=6/8, mean_reward=8.855
+[test] step 400/600: hits=27, lifted=7/8, mean_reward=9.910
+[test] step 500/600: hits=34, lifted=7/8, mean_reward=9.839
+[test] step 600/600: hits=38, lifted=8/8, mean_reward=9.047
+[test] rollout done: total goal hits=38, envs ever lifted=8/8, mean reward/step=9.047
+[test] pretrained rollout test OK
+PASS
+
+$ scripts/isaac3.sh isaacsimenvs/train.py --test --headless --viz none --task Isaacsimenvs-SimToolReal-Direct-v0 --agent rl_games_sapg_cfg_entry_point --checkpoint pretrained_policy/model.pth env.scene.num_envs=2 env.assets.num_assets_per_type=1 env.episode_length_s=0.0333333333 agent.params.config.player.deterministic=True agent.params.config.player.games_num=1 hydra.run.dir=outputs/reproduction/runs/kuka-sharpa/issue03-zBUfU1od/hydra
+Started to play
+=> loading checkpoint 'pretrained_policy/model.pth'
+steps: [2. 2.]
+num_episodes: [1. 1.]
+PASS
+
+$ scripts/isaac3.sh dextoolbench/eval_isaacsim.py --object_category hammer --object_name claw_hammer --task_name swing_down --num_episodes 1 --output_dir outputs/reproduction/runs/kuka-sharpa/issue03-zBUfU1od/evals/hammer/claw_hammer/swing_down --viz none
+=> loading checkpoint '/home/daisy/Desktop/simtoolreal/pretrained_policy/model.pth'
+[eval] episode 1/1: 37/37 goals (100%), 9.0s
+[eval] DONE: avg_goal_pct=100.0, avg_time_sec=9.0
+[eval] wrote outputs/reproduction/runs/kuka-sharpa/issue03-zBUfU1od/evals/hammer/claw_hammer/swing_down/eval.json
+PASS
+pretrained_policy/config.yaml: OK
+pretrained_policy/model.pth: OK
+assets/urdf/kuka_sharpa_description/iiwa14_left_sharpa_adjusted_restricted.urdf: OK
+assets/urdf/dextoolbench/hammer/claw_hammer/claw_hammer_decomposed.urdf: OK
+dextoolbench/trajectories/hammer/claw_hammer/swing_down.json: OK
+30af8179869b108ee3160910cb243303ae70a3b1a0829484cf14826c97880250  outputs/reproduction/runs/kuka-sharpa/issue03-zBUfU1od/after.txt
+Finished 2026-12-17T17:40:32+08:00

@@ -36,18 +36,6 @@ def _to_numpy(value: Any) -> np.ndarray:
     return np.asarray(value, dtype=np.float32)
 
 
-def _quat_wxyz_to_xyzw(quat) -> np.ndarray:
-    quat_np = _to_numpy(quat)
-    return quat_np[[1, 2, 3, 0]]
-
-
-def _pose_xyzw(pos, quat_wxyz) -> np.ndarray:
-    pose = np.zeros(7, dtype=np.float32)
-    pose[:3] = _to_numpy(pos)
-    pose[3:] = _quat_wxyz_to_xyzw(quat_wxyz)
-    return pose
-
-
 def _normalize_raw_base(github_raw_base: str | None) -> str:
     # Meshes are immutable and present on main, so a fixed main URL is
     # the most durable link (branch/commit pins break when refs vanish).
@@ -176,30 +164,30 @@ def capture_pose_viewer_frame(env, env_id: int) -> dict[str, Any]:
     origin = env.scene.env_origins[env_id]
 
     if hasattr(env, "_perm_lab_to_canon"):
-        joint_pos = env.robot.data.joint_pos[env_id, env._perm_lab_to_canon]
+        joint_pos = env.robot.data.joint_pos.torch[env_id, env._perm_lab_to_canon]
         joint_names = list(JOINT_NAMES_CANONICAL)
     else:
-        joint_pos = env.robot.data.joint_pos[env_id]
+        joint_pos = env.robot.data.joint_pos.torch[env_id]
         joint_names = list(env.robot.data.joint_names)
 
-    robot_root_pos = env.robot.data.root_pos_w[env_id] - origin
-    object_pos = env.object.data.root_pos_w[env_id] - origin
-    goal_pos = env.goal_viz.data.root_pos_w[env_id] - origin
-    table_pos = env.table.data.root_pos_w[env_id] - origin
-    hole = getattr(env, "hole", None)
+    def local_pose(asset) -> np.ndarray:
+        # Lab 3 and the viewer both use xyzw. Copy before changing frames.
+        pose = asset.data.root_link_pose_w.torch[env_id].clone()
+        pose[:3] -= origin
+        return _to_numpy(pose)
 
     frame = {
         "env_id": int(env_id),
         "robot_joint_names": joint_names,
         "robot_joint_pos": _to_numpy(joint_pos),
-        "robot_base_pose": _pose_xyzw(robot_root_pos, env.robot.data.root_quat_w[env_id]),
-        "object_pose": _pose_xyzw(object_pos, env.object.data.root_quat_w[env_id]),
-        "goal_pose": _pose_xyzw(goal_pos, env.goal_viz.data.root_quat_w[env_id]),
-        "table_pose": _pose_xyzw(table_pos, env.table.data.root_quat_w[env_id]),
+        "robot_base_pose": local_pose(env.robot),
+        "object_pose": local_pose(env.object),
+        "goal_pose": local_pose(env.goal_viz),
+        "table_pose": local_pose(env.table),
     }
+    hole = getattr(env, "hole", None)
     if hole is not None:
-        hole_pos = hole.data.root_pos_w[env_id] - origin
-        frame["hole_pose"] = _pose_xyzw(hole_pos, hole.data.root_quat_w[env_id])
+        frame["hole_pose"] = local_pose(hole)
     return frame
 
 
@@ -367,6 +355,8 @@ class SimToolRealPoseViewerWrapper(gym.Wrapper):
         """
         inner = self.env.unwrapped
         if not hasattr(inner, "get_student_obs"):
+            return None
+        if not inner.cfg.student_obs.enabled:
             return None
         try:
             student_obs = inner.get_student_obs()

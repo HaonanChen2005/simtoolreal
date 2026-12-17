@@ -16,10 +16,20 @@ from pathlib import Path
 
 import gymnasium as gym
 
-from .simtoolreal_env import SimToolRealEnv
 from .simtoolreal_env_cfg import SimToolRealEnvCfg
 
 __all__ = ["SimToolRealEnv", "SimToolRealEnvCfg"]
+
+
+def __getattr__(name: str):
+    # Config discovery precedes launch_simulation. Loading USD spawners here
+    # would bind pxr to a different USD runtime before Kit starts.
+    if name == "SimToolRealEnv":
+        from .simtoolreal_env import SimToolRealEnv
+
+        return SimToolRealEnv
+    raise AttributeError(name)
+
 
 _CFG_DIR = Path(__file__).resolve().parents[2] / "cfg"
 

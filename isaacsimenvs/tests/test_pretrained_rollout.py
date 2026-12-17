@@ -10,18 +10,16 @@ Loads pretrained_policy/{config.yaml,model.pth} via deployment.rl_player
 
 This is the cheap gate before the full gym-vs-sim distributional parity run.
 
-    .venv_isaacsim/bin/python isaacsimenvs/tests/test_pretrained_rollout.py \\
+    python isaacsimenvs/tests/test_pretrained_rollout.py \\
       --num_envs 8 --num_assets_per_type 2 --num_steps 600
 """
 
 from __future__ import annotations
 
 import argparse
-import os
-import sys
 from pathlib import Path
 
-from isaaclab.app import AppLauncher
+from isaacsimenvs.tests.simulation import run_sim_test
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 
@@ -35,22 +33,14 @@ def main() -> None:
     parser.add_argument("--checkpoint", default=str(REPO_ROOT / "pretrained_policy/model.pth"))
     parser.add_argument("--rl_device", default="cuda")
     parser.add_argument("--success_tolerance", type=float, default=0.01)
-    AppLauncher.add_app_launcher_args(parser)
-    args = parser.parse_args()
-    args.headless = True
+    run_sim_test(parser, check)
 
-    app = AppLauncher(args).app
 
+def check(cfg, args) -> None:
     import gymnasium as gym
     import torch
 
-    import isaacsimenvs  # noqa: F401  registers gym envs
-    from isaacsimenvs.tasks.simtoolreal.simtoolreal_env_cfg import SimToolRealEnvCfg
     from deployment.rl_player import RlPlayer
-
-    cfg = SimToolRealEnvCfg()
-    cfg.scene.num_envs = args.num_envs
-    cfg.assets.num_assets_per_type = args.num_assets_per_type
 
     # All DR / reset noise off (mirrors debug_differences/policy_eval_isaacsim.py).
     dr = cfg.domain_randomization
@@ -81,7 +71,6 @@ def main() -> None:
 
     env = gym.make("Isaacsimenvs-SimToolReal-Direct-v0", cfg=cfg)
     inner = env.unwrapped
-    inner._replay_target_lab_order = None
 
     n_act = cfg.action_space
     player = RlPlayer(
@@ -92,10 +81,16 @@ def main() -> None:
         device=args.rl_device,
         num_envs=args.num_envs,
     )
-    player.player.init_rnn()
+    original = player.cfg["task"]["env"]
+    assert list(cfg.obs.obs_list) == list(original["obsList"])
+    assert list(cfg.obs.state_list) == list(original["stateList"])
+    assert cfg.action.arm_moving_average == original["armMovingAverage"]
+    assert cfg.action.hand_moving_average == original["handMovingAverage"]
+    assert cfg.action.dof_speed_scale == original["dofSpeedScale"]
+    print(f"[test] loaded {Path(args.checkpoint).resolve()} with matching observation and action configuration")
 
     obs, _ = env.reset()
-    # Match gym driver's reset timing: advance one physics tick before the
+    # Match gym driver's reset timing: advance one policy step before the
     # first policy action (gym's first env.step(zeros) is the reset trigger).
     obs, _, _, _, _ = env.step(torch.zeros((args.num_envs, n_act), device=inner.device))
 
@@ -108,10 +103,19 @@ def main() -> None:
         assert torch.isfinite(policy_obs).all(), f"non-finite obs at step {step}"
 
         action = player.get_normalized_action(policy_obs, deterministic_actions=True)
+        assert action.shape == (args.num_envs, 29)
         assert torch.isfinite(action).all(), f"non-finite action at step {step}"
 
         obs, rew, terminated, truncated, _ = env.step(action.to(inner.device))
+        assert all(torch.isfinite(t).all() for t in obs.values()), f"non-finite obs after step {step}"
         assert torch.isfinite(rew).all(), f"non-finite reward at step {step}"
+        if step == 0:
+            assert not (terminated | truncated).any()
+            print(f"[test] first policy action {tuple(action.shape)}, range [{action.min():.5f}, {action.max():.5f}]")
+        if player.player.is_rnn:
+            done = (terminated | truncated).to(args.rl_device)
+            for state in player.player.states:
+                state[:, done, :] = 0.0
 
         total_hits += int(inner._is_success.sum().item())
         ever_lifted |= inner._lifted_object.bool()
@@ -135,10 +139,7 @@ def main() -> None:
     assert n_lifted > 0, "pretrained policy never lifted the object in Isaac Sim"
 
     print("[test] pretrained rollout test OK")
-    del app
-    sys.stdout.flush()
-    sys.stderr.flush()
-    os._exit(0)
+    env.close()
 
 
 if __name__ == "__main__":

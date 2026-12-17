@@ -1,25 +1,18 @@
 """Tier-1 contract test: sim action pipeline matches gym compute_joint_pos_targets.
 
-Feeds identical (normalized actions, prev targets) through the Isaac Sim
-action pipeline (`apply_action_pipeline`, with action delay disabled) and the
-gym-side numpy reference (`compute_joint_pos_targets`), then compares the
-resulting joint position targets in canonical order.
+Feed actions through env.step with delays disabled. Compare the live
+actuator commands and the targets reported to the policy against the
+original NumPy implementation, using joint names to recover policy order.
 
-Targets are initialized mid-range and actions kept small so no joint-limit
-clamp binds — inside the limits the two pipelines must agree exactly; the
-limit tables themselves are covered by test_transfer_invariants.py.
-
-    .venv_isaacsim/bin/python isaacsimenvs/tests/test_action_pipeline.py \\
+    python isaacsimenvs/tests/test_action_pipeline.py \\
       --num_envs 4 --num_assets_per_type 1
 """
 
 from __future__ import annotations
 
 import argparse
-import os
-import sys
 
-from isaaclab.app import AppLauncher
+from isaacsimenvs.tests.simulation import run_sim_test
 
 
 def main() -> None:
@@ -27,59 +20,45 @@ def main() -> None:
     parser.add_argument("--num_envs", type=int, default=4)
     parser.add_argument("--num_assets_per_type", type=int, default=1)
     parser.add_argument("--steps", type=int, default=20)
-    parser.add_argument("--seed", type=int, default=0)
-    AppLauncher.add_app_launcher_args(parser)
-    args = parser.parse_args()
-    args.headless = True
+    run_sim_test(parser, check)
 
-    app = AppLauncher(args).app
 
+def check(cfg, args) -> None:
     import gymnasium as gym
     import numpy as np
     import torch
 
-    import isaacsimenvs  # noqa: F401  registers gym envs
-    from isaacsimenvs.tasks.simtoolreal.simtoolreal_env_cfg import SimToolRealEnvCfg
-    from isaacsimenvs.tasks.simtoolreal.utils.action_utils import apply_action_pipeline
-
     from isaacgymenvs.utils.observation_action_utils_sharpa import (
+        JOINT_NAMES_ISAACGYM,
         compute_joint_pos_targets,
     )
 
-    cfg = SimToolRealEnvCfg()
-    cfg.scene.num_envs = args.num_envs
-    cfg.assets.num_assets_per_type = args.num_assets_per_type
     cfg.domain_randomization.use_action_delay = False
+    cfg.domain_randomization.use_obs_delay = False
 
     env = gym.make("Isaacsimenvs-SimToolReal-Direct-v0", cfg=cfg)
     inner = env.unwrapped
-    inner._replay_target_lab_order = None
-    env.reset()
-
-    p_c2l = inner._perm_canon_to_lab
-    p_l2c = inner._perm_lab_to_canon
-
-    lower_canon = inner._joint_lower_canon.detach().cpu().numpy()
-    upper_canon = inner._joint_upper_canon.detach().cpu().numpy()
-    mid_canon = 0.5 * (lower_canon + upper_canon)
+    obs, _ = env.reset()
+    order = [inner.robot.joint_names.index(name) for name in JOINT_NAMES_ISAACGYM]
+    prev_canon = inner.robot.data.joint_pos.torch[:, order].cpu().numpy()
+    np.testing.assert_allclose(obs["policy"][:, 58:87].cpu().numpy(), prev_canon, atol=1e-6)
 
     rng = np.random.default_rng(args.seed)
     N = args.num_envs
 
-    prev_canon = np.tile(mid_canon, (N, 1)).astype(np.float32)
     dt = float(inner.step_dt)
     act_cfg = inner.cfg.action
 
     max_err = 0.0
     for step in range(args.steps):
-        actions_canon = rng.uniform(-0.2, 0.2, size=(N, 29)).astype(np.float32)
+        actions_canon = rng.uniform(-1.0, 1.0, size=(N, 29)).astype(np.float32)
 
         # --- sim side ---
-        prev_lab = torch.tensor(prev_canon, device=inner.device)[:, p_c2l]
-        inner._prev_targets = prev_lab.clone()
-        inner._cur_targets = prev_lab.clone()
-        apply_action_pipeline(inner, torch.tensor(actions_canon, device=inner.device))
-        sim_targets_canon = inner._cur_targets[:, p_l2c].detach().cpu().numpy()
+        obs, _, terminated, truncated, _ = env.step(torch.tensor(actions_canon, device=inner.device))
+        assert not (terminated | truncated).any(), f"unexpected reset at step {step}"
+        targets = inner.robot.actuators.target_command.position.torch[:, order]
+        torch.testing.assert_close(obs["policy"][:, 58:87], targets)
+        sim_targets_canon = targets.cpu().numpy()
 
         # --- gym reference (numpy, canonical order) ---
         gym_targets = compute_joint_pos_targets(
@@ -104,10 +83,7 @@ def main() -> None:
 
     print(f"[test] {args.steps} chained steps, max |sim - gym| target error = {max_err:.2e}")
     print("[test] action pipeline test OK")
-    del app
-    sys.stdout.flush()
-    sys.stderr.flush()
-    os._exit(0)
+    env.close()
 
 
 if __name__ == "__main__":

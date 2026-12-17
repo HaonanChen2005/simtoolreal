@@ -4,26 +4,30 @@ from __future__ import annotations
 
 import math
 import shutil
-import tempfile
 import time
 import xml.etree.ElementTree as ET
 from dataclasses import dataclass
 from pathlib import Path
 
+import isaaclab.sim as sim_utils
+import numpy as np
 import torch
 import torch.nn.functional as F
-
-import isaaclab.sim as sim_utils
-from isaaclab.utils.math import quat_from_angle_axis, quat_mul
+import warp as wp
 from isaaclab.actuators import ImplicitActuatorCfg
 from isaaclab.assets import Articulation, ArticulationCfg, RigidObject, RigidObjectCfg
+from isaaclab.cloner import ReplicateSession
 from isaaclab.sim.converters import UrdfConverter, UrdfConverterCfg
-from isaaclab.sim.spawners.from_files import GroundPlaneCfg, UsdFileCfg, spawn_ground_plane
-from isaaclab.sim.spawners.wrappers import MultiUsdFileCfg
+from isaaclab.sim.spawners.from_files import (
+    GroundPlaneCfg,
+    UsdFileCfg,
+    spawn_ground_plane,
+)
+from isaaclab.sim.spawners.wrappers import MultiAssetSpawnerCfg
 from isaaclab.sim.utils import find_matching_prim_paths, get_current_stage
+from isaaclab.utils.math import quat_from_angle_axis, quat_mul
 
 from .generate_objects import generate_handle_head_urdfs
-
 
 # ----------------------------------------------------------------------------
 # Joint names / regexes / body names
@@ -48,7 +52,6 @@ assert len(JOINT_NAMES_CANONICAL) == 29
 
 PALM_BODY_NAME = "iiwa14_link_7"
 # Merged fingertip bodies land on the DP links in both sims.
-FINGERTIP_BODY_REGEX = "left_(index|middle|ring|thumb|pinky)_DP"
 FINGERTIP_LINK_NAMES: tuple[str, ...] = (
     "left_index_DP", "left_middle_DP", "left_ring_DP",
     "left_thumb_DP", "left_pinky_DP",
@@ -161,7 +164,7 @@ def build_robot_articulation_usd_cfg(
         spawn=UsdFileCfg(usd_path=usd_path),
         init_state=ArticulationCfg.InitialStateCfg(
             pos=(0.0, 0.8, 0.0),
-            rot=(1.0, 0.0, 0.0, 0.0),
+            rot=(0.0, 0.0, 0.0, 1.0),
             joint_pos={
                 **arm_default,
                 **{name: 0.0 for name in HAND_JOINT_STIFFNESS},
@@ -186,9 +189,12 @@ def build_robot_articulation_usd_cfg(
 
 def build_rigid_object_cfg(prim_path: str, usd_paths: list[str]) -> RigidObjectCfg:
     """Spawn a RigidObject from one or more pre-baked USDs (round-robin)."""
+    variants = [UsdFileCfg(usd_path=path) for path in usd_paths]
     return RigidObjectCfg(
         prim_path=prim_path,
-        spawn=MultiUsdFileCfg(usd_path=list(usd_paths), random_choice=False),
+        spawn=variants[0] if len(variants) == 1 else MultiAssetSpawnerCfg(
+            assets_cfg=variants, random_choice=False
+        ),
     )
 
 
@@ -268,8 +274,8 @@ def _diagnose_target_expr(expr: str) -> None:
     counts. If they disagree, the worker will error with
     "1 mesh prim vs N physics prims" and this print pinpoints which target.
     """
+    from isaaclab.sim.utils import find_first_matching_prim, find_matching_prims
     from pxr import Usd, UsdPhysics
-    from isaaclab.sim.utils import find_matching_prims, find_first_matching_prim
 
     try:
         mesh_prim = find_first_matching_prim(expr)
@@ -1100,19 +1106,50 @@ def _resolve_urdf_mesh_path(urdf_path: Path, mesh_filename: str) -> Path:
     return (urdf_path.parent / mesh_path).resolve()
 
 
+def _preserve_fingertip_geometry(root: ET.Element) -> bool:
+    """Keep Sharpa pad transforms exact in the temporary import URDF.
+
+    The Sim 6.2 fixed-joint merge changes the roll by pi at pitch -pi/2.
+    The pad meshes have identity local origins, so we can attach them to
+    their distal links with the original joint transform verbatim. Leave
+    the fixed links and inertias in place for the importer's mass merge.
+    """
+    links = {link.get("name"): link for link in root.findall("link")}
+    changed = False
+    for joint in root.findall("joint[@type='fixed']"):
+        parent = joint.find("parent").get("link")
+        child = joint.find("child").get("link")
+        if parent not in FINGERTIP_LINK_NAMES or not child.endswith("_elastomer"):
+            continue
+        transform = joint.find("origin")
+        for tag in ("visual", "collision"):
+            for mesh in links[child].findall(tag):
+                origin = mesh.find("origin")
+                if origin is None:
+                    origin = ET.SubElement(mesh, "origin")
+                if any(float(v) for attr in ("xyz", "rpy") for v in origin.get(attr, "").split()):
+                    raise ValueError(f"Expected identity {tag} origin on {child}")
+                origin.attrib.update(transform.attrib)
+                links[child].remove(mesh)
+                links[parent].append(mesh)
+                changed = True
+    return changed
+
+
 def _prepare_urdf_for_isaacsim(asset_path: str, usd_work_dir: Path) -> str:
-    """Return a URDF path whose mesh stems are valid USD prim identifiers.
+    """Resolve meshes before import and give them valid USD prim identifiers.
 
     Isaac's URDF importer names USD prims from mesh stems.  Meshes such as
     ``6_hole_patch.obj`` therefore fail conversion because USD identifiers
     cannot start with a digit.  When needed, write a temporary URDF with safe
-    mesh aliases while leaving the source asset untouched.
+    mesh aliases while leaving the source asset untouched. Importer 3.0 can
+    silently drop relative meshes when it stages a merged-joint URDF.
     """
-    urdf_path = Path(asset_path)
+    urdf_path = Path(asset_path).resolve()
     tree = ET.parse(urdf_path)
     root = tree.getroot()
 
-    changed = False
+    changed = _preserve_fingertip_geometry(root)
     alias_dir = usd_work_dir / "_mesh_aliases" / urdf_path.stem
     alias_by_source: dict[Path, Path] = {}
     used_alias_names: set[str] = set()
@@ -1122,9 +1159,14 @@ def _prepare_urdf_for_isaacsim(asset_path: str, usd_work_dir: Path) -> str:
         if not filename:
             continue
         source_mesh = _resolve_urdf_mesh_path(urdf_path, filename)
+        if not source_mesh.is_file():
+            raise FileNotFoundError(f"Mesh in {urdf_path}: {source_mesh}")
         original_stem = source_mesh.stem
         safe_stem = _usd_safe_identifier(original_stem)
         if safe_stem == original_stem:
+            if filename != str(source_mesh):
+                mesh_tag.set("filename", str(source_mesh))
+                changed = True
             continue
 
         changed = True
@@ -1145,14 +1187,7 @@ def _prepare_urdf_for_isaacsim(asset_path: str, usd_work_dir: Path) -> str:
         mesh_tag.set("filename", str(alias))
 
     if not changed:
-        return asset_path
-
-    # The copied URDF lives in the converter work dir, so make every remaining
-    # mesh path absolute to preserve source-relative references.
-    for mesh_tag in root.findall(".//mesh"):
-        filename = mesh_tag.get("filename")
-        if filename:
-            mesh_tag.set("filename", str(_resolve_urdf_mesh_path(urdf_path, filename)))
+        return str(urdf_path)
 
     out_dir = usd_work_dir / "_urdf_preprocessed"
     out_dir.mkdir(parents=True, exist_ok=True)
@@ -1209,9 +1244,11 @@ def _apply_urdf_sdf_collision_markers(
     if not markers:
         return
 
+    from isaaclab.sim.schemas import (
+        SDFMeshPropertiesCfg,
+        define_mesh_collision_properties,
+    )
     from pxr import Usd, UsdPhysics
-
-    from isaaclab.sim.schemas import SDFMeshPropertiesCfg, define_mesh_collision_properties
 
     raw_usd_path = Path(usd_path)
     physics_usd_path = raw_usd_path.parent / "configuration" / f"{raw_usd_path.stem}_physics.usd"
@@ -1286,9 +1323,7 @@ def _load_adjacent_links_map() -> dict[str, list[str]]:
     """
     import importlib.util
 
-    from isaacgymenvs.utils.utils import get_repo_root_dir
-
-    path = get_repo_root_dir() / "isaacgymenvs/tasks/simtoolreal/adjacent_links.py"
+    path = Path(__file__).resolve().parents[4] / "isaacgymenvs/tasks/simtoolreal/adjacent_links.py"
     spec = importlib.util.spec_from_file_location("_simtoolreal_adjacent_links", path)
     mod = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(mod)
@@ -1383,6 +1418,7 @@ def _generate_scaled_table_urdfs(
     Returns the list of written URDF paths, in deterministic order.
     """
     import re
+
     import numpy as np
 
     base_text = Path(base_urdf_path).read_text()
@@ -1424,7 +1460,6 @@ def _convert_urdf_to_usd(
     *,
     fix_base: bool,
     self_collision: bool | None = None,
-    replace_cylinders_with_capsules: bool = False,
     joint_drive=None,
 ) -> str:
     converter_asset_path = _prepare_urdf_for_isaacsim(asset_path, usd_work_dir)
@@ -1435,7 +1470,8 @@ def _convert_urdf_to_usd(
         fix_base=fix_base,
         merge_fixed_joints=True,
         make_instanceable=False,
-        replace_cylinders_with_capsules=replace_cylinders_with_capsules,
+        # The 6.2 importer writes the URDF effort limits in this pass.
+        run_multi_physics_conversion=True,
         joint_drive=joint_drive,
     )
     if self_collision is not None:
@@ -1454,7 +1490,10 @@ def _robot_joint_drive_cfg():
     # DriveAPI prims must exist for ImplicitActuator runtime gains to land.
     return UrdfConverterCfg.JointDriveCfg(
         drive_type="force", target_type="position",
-        gains=UrdfConverterCfg.JointDriveCfg.PDGainsCfg(stiffness=0.0, damping=0.0),
+        gains=UrdfConverterCfg.JointDriveCfg.PDGainsCfg(
+            stiffness={**ARM_JOINT_STIFFNESS, **HAND_JOINT_STIFFNESS},
+            damping={**ARM_JOINT_DAMPING, **HAND_JOINT_DAMPING},
+        ),
     )
 
 
@@ -1466,13 +1505,14 @@ def _bake_usd(
     props: dict | None = None,
     apply_physx_articulation: bool = False,
     collision_enabled: bool | None = None,
+    replace_cylinders_with_capsules: bool = False,
 ) -> str:
     """Copy raw USD into bake_root/baked_subdir and pre-author physics props.
 
     ``props`` keys come from ``_PHYSICS_SPECS``; ``None`` values are skipped,
     and keys whose group doesn't match a prim's APIs are skipped per-prim.
     """
-    from pxr import PhysxSchema, Sdf, Usd, UsdPhysics
+    from pxr import PhysxSchema, Sdf, Usd, UsdGeom, UsdPhysics
 
     vtypes = {
         "Bool": Sdf.ValueTypeNames.Bool,
@@ -1526,6 +1566,13 @@ def _bake_usd(
                 continue
             _set_usd_attr(prim, attr_name, val, vtypes[vtype_str])
         if prim.HasAPI(UsdPhysics.CollisionAPI):
+            if replace_cylinders_with_capsules and prim.IsA(UsdGeom.Cylinder):
+                # Importer 3.0 dropped this option. Keep the URDF cylinder's
+                # height, radius and axis, as in the capsule inertia model.
+                prim.SetTypeName("Capsule")
+                capsule = UsdGeom.Capsule(prim)
+                extent = UsdGeom.Boundable.ComputeExtentFromPlugins(capsule, Usd.TimeCode.Default())
+                capsule.CreateExtentAttr().Set(extent)
             px = PhysxSchema.PhysxCollisionAPI(prim) or PhysxSchema.PhysxCollisionAPI.Apply(prim)
             px.CreateContactOffsetAttr().Set(_CONTACT_OFFSET)
             px.CreateRestOffsetAttr().Set(_REST_OFFSET)
@@ -1548,7 +1595,7 @@ def apply_physx_material_properties(env) -> None:
 
     Follows Isaac Lab's large-scale randomization path: avoid post-spawn USD
     relationship authoring and per-clone material prims. Must run after
-    ``DirectRLEnv`` starts the simulator and ``root_physx_view`` exists.
+    ``DirectRLEnv`` starts the simulator and ``root_view`` exists.
     """
     assets_cfg = env.cfg.assets
     if not assets_cfg.modify_asset_frictions:
@@ -1563,7 +1610,7 @@ def apply_physx_material_properties(env) -> None:
         [float(assets_cfg.finger_tip_friction), float(assets_cfg.finger_tip_friction), 0.0],
         dtype=torch.float32, device="cpu",
     )
-    env_ids = torch.arange(env.num_envs, dtype=torch.int64, device="cpu")
+    env_ids = wp.from_torch(torch.arange(env.num_envs, dtype=torch.int32, device="cpu"))
 
     dr = env.cfg.domain_randomization
     n_buckets = int(dr.friction_n_buckets)
@@ -1572,14 +1619,18 @@ def apply_physx_material_properties(env) -> None:
     ft_active = (ft_lo, ft_hi) != (1.0, 1.0)
     obj_active = (obj_lo, obj_hi) != (1.0, 1.0)
 
-    robot_view = env.robot.root_physx_view
-    robot_materials = robot_view.get_material_properties()
+    robot_view = env.robot.root_view
+    if not robot_view.max_shapes:
+        raise RuntimeError("Robot has no PhysX collision shapes. Check URDF mesh paths.")
+    robot_materials = wp.to_torch(robot_view.get_material_properties())
     robot_materials[:] = default
 
     fingertip_mask = torch.zeros(robot_view.max_shapes, dtype=torch.bool, device="cpu")
     shape_start = 0
-    for link_name, link_path in zip(robot_view.shared_metatype.link_names, robot_view.link_paths[0]):
-        link_view = env.robot._physics_sim_view.create_rigid_body_view(link_path)
+    # Shape slices follow PhysX link order, which can differ from Lab body IDs.
+    for link_path in robot_view.link_paths[0]:
+        link_name = link_path.rsplit("/", 1)[-1]
+        link_view = env.sim.physics_sim_view.create_rigid_body_view(link_path)
         shape_end = shape_start + link_view.max_shapes
         if link_name in FINGERTIP_LINK_NAMES:
             robot_materials[:, shape_start:shape_end] = fingertip
@@ -1590,6 +1641,9 @@ def apply_physx_material_properties(env) -> None:
             f"Robot shape count mismatch while assigning materials: "
             f"computed {shape_start}, view reports {robot_view.max_shapes}."
         )
+
+    if not fingertip_mask.any():
+        raise RuntimeError("No fingertip collision shapes found on the KUKA/Sharpa articulation.")
 
     # Per-env bucketed fingertip friction (init-only). Quantizing to
     # `n_buckets` distinct values caps the PhysX material count regardless
@@ -1604,14 +1658,20 @@ def apply_physx_material_properties(env) -> None:
             robot_materials[:, ft_indices, 0] = per_env_ft.unsqueeze(-1)
             robot_materials[:, ft_indices, 1] = per_env_ft.unsqueeze(-1)
 
-    robot_view.set_material_properties(robot_materials, env_ids)
+    robot_view.set_material_properties(wp.from_torch(robot_materials), env_ids)
 
     for name in ("table", "object", "goal_viz", "hole"):
         if not hasattr(env, name):
             continue
-        view = getattr(env, name).root_physx_view
-        materials = view.get_material_properties()
+        view = getattr(env, name).root_view
+        if not view.max_shapes and name == "goal_viz":
+            continue
+        if not view.max_shapes:
+            raise RuntimeError(f"{name} has no PhysX collision shapes")
+        materials = wp.to_torch(view.get_material_properties())
         materials[:] = default
+        if name in ("table", "object"):
+            materials[:, :, :2] = float(getattr(assets_cfg, f"{name}_friction"))
         if name == "object" and obj_active:
             obj_base = float(assets_cfg.object_friction)
             bucket_vals = torch.linspace(obj_lo, obj_hi, n_buckets) * obj_base
@@ -1619,7 +1679,7 @@ def apply_physx_material_properties(env) -> None:
             per_env_obj = bucket_vals[bucket_idx]  # (N_envs,)
             materials[:, :, 0] = per_env_obj.unsqueeze(-1)
             materials[:, :, 1] = per_env_obj.unsqueeze(-1)
-        view.set_material_properties(materials, env_ids)
+        view.set_material_properties(wp.from_torch(materials), env_ids)
 
     _log_scene_step(t0, "applied PhysX material properties")
 
@@ -1628,11 +1688,34 @@ def apply_physx_material_properties(env) -> None:
 # Scene assembly
 # ----------------------------------------------------------------------------
 
-def _materialize_env_prims(env) -> None:
-    stage = get_current_stage()
-    for env_path in env.scene.env_prim_paths:
-        if not stage.GetPrimAtPath(env_path).IsValid():
-            stage.DefinePrim(env_path, "Xform")
+def _spawn_assets(env, robot_usd, tables, objects, goals) -> None:
+    """Pair each tool with its own goal visual and cycle the tables independently."""
+    robot = build_robot_articulation_usd_cfg(
+        robot_usd, start_arm_higher=env.cfg.reset.start_arm_higher
+    )
+    table = build_rigid_object_cfg("/World/envs/env_.*/Table", tables)
+    obj = build_rigid_object_cfg("/World/envs/env_.*/Object", objects)
+    goal = build_rigid_object_cfg("/World/envs/env_.*/GoalViz", goals)
+
+    # Lab 3 numbers prototypes across the four declarations. The default
+    # Cartesian product would pair tools with unrelated goal geometries.
+    nt, no = len(tables), len(objects)
+    first_object = 1 + nt
+    first_goal = first_object + no
+    worlds = [
+        (0, 1 + i % nt, first_object + i % no, first_goal + i % no)
+        for i in range(min(env.num_envs, math.lcm(nt, no)))
+    ]
+    with ReplicateSession(
+        (robot, table, obj, goal), env.num_envs, env.cfg.scene.env_spacing,
+        world_prototypes=worlds,
+        clone_strategy=lambda weights, count: np.arange(count) % len(weights),
+        replicate_physics=False,
+    ):
+        env.robot = Articulation(robot)
+        env.table = RigidObject(table)
+        env.object = RigidObject(obj)
+        env.goal_viz = RigidObject(goal)
 
 
 def _build_object_scale_tensor(env, object_scales_normalized, num_object_usds: int) -> None:
@@ -1640,22 +1723,16 @@ def _build_object_scale_tensor(env, object_scales_normalized, num_object_usds: i
     object_prim_paths = find_matching_prim_paths("/World/envs/env_.*/Object")
     if len(object_prim_paths) != num_envs:
         raise RuntimeError(
-            f"Expected {num_envs} Object prims after MultiUsdFileCfg spawn, "
+            f"Expected {num_envs} Object prims after replication, "
             f"got {len(object_prim_paths)}. Cloner-drop bug may have returned."
         )
 
-    env._object_scale_per_env = torch.zeros(num_envs, 3, device=env.device, dtype=torch.float32)
-    env._object_asset_index_per_env = torch.zeros(num_envs, device=env.device, dtype=torch.long)
-    for source_idx, obj_path in enumerate(object_prim_paths):
-        env_id = int(obj_path.rsplit("/", 2)[-2].removeprefix("env_"))
-        asset_index = source_idx % num_object_usds
-        env._object_scale_per_env[env_id] = torch.tensor(
-            object_scales_normalized[asset_index], device=env.device, dtype=torch.float32,
-        )
-        env._object_asset_index_per_env[env_id] = asset_index
+    env._object_asset_index_per_env = torch.arange(num_envs, device=env.device) % num_object_usds
+    scales = torch.as_tensor(object_scales_normalized, device=env.device, dtype=torch.float32)
+    env._object_scale_per_env = scales[env._object_asset_index_per_env]
 
 
-def setup_scene(env) -> None:
+def setup_scene(env, asset_dir: str) -> None:
     """Build and register robot, table, object, goal, ground, and light."""
     assets_cfg = env.cfg.assets
     setup_t0 = time.perf_counter()
@@ -1667,7 +1744,6 @@ def setup_scene(env) -> None:
 
     # 1. Resolve the object pool: a single named URDF (DexToolBench eval) or
     #    procedural URDFs generated in a per-launch temp dir.
-    env._tmp_asset_dir = tempfile.mkdtemp(prefix="simtoolreal_assets_")
     if assets_cfg.object_urdf:
         if assets_cfg.object_scale is None:
             raise ValueError(
@@ -1682,7 +1758,7 @@ def setup_scene(env) -> None:
         urdf_paths, object_scales_normalized = generate_handle_head_urdfs(
             handle_head_types=tuple(assets_cfg.handle_head_types),
             num_per_type=assets_cfg.num_assets_per_type,
-            out_dir=env._tmp_asset_dir,
+            out_dir=asset_dir,
             shuffle=assets_cfg.shuffle_assets,
         )
     if not urdf_paths:
@@ -1690,22 +1766,23 @@ def setup_scene(env) -> None:
             "No procedural object URDFs were generated. "
             "Check cfg.assets.handle_head_types and num_assets_per_type."
         )
+    # Only variants that occur in the round-robin layout need conversion.
+    urdf_paths = urdf_paths[:env.num_envs]
+    object_scales_normalized = object_scales_normalized[:env.num_envs]
     env._object_urdf_paths = [str(path) for path in urdf_paths]
     _log_scene_step(setup_t0, f"generated {len(urdf_paths)} object URDFs")
 
     # 2. Convert URDFs -> raw USDs -> role-specific baked USDs.
-    usd_work_dir = Path(env._tmp_asset_dir) / "usd"
-    bake_root = Path(env._tmp_asset_dir) / "baked_usd"
+    usd_work_dir = Path(asset_dir) / "usd"
+    bake_root = Path(asset_dir) / "baked_usd"
     usd_work_dir.mkdir(parents=True, exist_ok=True)
 
     object_raw_usds = [
-        _convert_urdf_to_usd(
-            str(urdf), usd_work_dir, fix_base=False, replace_cylinders_with_capsules=True,
-        )
+        _convert_urdf_to_usd(str(urdf), usd_work_dir, fix_base=False)
         for urdf in urdf_paths
     ]
     object_usd_paths = [
-        _bake_usd(usd, bake_root, "object", props=dict(
+        _bake_usd(usd, bake_root, "object", replace_cylinders_with_capsules=True, props=dict(
             kinematic_enabled=False, disable_gravity=False,
             max_depenetration_velocity=1000.0, articulation_enabled=False,
         ))
@@ -1759,7 +1836,7 @@ def setup_scene(env) -> None:
         # Single (sx, sy) = (1.0, 1.0) for downstream consumers (eval viz).
         env._table_variant_scales = [(1.0, 1.0)]
     else:
-        variant_urdf_dir = Path(env._tmp_asset_dir) / "table_variants"
+        variant_urdf_dir = Path(asset_dir) / "table_variants"
         variant_urdf_paths, variant_scales = _generate_scaled_table_urdfs(
             base_urdf_path=assets_cfg.table_urdf,
             num_variants=n_table_variants,
@@ -1790,21 +1867,14 @@ def setup_scene(env) -> None:
         )
     _log_scene_step(setup_t0, "resolved baked USDs")
 
-    # 3. Pre-create env roots so regex spawns resolve to every env.
-    _materialize_env_prims(env)
-
-    # 4. Spawn assets.
-    env.robot = Articulation(build_robot_articulation_usd_cfg(
-        robot_usd_path,
-        start_arm_higher=getattr(env.cfg.reset, "start_arm_higher", False),
-    ))
-    env.table = RigidObject(build_rigid_object_cfg("/World/envs/env_.*/Table", table_usd_paths))
-    env.object = RigidObject(build_rigid_object_cfg("/World/envs/env_.*/Object", object_usd_paths))
-    env.goal_viz = RigidObject(build_rigid_object_cfg("/World/envs/env_.*/GoalViz", goalviz_usd_paths))
+    # 3–4. Author prototypes and replicate at the scene's grid origins.
+    _spawn_assets(env, robot_usd_path, table_usd_paths, object_usd_paths, goalviz_usd_paths)
     _log_scene_step(setup_t0, "spawned robot/table/object/goalviz")
 
     # 5. Ground plane + dome light (global, outside env_*).
     spawn_ground_plane(prim_path="/World/ground", cfg=GroundPlaneCfg())
+    if env.cfg.scene.filter_collisions:
+        env.scene.filter_collisions(global_prim_paths=["/World/ground"])
     light_cfg = sim_utils.DomeLightCfg(intensity=2000.0, color=(0.75, 0.75, 0.75))
     light_cfg.func("/World/Light", light_cfg)
 

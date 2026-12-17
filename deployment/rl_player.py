@@ -1,4 +1,4 @@
-import os
+from pathlib import Path
 from typing import Optional
 
 import numpy as np
@@ -25,6 +25,10 @@ class RlPlayer:
         device: str,
         num_envs: int = 1,
     ) -> None:
+        # The vendored player's restore() silently keeps random weights if
+        # the path is missing. Only an explicit None requests a fresh model.
+        if checkpoint_path is not None and not Path(checkpoint_path).is_file():
+            raise FileNotFoundError(f"Policy checkpoint not found: {checkpoint_path}")
         self.num_observations = num_observations
         self.num_actions = num_actions
         self.device = device
@@ -67,7 +71,6 @@ class RlPlayer:
         runner = Runner()
         runner.load(config)
 
-        os.environ["CUDA_VISIBLE_DEVICES"] = "0"
         player = runner.create_player()
         player.init_rnn()
         player.has_batch_dimension = True
@@ -94,10 +97,8 @@ class RlPlayer:
         batch_size = obs.shape[0]
         assert_equals(obs.shape, (batch_size, self.num_observations))
 
-        # SAPG HACK: Need to idx to end of observation
-        obs = torch.cat(
-            [obs, 50.0 + torch.zeros((batch_size, 1), device=self.device)], dim=1
-        )
+        # The official SAPG actor selects its leader with a separate ID.
+        obs = torch.cat([obs, obs.new_full((batch_size, 1), 50.0)], dim=1)
 
         normalized_action = self.player.get_action(
             obs=obs, is_deterministic=deterministic_actions
@@ -123,8 +124,6 @@ class RlPlayer:
 
 
 def main() -> None:
-    from pathlib import Path
-
     device = "cuda" if torch.cuda.is_available() else "cpu"
 
     CONFIG_PATH = Path("pretrained_policy/config.yaml")

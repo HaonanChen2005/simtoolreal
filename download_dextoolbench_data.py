@@ -1,49 +1,29 @@
-import zipfile
+from __future__ import annotations
+
+import argparse
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Dict, List, Optional, Tuple
-from urllib.parse import urlparse
-from dextoolbench.metadata import DEXTOOLBENCH_DATA_STRUCTURE
 
-import requests
-import tyro
-from tqdm import tqdm
-
-DEFAULT_DOWNLOAD_URL = "https://download.cs.stanford.edu/juno/simtoolreal/"
-DEFAULT_DATA_FOLDER = Path(__file__).parent / "dextoolbench" / "data"
-
-# ── Full DexToolBench data structure ──────────────────────────────────────────
-# {object_category: {object_name: [task_name, ...]}}
-DEXTOOLBENCH_DATA_STRUCTURE: Dict[str, Dict[str, List[str]]] = DEXTOOLBENCH_DATA_STRUCTURE
-
-ALL_OBJECT_CATEGORIES = sorted(DEXTOOLBENCH_DATA_STRUCTURE.keys())
-ALL_OBJECT_NAMES = sorted(
-    object_name
-    for object_name_to_task_names in DEXTOOLBENCH_DATA_STRUCTURE.values()
-    for object_name in object_name_to_task_names.keys()
-)
-ALL_TASK_NAMES = sorted(
-    set(
-        task_name
-        for object_name_to_task_names in DEXTOOLBENCH_DATA_STRUCTURE.values()
-        for task_names in object_name_to_task_names.values()
-        for task_name in task_names
-    )
+from dextoolbench.data_paths import OFFICIAL_DATA
+from dextoolbench.download import DEFAULT_DOWNLOAD_URL, download_and_extract_zip
+from dextoolbench.metadata import (
+    ALL_OBJECT_CATEGORIES,
+    ALL_OBJECT_NAMES,
+    DEXTOOLBENCH_DATA_STRUCTURE,
+    OBJECT_NAME_TO_CATEGORY,
 )
 
-# Reverse lookup: object_name -> object_category
-_OBJECT_NAME_TO_CATEGORY: Dict[str, str] = {
-    object_name: object_category
-    for object_category, object_name_to_task_names in DEXTOOLBENCH_DATA_STRUCTURE.items()
-    for object_name in object_name_to_task_names
-}
+DEFAULT_DATA_FOLDER = OFFICIAL_DATA
 
 
 # ── Helpers ───────────────────────────────────────────────────────────────────
-def get_all_entries() -> List[Tuple[str, str, str]]:
+def get_all_entries() -> list[tuple[str, str, str]]:
     """Return all (object_category, object_name, task_name) triples."""
     entries = []
-    for object_category, object_name_to_task_names in DEXTOOLBENCH_DATA_STRUCTURE.items():
+    for (
+        object_category,
+        object_name_to_task_names,
+    ) in DEXTOOLBENCH_DATA_STRUCTURE.items():
         for object_name, task_names in object_name_to_task_names.items():
             for task_name in task_names:
                 entries.append((object_category, object_name, task_name))
@@ -51,28 +31,30 @@ def get_all_entries() -> List[Tuple[str, str, str]]:
 
 
 def resolve_entries(
-    object_category: Optional[str],
-    object_name: Optional[str],
-    task_name: Optional[str],
-) -> List[Tuple[str, str, str]]:
+    object_category: str | None,
+    object_name: str | None,
+    task_name: str | None,
+) -> list[tuple[str, str, str]]:
     """Filter the data structure down to the requested entries with validation."""
     all_entries = get_all_entries()
 
     # ── Validate inputs ──
-    if object_category is not None and object_category not in DEXTOOLBENCH_DATA_STRUCTURE:
+    if (
+        object_category is not None
+        and object_category not in DEXTOOLBENCH_DATA_STRUCTURE
+    ):
         raise ValueError(
             f"Unknown object_category '{object_category}'. "
             f"Choose from: {ALL_OBJECT_CATEGORIES}"
         )
 
-    if object_name is not None and object_name not in _OBJECT_NAME_TO_CATEGORY:
+    if object_name is not None and object_name not in OBJECT_NAME_TO_CATEGORY:
         raise ValueError(
-            f"Unknown object_name '{object_name}'. "
-            f"Choose from: {ALL_OBJECT_NAMES}"
+            f"Unknown object_name '{object_name}'. Choose from: {ALL_OBJECT_NAMES}"
         )
 
     if object_name is not None and object_category is not None:
-        expected_category = _OBJECT_NAME_TO_CATEGORY[object_name]
+        expected_category = OBJECT_NAME_TO_CATEGORY[object_name]
         if expected_category != object_category:
             raise ValueError(
                 f"object_name '{object_name}' belongs to category "
@@ -82,7 +64,10 @@ def resolve_entries(
     if task_name is not None:
         # Collect valid task names for the selected scope
         valid_task_names: set[str] = set()
-        for entry_object_category, object_name_to_task_names in DEXTOOLBENCH_DATA_STRUCTURE.items():
+        for (
+            entry_object_category,
+            object_name_to_task_names,
+        ) in DEXTOOLBENCH_DATA_STRUCTURE.items():
             if object_category is not None and entry_object_category != object_category:
                 continue
             for entry_object_name, task_names in object_name_to_task_names.items():
@@ -127,10 +112,18 @@ def print_all_options() -> None:
     print()
     print("Filter examples:")
     print("  Download everything:          python download_dextoolbench_data.py")
-    print("  One category:                 python download_dextoolbench_data.py --object-category hammer")
-    print("  One object:                   python download_dextoolbench_data.py --object-name claw_hammer")
-    print("  One task across a category:   python download_dextoolbench_data.py --object-category hammer --task-name swing_down")
-    print("  One specific dataset:         python download_dextoolbench_data.py --object-name claw_hammer --task-name swing_down")
+    print(
+        "  One category:                 python download_dextoolbench_data.py --object-category hammer"
+    )
+    print(
+        "  One object:                   python download_dextoolbench_data.py --object-name claw_hammer"
+    )
+    print(
+        "  One task across a category:   python download_dextoolbench_data.py --object-category hammer --task-name swing_down"
+    )
+    print(
+        "  One specific dataset:         python download_dextoolbench_data.py --object-name claw_hammer --task-name swing_down"
+    )
     print()
 
 
@@ -148,9 +141,9 @@ class DownloadArgs:
     data_folder: Path = DEFAULT_DATA_FOLDER
 
     # Filters (None = all)
-    object_category: Optional[str] = None
-    object_name: Optional[str] = None
-    task_name: Optional[str] = None
+    object_category: str | None = None
+    object_name: str | None = None
+    task_name: str | None = None
 
     # Utility
     list: bool = False
@@ -164,69 +157,6 @@ class DownloadArgs:
 
 
 # ── Download logic ────────────────────────────────────────────────────────────
-def download_and_extract_zip(url: str, extract_to: Path) -> None:
-    assert url.endswith(".zip"), f"URL must end with .zip, got {url}"
-
-    url_filename_without_ext = Path(urlparse(url).path).stem
-    output_zip_path = extract_to / f"{url_filename_without_ext}.zip"
-    output_folder = extract_to / url_filename_without_ext
-    print("=" * 80)
-    print("Planning to:")
-    print(f"Download {url} => {output_zip_path}")
-    print(f"Then extract {output_zip_path} => {extract_to}")
-    print(f"Then expect to end with {output_folder}")
-    print("=" * 80 + "\n")
-
-    if output_folder.exists():
-        print("!" * 80)
-        print(f"Folder {output_folder} already exists, skipping download.")
-        print("!" * 80 + "\n")
-        return
-
-    # Make the directory
-    extract_to.mkdir(parents=True, exist_ok=True)
-
-    # Stream the download and show progress
-    response = requests.get(url, stream=True)
-    total_size = int(response.headers.get("content-length", 0))
-
-    with output_zip_path.open("wb") as file, tqdm(
-        desc=f"Downloading {url}",
-        total=total_size,
-        unit="B",
-        unit_scale=True,
-        unit_divisor=1024,
-        dynamic_ncols=True,
-    ) as bar:
-        for data in response.iter_content(chunk_size=1024):
-            size = file.write(data)
-            bar.update(size)
-
-    # Extract the zip file with progress bar
-    with zipfile.ZipFile(output_zip_path, "r") as zip_ref:
-        zip_info_list = zip_ref.infolist()
-        total_files = len(zip_info_list)
-
-        with tqdm(
-            desc=f"Extracting {output_zip_path}",
-            total=total_files,
-            unit="file",
-            dynamic_ncols=True,
-        ) as bar:
-            for zip_info in zip_info_list:
-                zip_ref.extract(zip_info, extract_to)
-                bar.update(1)
-
-    assert output_folder.exists(), f"Expected {output_folder} to exist"
-
-    # Clean up the downloaded zip file
-    print(f"Removing {output_zip_path}")
-    output_zip_path.unlink()
-
-    print("DONE!")
-    print("~" * 80 + "\n")
-
-
 def run_download(args: DownloadArgs) -> None:
     if args.list:
         print_all_options()
@@ -253,15 +183,28 @@ def run_download(args: DownloadArgs) -> None:
             f"{args.download_url_no_trailing_slash}"
             f"/dextoolbench/data/{object_category}/{object_name}/{task_name}.zip"
         )
-        # Extract into <data_folder>/<category>/<object>/  so the zip
-        # creates  <data_folder>/<category>/<object>/<task>/
-        extract_to = args.data_folder / object_category / object_name
-        download_and_extract_zip(url=url, extract_to=extract_to)
+        download_and_extract_zip(
+            url,
+            args.data_folder / object_category / object_name,
+            required=("cam_K.txt", "rgb/*.png", "depth/*.png"),
+        )
 
 
 def main() -> None:
-    args: DownloadArgs = tyro.cli(DownloadArgs)
-    run_download(args)
+    parser = argparse.ArgumentParser(description=DownloadArgs.__doc__)
+    parser.add_argument(
+        "--download-url", "--download_url", default=DEFAULT_DOWNLOAD_URL
+    )
+    parser.add_argument(
+        "--data-folder", "--data_folder", type=Path, default=DEFAULT_DATA_FOLDER
+    )
+    parser.add_argument("--object-category", "--object_category")
+    parser.add_argument("--object-name", "--object_name")
+    parser.add_argument("--task-name", "--task_name")
+    parser.add_argument(
+        "--list", action="store_true", help="List all tasks without downloading."
+    )
+    run_download(DownloadArgs(**vars(parser.parse_args())))
 
 
 if __name__ == "__main__":

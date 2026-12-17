@@ -6,9 +6,9 @@ URDF + task trajectory, rolls the policy for N episodes, and augments the
 original ``eval.json`` fields with the selected inputs, reset and trial records.
 See docs/evaluation_inputs.md for the independent asset and trajectory formats.
 
-Run inside the Isaac Sim venv:
+Run from the repository root after the Isaac Lab 3 setup in docs/isaac3_baseline.md.
 
-    OMNI_KIT_ACCEPT_EULA=YES .venv_isaacsim/bin/python dextoolbench/eval_isaacsim.py \\
+    python dextoolbench/eval_isaacsim.py \\
         --object_category hammer \\
         --object_name claw_hammer \\
         --task_name swing_down \\
@@ -63,6 +63,8 @@ def _build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--output_dir", default=None)
     parser.add_argument("--trace_goals", action="store_true",
                         help="Record live goal poses and arrival distances in eval.json.")
+    parser.add_argument("--capture_video", action="store_true",
+                        help="Record the first 600 policy steps under OUTPUT_DIR/videos.")
     parser.add_argument("--num_episodes", type=int, default=1)
     parser.add_argument("--downsample_factor", type=int, default=1,
                         help="Downsample factor for trajectory goals.")
@@ -106,9 +108,12 @@ def main() -> None:
         print(json.dumps(inputs.manifest(), indent=2, allow_nan=False))
         return
 
-    from isaaclab.app import AppLauncher
+    from isaaclab.app import add_launcher_args, launch_simulation
 
-    AppLauncher.add_app_launcher_args(parser)
+    from isaacsimenvs.tasks.simtoolreal import SimToolRealEnvCfg
+
+    add_launcher_args(parser)
+    parser.set_defaults(headless=True)
     args = parser.parse_args()
     inputs, weights = _select(parser, args)
     log = EvaluationLog(
@@ -120,20 +125,28 @@ def main() -> None:
         rl_device=args.rl_device, force_table_urdf=args.force_table_urdf,
     )
     print("[eval] inputs", json.dumps(inputs.manifest(), allow_nan=False))
-    args.headless = True
-    _app = AppLauncher(args).app
-    from isaacsimenvs.tasks.simtoolreal import SimToolRealEnvCfg
-
     cfg = SimToolRealEnvCfg()
     cfg.scene.num_envs = 1
-    with tempfile.TemporaryDirectory(prefix="dextoolbench_eval_") as tmp:
-        _evaluate(cfg, args, Path(tmp), log, weights)
+    if args.capture_video:
+        from isaaclab.envs.utils.video_recorder_cfg import VideoRecorderCfg
+        from isaaclab_visualizers.kit import KitVisualizerCfg
 
-    import os
-    # Skip Kit teardown (it hangs); os._exit makes cleanup moot.
-    sys.stdout.flush()
-    sys.stderr.flush()
-    os._exit(0)
+        if args.visualizer is not None and "kit" not in args.visualizer:
+            parser.error("--capture_video requires the Kit visualizer")
+        args.visualizer = ["kit"]
+        args.video = args.enable_cameras = True
+        view = cfg.sim.default_visualizer_cfg
+        if not isinstance(view, KitVisualizerCfg):
+            parser.error("--capture_video requires a Kit visualizer configuration")
+        view.eye, view.lookat = (0.39, -0.52, 0.98), (0.01, 0.10, 0.72)
+        view.window_width, view.window_height = 1280, 800
+        view.focal_length = 20.0
+        cfg.video_recorders = [VideoRecorderCfg(
+            source="visualizer:kit", output_dir=str(Path(args.output_dir) / "videos"),
+            video_length=600, fps=int(CONTROL_HZ), step_offset=1,
+        )]
+    with launch_simulation(cfg, args), tempfile.TemporaryDirectory(prefix="dextoolbench_eval_") as tmp:
+        _evaluate(cfg, args, Path(tmp), log, weights)
 
 
 def _write_isaac_trajectory(goals_xyzw: list[list[float]], out_dir: Path) -> str:
@@ -174,7 +187,7 @@ def _evaluate(cfg, args, tmp_dir: Path, log: EvaluationLog, weights: dict) -> No
     rs.table_reset_z = 0.38
     rs.table_reset_z_range = 0.0
     rs.start_arm_higher = True
-    # gym start_pose is (x,y,z, qx,qy,qz,qw); cfg wants (x,y,z, qw,qx,qy,qz).
+    # Preserve the fixed-pose configuration's legacy wxyz convention.
     sp = inputs.start_pose
     rs.fixed_start_pose = (sp[0], sp[1], sp[2], sp[6], sp[3], sp[4], sp[5])
     rs.fixed_trajectory_file = traj_file
@@ -361,7 +374,10 @@ def _run_trials(env, args, log: EvaluationLog, weights: dict) -> None:
     inputs = log.inputs
     n_goals = len(inputs.goals)
     inner = env.unwrapped
-    inner._replay_target_lab_order = None
+    if args.capture_video:
+        # Hide the overlapping target copy only in the recording. The goal
+        # rigid body remains available to the policy and success checks.
+        inner.goal_viz.set_visibility(False)
 
     n_act = inner.cfg.action_space
     try:
@@ -391,7 +407,13 @@ def _run_trials(env, args, log: EvaluationLog, weights: dict) -> None:
             log.activate_goal(0, reset["first_goal"], None)
             if ep == 0:
                 print("[eval] reset", json.dumps(reset))
-            # Match gym driver's reset timing: one physics tick before the first
+            if args.capture_video and ep == 0:
+                # Allocate the render product before the zero-action warm-up.
+                # The first RTX read can otherwise produce a black video frame.
+                for visualizer in inner.sim.visualizers:
+                    if visualizer.cfg.visualizer_type == "kit":
+                        visualizer.render_rgb_array()
+            # Match gym driver's reset timing: one policy step before the first
             # policy action (gym's first step doubles as the reset trigger).
             step, final = 0, None
             action = torch.zeros((1, n_act), device=inner.device)

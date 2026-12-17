@@ -1,0 +1,311 @@
+2026-12-17T16:54:52+08:00
+313d5aea1f507c6cfe097b672b62945d7b0bbff5
+e8632c9c36c5f4bb04a16d0b770a184a9660add5
+uv 0.12.19 (x86_64-unknown-linux-gnu)
+pip 26.3.1 from /home/daisy/.venvs/isaac3/lib/python3.12/site-packages/pip (python 3.12)
+Using Python 3.12.14 environment at: /home/daisy/.venvs/isaac3
+Using Python 3.12.14 environment at: /home/daisy/.venvs/isaac3
+before 293
+30af8179869b108ee3160910cb243303ae70a3b1a0829484cf14826c97880250  before.freeze
+bfb17452ba51898ab40ad5bcb822b6e869daa377bc2eda7f33b93b475a7f45c3  before.versions
+pyproject.toml 0.1.0 >=3.8,<3.12
+gym==0.23.1                      -
+torch                            2.11.0+cu130
+torchvision                      0.26.0+cu130
+omegaconf                        2.4.0
+termcolor                        -
+jinja2                           3.1.6
+hydra-core>=1.2                  1.4.0.dev10
+rl-games>=1.6.0                  -
+pyvirtualdisplay                 -
+urdfpy==0.0.22                   -
+pysdf==0.1.9                     -
+warp-lang==0.10.1                1.17.0
+trimesh==3.23.5                  4.11.1
+coacd==1.0.5                     1.0.7
+numpy==1.23.0                    2.3.1
+scipy                            1.17.0
+matplotlib                       3.10.8
+networkx                         3.6.1
+pyrender                         -
+wandb==0.12.21                   -
+tensorboard                      2.21.0
+tensorboardx                     -
+opencv-python                    -
+imageio                          2.37.2
+pillow                           12.3.0
+transforms3d                     -
+requests                         2.32.3
+pyopenssl                        -
+ninja                            -
+pytorch3d                        -
+imageio[ffmpeg]                  2.37.2
+yourdfpy                         -
+viser                            -
+pytorch-kinematics               -
+mujoco                           3.12.0
+ruff                             -
+tyro                             -
+isaacgym-stubs                   -
+rl_games/pyproject.toml 1.6.1 >=3.7.1,<3.12
+tensorboard>=2.8.0               2.21.0
+tensorboardx>=2.5                -
+pyyaml>=6.0                      6.0.3
+psutil>=5.9.0                    5.9.8
+setproctitle>=1.2.2              -
+opencv-python>=4.5.5             -
+wandb>=0.12.11                   -
+
+$ uv --no-config pip check --python /home/daisy/.venvs/isaac3/bin/python
+Using Python 3.12.14 environment at: /home/daisy/.venvs/isaac3
+Checked 293 packages in 2ms
+Found 2 incompatibilities
+The package `isaacsim-core` requires `fsspec==2026.2.0`, but `2026.6.0` is installed
+The package `isaacsim-kernel` requires `urllib3==2.7.0`, but `2.8.0` is installed
+exit=1
+
+$ uv --no-config pip install --python /home/daisy/.venvs/isaac3/bin/python --dry-run -e .
+Using Python 3.12.14 environment at: /home/daisy/.venvs/isaac3
+error: No solution found when resolving dependencies
+  cause: Because all versions of pytorch3d have no wheels with a matching Python ABI tag (e.g., `cp312`) and simtoolreal==0.1.0 depends on pytorch3d, we can conclude that simtoolreal==0.1.0 cannot be used.
+         And because only simtoolreal==0.1.0 is available and you require simtoolreal, we can conclude that your requirements are unsatisfiable.
+
+hint: You require CPython 3.12 (`cp312`), but we only found wheels for `pytorch3d` (v0.7.4) with the following Python ABI tags: `cp38`, `cp39`, `cp310`
+exit=1
+
+$ uv --no-config pip install --python /home/daisy/.venvs/isaac3/bin/python --dry-run -e ./rl_games
+Using Python 3.12.14 environment at: /home/daisy/.venvs/isaac3
+Resolved 44 packages in 7ms
+Would download 13 packages
+Would install 14 packages
+ + cwevals==0.0.1b3
+ + distro==1.9.0
+ + opencv-python==5.1.0.95
+ + opentelemetry-api==1.46.1
+ + opentelemetry-exporter-otlp-proto-common==1.46.1
+ + opentelemetry-proto==1.46.1
+ + opentelemetry-sdk==1.46.1
+ + opentelemetry-semantic-conventions==0.67b1
+ + rl-games @ file:///home/daisy/Desktop/simtoolreal/rl_games
+ + setproctitle==1.3.8
+ + sniffio==1.3.1
+ + tensorboardx==2.6.5
+ + wandb==0.31.3
+ + xxhash==4.1.0
+exit=0
+
+$ uv --no-config pip install --python /home/daisy/.venvs/isaac3/bin/python --dry-run --no-deps -e . -e ./rl_games
+Using Python 3.12.14 environment at: /home/daisy/.venvs/isaac3
+Resolved 2 packages in 0.88ms
+Would download 2 packages
+Would install 2 packages
+ + rl-games @ file:///home/daisy/Desktop/simtoolreal/rl_games
+ + simtoolreal @ file:///home/daisy/Desktop/simtoolreal
+exit=0
+
+$ /home/daisy/.venvs/isaac3/bin/python -IB -m pip --isolated --disable-pip-version-check install --dry-run --no-index --no-build-isolation --no-deps --report report.json -e .
+Obtaining file:///tmp/tmp.3dltVBYrxb
+  Checking if build backend supports build_editable: started
+  Checking if build backend supports build_editable: finished with status 'done'
+  Preparing editable metadata (pyproject.toml): started
+  Preparing editable metadata (pyproject.toml): finished with status 'done'
+  /home/daisy/.venvs/isaac3/lib/python3.12/site-packages/setuptools/config/_apply_pyprojecttoml.py:82: BuildBackendWarning: `project.license` as a TOML table is deprecated
+  !!
+
+          ********************************************************************************
+          Please use a simple string containing a SPDX expression for `project.license`. You can also use `project.license-files`. (Both options available on setuptools>=77.0.0).
+
+          By 2027-Feb-18, you need to update your project and remove deprecated calls
+          or your builds will no longer be supported.
+
+          See https://packaging.python.org/en/latest/guides/writing-pyproject-toml/#license for details.
+          ********************************************************************************
+
+  !!
+    corresp(dist, value, root_dir)
+  /home/daisy/.venvs/isaac3/lib/python3.12/site-packages/setuptools/config/_apply_pyprojecttoml.py:82: BuildBackendWarning: `install_requires` overwritten in `pyproject.toml` (dependencies)
+    corresp(dist, value, root_dir)
+Would install simtoolreal-0.1.0
+exit=0
+        "requires_python": ">=3.6",
+
+$ /home/daisy/.venvs/isaac3/bin/python -IB -m pip --isolated --disable-pip-version-check install --dry-run --no-index --no-build-isolation --no-deps --report report.json -e ./rl_games
+Obtaining file:///tmp/tmp.3dltVBYrxb/rl_games
+  Checking if build backend supports build_editable: started
+  Checking if build backend supports build_editable: finished with status 'done'
+  Preparing editable metadata (pyproject.toml): started
+  Preparing editable metadata (pyproject.toml): finished with status 'done'
+ERROR: Package 'rl-games' requires a different Python: 3.12.14 not in '<3.12,>=3.7.1'
+exit=1
+
+$ uv --no-config pip install --python /home/daisy/.venvs/isaac3/bin/python --dry-run -c /tmp/tmp.3dltVBYrxb/before.versions omegaconf hydra-core gym==0.23.1 scipy numpy yourdfpy requests tqdm tyro imageio\[ffmpeg\] wandb termcolor coacd typing_extensions\>=4.13
+Using Python 3.12.14 environment at: /home/daisy/.venvs/isaac3
+Resolved 66 packages in 9ms
+Would download 19 packages
+Would install 25 packages
+ + colorlog==6.12.0
+ + cwevals==0.0.1b3
+ + distro==1.9.0
+ + docstring-parser==0.18.0
+ + embreex==4.4.0.post1
+ + gym==0.23.1
+ + gym-notices==0.1.0
+ + imageio-ffmpeg==0.8.2
+ + lxml==6.2.1
+ + manifold3d==4.0.0
+ + mapbox-earcut==2.1.0
+ + opentelemetry-api==1.46.1
+ + opentelemetry-exporter-otlp-proto-common==1.46.1
+ + opentelemetry-proto==1.46.1
+ + opentelemetry-sdk==1.46.1
+ + opentelemetry-semantic-conventions==0.67b1
+ + sniffio==1.3.1
+ + svg-path==7.1
+ + termcolor==3.4.0
+ + typeguard==4.7.0
+ + tyro==1.0.17
+ + vhacdx==0.1.1
+ + wandb==0.31.3
+ + xxhash==4.1.0
+ + yourdfpy==0.0.60
+exit=0
+
+$ uv --no-config pip install --python /home/daisy/.venvs/isaac3/bin/python --dry-run -c /tmp/tmp.3dltVBYrxb/before.versions omegaconf hydra-core gym==0.23.1 scipy numpy yourdfpy requests tqdm tyro imageio\[ffmpeg\] wandb termcolor coacd typing_extensions\>=4.13 tensorboardX\>=2.5 setproctitle\>=1.2.2
+Using Python 3.12.14 environment at: /home/daisy/.venvs/isaac3
+Resolved 68 packages in 8ms
+Would download 21 packages
+Would install 27 packages
+ + colorlog==6.12.0
+ + cwevals==0.0.1b3
+ + distro==1.9.0
+ + docstring-parser==0.18.0
+ + embreex==4.4.0.post1
+ + gym==0.23.1
+ + gym-notices==0.1.0
+ + imageio-ffmpeg==0.8.2
+ + lxml==6.2.1
+ + manifold3d==4.0.0
+ + mapbox-earcut==2.1.0
+ + opentelemetry-api==1.46.1
+ + opentelemetry-exporter-otlp-proto-common==1.46.1
+ + opentelemetry-proto==1.46.1
+ + opentelemetry-sdk==1.46.1
+ + opentelemetry-semantic-conventions==0.67b1
+ + setproctitle==1.3.8
+ + sniffio==1.3.1
+ + svg-path==7.1
+ + tensorboardx==2.6.5
+ + termcolor==3.4.0
+ + typeguard==4.7.0
+ + tyro==1.0.17
+ + vhacdx==0.1.1
+ + wandb==0.31.3
+ + xxhash==4.1.0
+ + yourdfpy==0.0.60
+exit=0
+
+$ uv --no-config pip install --python /home/daisy/.venvs/isaac3/bin/python --dry-run -c /tmp/tmp.3dltVBYrxb/before.versions isaaclab\[isaacsim\,all\]==2.3.2.post1
+Using Python 3.12.14 environment at: /home/daisy/.venvs/isaac3
+error: No solution found when resolving dependencies
+  cause: Because you require isaaclab[isaacsim]==2.3.2.post1 and isaaclab==28.0.0, we can conclude that your requirements are unsatisfiable.
+exit=1
+
+$ uv --no-config pip install --python /home/daisy/.venvs/isaac3/bin/python --dry-run -c /tmp/tmp.3dltVBYrxb/before.versions numpy==1.23.0
+Using Python 3.12.14 environment at: /home/daisy/.venvs/isaac3
+error: No solution found when resolving dependencies
+  cause: Because you require numpy==1.23.0 and numpy==2.3.1, we can conclude that your requirements are unsatisfiable.
+exit=1
+
+$ /home/daisy/.venvs/isaac3/bin/python -B -c import\ isaacsimenvs
+Traceback (most recent call last):
+  File "<string>", line 1, in <module>
+  File "/home/daisy/Desktop/simtoolreal/isaacsimenvs/__init__.py", line 9, in <module>
+    from . import tasks  # noqa: F401  side effect: gym.register(...) for each task
+    ^^^^^^^^^^^^^^^^^^^
+  File "/home/daisy/Desktop/simtoolreal/isaacsimenvs/tasks/__init__.py", line 8, in <module>
+    from . import simtoolreal  # side effect: gym.register("Isaacsimenvs-SimToolReal-Direct-v0", ...)
+    ^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/daisy/Desktop/simtoolreal/isaacsimenvs/tasks/simtoolreal/__init__.py", line 19, in <module>
+    from .simtoolreal_env import SimToolRealEnv
+  File "/home/daisy/Desktop/simtoolreal/isaacsimenvs/tasks/simtoolreal/simtoolreal_env.py", line 13, in <module>
+    from .simtoolreal_env_cfg import SimToolRealEnvCfg
+  File "/home/daisy/Desktop/simtoolreal/isaacsimenvs/tasks/simtoolreal/simtoolreal_env_cfg.py", line 37, in <module>
+    from isaaclab.sim import PhysxCfg, SimulationCfg
+ImportError: cannot import name 'PhysxCfg' from 'isaaclab.sim' (/home/daisy/IsaacLab-3.0/source/isaaclab/isaaclab/sim/__init__.py)
+exit=1
+
+$ /home/daisy/.venvs/isaac3/bin/python -B -c from\ rl_games.torch_runner\ import\ Runner
+Traceback (most recent call last):
+  File "<string>", line 1, in <module>
+  File "/home/daisy/Desktop/simtoolreal/rl_games/rl_games/torch_runner.py", line 11, in <module>
+    from rl_games.algos_torch import a2c_continuous
+  File "/home/daisy/Desktop/simtoolreal/rl_games/rl_games/algos_torch/a2c_continuous.py", line 2, in <module>
+    from rl_games.common import a2c_common
+  File "/home/daisy/Desktop/simtoolreal/rl_games/rl_games/common/a2c_common.py", line 6, in <module>
+    from rl_games.common import vecenv
+  File "/home/daisy/Desktop/simtoolreal/rl_games/rl_games/common/vecenv.py", line 2, in <module>
+    from rl_games.common.env_configurations import configurations
+  File "/home/daisy/Desktop/simtoolreal/rl_games/rl_games/common/env_configurations.py", line 1, in <module>
+    import rl_games.envs.test
+  File "/home/daisy/Desktop/simtoolreal/rl_games/rl_games/envs/test/__init__.py", line 1, in <module>
+    import gym
+ModuleNotFoundError: No module named 'gym'
+exit=1
+
+$ /home/daisy/.venvs/isaac3/bin/python -B -c from\ deployment.rl_player\ import\ RlPlayer
+Traceback (most recent call last):
+  File "<string>", line 1, in <module>
+  File "/home/daisy/Desktop/simtoolreal/deployment/rl_player.py", line 6, in <module>
+    from gym import spaces
+ModuleNotFoundError: No module named 'gym'
+exit=1
+
+$ /home/daisy/.venvs/isaac3/bin/python -IB -c $'\nimport torch, cv2\nfrom isaaclab.sim import SimulationCfg\nfrom isaaclab_physx.physics import PhysxCfg\nfrom isaaclab.utils.math import quat_from_angle_axis\nfrom isaaclab.sim.converters import UrdfConverter, UrdfConverterCfg\nfrom isaaclab_tasks.utils.parse_cfg import load_cfg_from_registry\nprint(torch.__version__, torch.cuda.is_available(), cv2.__version__)\nprint(type(SimulationCfg(physics=PhysxCfg()).physics))\nprint(quat_from_angle_axis(torch.zeros(1),torch.tensor([[0., 0., 1.]])))'
+2.11.0+cu130 True 4.14.0
+<class 'isaaclab_physx.physics.physx_manager_cfg.PhysxCfg'>
+tensor([[0., 0., 0., 1.]])
+exit=0
+
+$ /usr/bin/python3 -B -c $'import rclpy\nfrom sensor_msgs.msg import JointState\nfrom geometry_msgs.msg import PoseStamped\nprint(rclpy.__file__, JointState(), PoseStamped())'
+/opt/ros/humble/local/lib/python3.10/dist-packages/rclpy/__init__.py sensor_msgs.msg.JointState(header=std_msgs.msg.Header(stamp=builtin_interfaces.msg.Time(sec=0, nanosec=0), frame_id=''), name=[], position=[], velocity=[], effort=[]) geometry_msgs.msg.PoseStamped(header=std_msgs.msg.Header(stamp=builtin_interfaces.msg.Time(sec=0, nanosec=0), frame_id=''), pose=geometry_msgs.msg.Pose(position=geometry_msgs.msg.Point(x=0.0, y=0.0, z=0.0), orientation=geometry_msgs.msg.Quaternion(x=0.0, y=0.0, z=0.0, w=1.0)))
+exit=0
+
+$ /home/daisy/.venvs/isaac3/bin/python -B -c $'import rclpy\nfrom sensor_msgs.msg import JointState\nfrom geometry_msgs.msg import PoseStamped\nprint(rclpy.__file__, JointState(), PoseStamped())'
+Traceback (most recent call last):
+  File "<string>", line 1, in <module>
+  File "/opt/ros/humble/local/lib/python3.10/dist-packages/rclpy/__init__.py", line 49, in <module>
+    from rclpy.signals import install_signal_handlers
+  File "/opt/ros/humble/local/lib/python3.10/dist-packages/rclpy/signals.py", line 15, in <module>
+    from rclpy.exceptions import InvalidHandle
+  File "/opt/ros/humble/local/lib/python3.10/dist-packages/rclpy/exceptions.py", line 15, in <module>
+    from rclpy.impl.implementation_singleton import rclpy_implementation as _rclpy
+  File "/opt/ros/humble/local/lib/python3.10/dist-packages/rclpy/impl/implementation_singleton.py", line 32, in <module>
+    rclpy_implementation = import_c_library('._rclpy_pybind11', package)
+                           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/opt/ros/humble/lib/python3.10/site-packages/rpyutils/import_c_library.py", line 39, in import_c_library
+    return importlib.import_module(name, package=package)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/daisy/.local/share/uv/python/cpython-3.12.14-linux-x86_64-gnu/lib/python3.12/importlib/__init__.py", line 90, in import_module
+    return _bootstrap._gcd_import(name[level:], package, level)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+ModuleNotFoundError: No module named 'rclpy._rclpy_pybind11'
+The C extension '/opt/ros/humble/lib/python3.10/site-packages/_rclpy_pybind11.cpython-312-x86_64-linux-gnu.so' isn't present on the system. Please refer to 'https://docs.ros.org/en/humble/Guides/Installation-Troubleshooting.html#import-failing-without-library-present-on-the-system' for possible solutions
+exit=1
+
+$ env PYTHONPATH=/home/daisy/.venvs/isaac3/lib/python3.12/site-packages/isaacsim/exts/isaacsim.ros2.core/humble/rclpy LD_LIBRARY_PATH=/home/daisy/.venvs/isaac3/lib/python3.12/site-packages/isaacsim/exts/isaacsim.ros2.core/humble/lib /home/daisy/.venvs/isaac3/bin/python -B -c $'import rclpy\nfrom sensor_msgs.msg import JointState\nfrom geometry_msgs.msg import PoseStamped\nprint(rclpy.__file__, JointState(), PoseStamped())'
+/home/daisy/.venvs/isaac3/lib/python3.12/site-packages/isaacsim/exts/isaacsim.ros2.core/humble/rclpy/rclpy/__init__.py sensor_msgs.msg.JointState(header=std_msgs.msg.Header(stamp=builtin_interfaces.msg.Time(sec=0, nanosec=0), frame_id=''), name=[], position=[], velocity=[], effort=[]) geometry_msgs.msg.PoseStamped(header=std_msgs.msg.Header(stamp=builtin_interfaces.msg.Time(sec=0, nanosec=0), frame_id=''), pose=geometry_msgs.msg.Pose(position=geometry_msgs.msg.Point(x=0.0, y=0.0, z=0.0), orientation=geometry_msgs.msg.Quaternion(x=0.0, y=0.0, z=0.0, w=1.0)))
+exit=0
+
+$ uv --no-config pip check --python /home/daisy/.venvs/isaac3/bin/python
+Using Python 3.12.14 environment at: /home/daisy/.venvs/isaac3
+Checked 293 packages in 2ms
+Found 2 incompatibilities
+The package `isaacsim-core` requires `fsspec==2026.2.0`, but `2026.6.0` is installed
+The package `isaacsim-kernel` requires `urllib3==2.7.0`, but `2.8.0` is installed
+exit=1
+Using Python 3.12.14 environment at: /home/daisy/.venvs/isaac3
+Using Python 3.12.14 environment at: /home/daisy/.venvs/isaac3
+after 293
+30af8179869b108ee3160910cb243303ae70a3b1a0829484cf14826c97880250  after.freeze
+bfb17452ba51898ab40ad5bcb822b6e869daa377bc2eda7f33b93b475a7f45c3  after.versions
+Identical package versions and sources.

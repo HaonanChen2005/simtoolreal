@@ -36,20 +36,16 @@ def _write_isaac_trajectory(goals_xyzw, out_dir: Path) -> str:
 def _sim_get_state(inner, obs):
     """Visualisation state (joint_pos, object pose, goal pose) in the format
     the gym worker sends: poses env-local, quats xyzw."""
-    import numpy as np
 
     obs_np = obs["policy"][0].detach().cpu().numpy()
     lower = inner._joint_lower_canon.detach().cpu().numpy()
     upper = inner._joint_upper_canon.detach().cpu().numpy()
     joint_pos = 0.5 * (obs_np[:29] + 1.0) * (upper - lower) + lower
 
-    origin = inner.scene.env_origins[0].detach().cpu().numpy()
-
     def _pose7(rigid):
-        pos = rigid.data.root_pos_w[0].detach().cpu().numpy() - origin
-        wxyz = rigid.data.root_quat_w[0].detach().cpu().numpy()
-        xyzw = wxyz[[1, 2, 3, 0]]
-        return np.concatenate([pos, xyzw]).astype(np.float32)
+        pose = rigid.data.root_link_pose_w.torch[0].clone()
+        pose[:3] -= inner.scene.env_origins[0]
+        return pose.cpu().numpy()
 
     return joint_pos, _pose7(inner.object), _pose7(inner.goal_viz)
 

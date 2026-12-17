@@ -1,0 +1,21 @@
+$ ./scripts/isaac3.sh dextoolbench/eval_isaacsim.py --object_category hammer --object_name claw_hammer --task_name swing_down --num_episodes 1 --output_dir outputs/reproduction/runs/kuka-sharpa/issue03-zBUfU1od/recorded/hammer/claw_hammer/swing_down --capture_video
+[eval] episode 1/1: 37/37 goals (100%), 9.0s
+[eval] DONE: avg_goal_pct=100.0, avg_time_sec=9.0
+[eval] wrote outputs/reproduction/runs/kuka-sharpa/issue03-zBUfU1od/recorded/hammer/claw_hammer/swing_down/eval.json
+[INFO]: [VideoRecorder] Wrote 540 frames to outputs/reproduction/runs/kuka-sharpa/issue03-zBUfU1od/recorded/hammer/claw_hammer/swing_down/videos/clip_0000.mp4
+PASS   eval.json matches the run without recording
+codec_name=h264
+width=1280
+height=800
+r_frame_rate=60/1
+duration=9.000000
+nb_frames=540
+PASS   ffmpeg blackdetect=d=0.01:pix_th=0.03
+c95c994cf17ccf8fc5e6f530557e963b5ce38bca048635f3cf16e8636ed9450a  outputs/reproduction/runs/kuka-sharpa/issue03-zBUfU1od/recorded/hammer/claw_hammer/swing_down/videos/clip_0000.mp4
+PASS   second recording has identical bytes
+30af8179869b108ee3160910cb243303ae70a3b1a0829484cf14826c97880250  outputs/reproduction/runs/kuka-sharpa/issue03-zBUfU1od/after_recording.txt
+pretrained_policy/config.yaml: OK
+pretrained_policy/model.pth: OK
+assets/urdf/kuka_sharpa_description/iiwa14_left_sharpa_adjusted_restricted.urdf: OK
+assets/urdf/dextoolbench/hammer/claw_hammer/claw_hammer_decomposed.urdf: OK
+dextoolbench/trajectories/hammer/claw_hammer/swing_down.json: OK

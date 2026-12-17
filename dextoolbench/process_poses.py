@@ -2,16 +2,18 @@
 
 For each task, reads the raw poses.json (robot-frame), converts to world frame,
 filters poses to start after z >= min_z, downsamples, and writes a single
-output JSON to dextoolbench/trajectories/<object_category>/<object_name>/<task_name>.json
+output JSON to <destination_dir>/<object_category>/<object_name>/<task_name>.json.
+Existing trajectories are never replaced.
 """
 
+from __future__ import annotations
+
+import argparse
 import json
 from dataclasses import dataclass
 from pathlib import Path
-from typing import List
 
-import tyro
-
+from dextoolbench.data_paths import OFFICIAL_DATA, check_output
 from dextoolbench.metadata import DEXTOOLBENCH_DATA_STRUCTURE
 
 
@@ -19,11 +21,11 @@ from dextoolbench.metadata import DEXTOOLBENCH_DATA_STRUCTURE
 class ProcessPoseArgs:
     """Process DexToolBench poses into trajectory JSONs."""
 
-    dextoolbench_data_dir: Path = Path(__file__).parent / "data"
-    """Source directory containing the raw data (poses.json files)."""
-
-    destination_dir: Path = Path(__file__).parent / "trajectories"
+    destination_dir: Path
     """Output directory for processed trajectory JSONs."""
+
+    dextoolbench_data_dir: Path = OFFICIAL_DATA
+    """Source directory containing the raw data (poses.json files)."""
 
     min_z: float = 0.65
     """Discard poses before the first one with z >= this value."""
@@ -33,7 +35,7 @@ class ProcessPoseArgs:
 
 
 def process_poses(
-    raw_poses: List[List[float]],
+    raw_poses: list[list[float]],
     min_z: float,
     downsample_factor: int,
 ) -> dict:
@@ -75,7 +77,29 @@ def process_poses(
 
 
 def main() -> None:
-    args: ProcessPoseArgs = tyro.cli(ProcessPoseArgs)
+    parser = argparse.ArgumentParser(description=ProcessPoseArgs.__doc__)
+    parser.add_argument(
+        "--destination-dir",
+        "--destination_dir",
+        type=Path,
+        required=True,
+        help="Separate output directory. Existing files are never replaced.",
+    )
+    parser.add_argument(
+        "--dextoolbench-data-dir",
+        "--dextoolbench_data_dir",
+        type=Path,
+        default=OFFICIAL_DATA,
+    )
+    parser.add_argument("--min-z", "--min_z", type=float, default=ProcessPoseArgs.min_z)
+    parser.add_argument(
+        "--downsample-factor",
+        "--downsample_factor",
+        type=int,
+        default=ProcessPoseArgs.downsample_factor,
+    )
+    args = ProcessPoseArgs(**vars(parser.parse_args()))
+    check_output(args.destination_dir, args.dextoolbench_data_dir)
 
     assert args.dextoolbench_data_dir.exists(), (
         f"Data directory not found: {args.dextoolbench_data_dir}"
@@ -122,9 +146,10 @@ def main() -> None:
                     / object_name
                     / f"{task_name}.json"
                 )
+                check_output(output_path, args.dextoolbench_data_dir)
                 output_path.parent.mkdir(parents=True, exist_ok=True)
 
-                with open(output_path, "w") as f:
+                with open(output_path, "x") as f:
                     json.dump(result, f, indent=4)
 
                 n_raw = len(raw_poses)

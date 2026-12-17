@@ -426,7 +426,11 @@ class BasePlayer(object):
             assert len(obs_buffer.shape) == 3
             obs_buffer = obs_buffer[:,:,:-self.intr_reward_coef_embd.shape[1]]
         
-        pickle.dump(rigid_body_state_tracker, open(f'{self.loaded_checkpoint}.rigid_body_state.pkl', 'wb'))
+        # Ordinary inference collects no body traces. Avoid writing an empty
+        # sidecar next to the source checkpoint (or accessing a missing path).
+        if rigid_body_state_tracker:
+            with open(f'{self.loaded_checkpoint}.rigid_body_state.pkl', 'wb') as f:
+                pickle.dump(rigid_body_state_tracker, f)
         
         if self.player_config.get('save_obs', False):
             with open(f'{self.loaded_checkpoint}.obs.pkl', 'wb') as f:

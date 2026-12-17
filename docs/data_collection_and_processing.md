@@ -33,6 +33,8 @@ recordings/<timestamp>/
 
 ## Step 2: Extract Object Mesh (SAM 2 + SAM 3D)
 
+Use a writable copy of the RGB-D frames and intrinsics. The mesh pipeline writes masks under `DEMO_DIR`. For the official claw hammer sample, run `python -m dextoolbench.prepare_sources` from the SimToolReal root and use the printed paths. Keep official masks and poses separate. See [Issue 02](reproduction_sources.md).
+
 Use the SimToolReal branches of the SAM2 and SAM3D repos:
 
 * SAM2: https://github.com/tylerlum/segment-anything-2-real-time/tree/SimToolReal
@@ -84,16 +86,17 @@ ${OUTPUT_DIR}/mesh_handle_frame/mesh_handle_frame.obj
 
 ## Step 3: Extract 6D Poses with FoundationPose
 
-Run FoundationPose on the recorded video:
+Run FoundationPose on the working copy. Use a verified camera-to-robot transform for this recording.
+The current offline extractor reads a NumPy calibration file. Give it an independent pose output path.
 
 ```bash
 conda activate foundationpose
 
 python extract_poses.py \
-    --video_dir recordings/<timestamp>/ \
+    --video_dir /path/to/work/demo \
     --mesh_path /path/to/object.obj \
-    --calibration /path/to/T_RC.txt \
-    --output_path recordings/<timestamp>/poses.json \
+    --calibration /path/to/T_RC.npy \
+    --output_path /path/to/work/poses.json \
     --debug 1
 ```
 
@@ -109,19 +112,19 @@ Output (`poses.json`):
 
 ## Step 4: Process Poses into Task Trajectory
 
-From the SimToolReal repo, process the raw poses into a DexToolBench task trajectory:
+Place the robot-frame pose list (the `poses_robot` value from Step 3) at
+`<input>/<category>/<object>/<task>/poses.json`. Run the following command from the SimToolReal root.
+Use a new output directory for each version.
 
 ```bash
 conda activate simtoolreal
 
-python dextoolbench/process_poses.py \
-    --poses_path recordings/<timestamp>/poses.json \
-    --object_category hammer \
-    --object_name claw_hammer \
-    --task_name swing_down
+python -m dextoolbench.process_poses \
+    --dextoolbench-data-dir /path/to/input \
+    --destination-dir /path/to/output
 ```
 
-This outputs a trajectory JSON to `dextoolbench/trajectories/<object_category>/<object_name>/<task_name>.json` with poses in world frame, ready for use in training and evaluation.
+The command writes world-frame poses to `<output>/<category>/<object>/<task>.json`. It refuses to replace files or write into the input, official data, or `C/raw` directories.
 
 ## FoundationPose During Inference
 

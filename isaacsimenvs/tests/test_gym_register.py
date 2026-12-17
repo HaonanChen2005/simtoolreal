@@ -6,34 +6,23 @@ Confirms:
   3. `env_cfg.from_dict(task_yaml)` applies overrides onto the configclass cleanly
      (the merge the trainer relies on).
 
-Does NOT build the sim — no `gym.make`. Boots a minimal headless AppLauncher
-only because isaaclab modules require it at import time.
+Isaac Lab 3 can load these configuration classes without launching Kit.
 
-    .venv_isaacsim/bin/python isaacsimenvs/tests/test_gym_register.py
+    python isaacsimenvs/tests/test_gym_register.py
 """
 
 from __future__ import annotations
 
-import sys
 from pathlib import Path
 
 
 def main() -> None:
-    # AppLauncher not needed for the test logic — this test is
-    # config-registry-only — but isaaclab imports require a booted app.
-    from isaaclab.app import AppLauncher
-    import argparse
-
-    parser = argparse.ArgumentParser()
-    AppLauncher.add_app_launcher_args(parser)
-    args = parser.parse_args(["--headless"])
-    app = AppLauncher(args).app
-
     import gymnasium as gym
     import yaml
+    from isaaclab_physx.physics import PhysxCfg
+    from isaaclab_tasks.utils.parse_cfg import load_cfg_from_registry
 
     import isaacsimenvs  # noqa: F401  triggers gym.register side effect
-    from isaaclab_tasks.utils.parse_cfg import load_cfg_from_registry
     from isaacsimenvs.tasks.simtoolreal.simtoolreal_env_cfg import SimToolRealEnvCfg
 
     task_id = "Isaacsimenvs-SimToolReal-Direct-v0"
@@ -61,31 +50,29 @@ def main() -> None:
     assert isinstance(agent_cfg, dict), f"expected dict from rl_games YAML, got {type(agent_cfg)}"
     assert "params" in agent_cfg and "config" in agent_cfg["params"]
     print(f"[test] agent_cfg['params']['config']['name'] = {agent_cfg['params']['config']['name']}")
+    sapg_cfg = load_cfg_from_registry(task_id, "rl_games_sapg_cfg_entry_point")
+    assert sapg_cfg["params"]["config"]["expl_type"] == "mixed_expl_learn_param"
 
     # 4. Task YAML overlay applies cleanly onto the configclass.
     yaml_path = Path(spec.kwargs["env_cfg_yaml_entry_point"])
     with open(yaml_path) as f:
         overlay = yaml.safe_load(f) or {}
 
-    # `clip_observations` / `clip_actions` live in the task YAML (read directly
-    # by train.py) but are not configclass fields; pop them so the strict
-    # `from_dict` doesn't reject them.
-    overlay.pop("clip_observations", None)
-    overlay.pop("clip_actions", None)
-
     # Pick a known overlay key and confirm round-trip.
     pre = env_cfg.scene.num_envs
     overlay.setdefault("scene", {})["num_envs"] = 77  # sentinel value unlikely to match default
     env_cfg.from_dict(overlay)
     assert env_cfg.scene.num_envs == 77, f"overlay did not apply: got {env_cfg.scene.num_envs}"
+    assert isinstance(env_cfg.sim.physics, PhysxCfg)
+    assert abs(env_cfg.sim.dt * env_cfg.decimation - 1.0 / 60.0) < 1e-9
+    original_path = Path(__file__).resolve().parents[2] / "isaacgymenvs/cfg/task/SimToolReal.yaml"
+    original = yaml.safe_load(original_path.read_text())["env"]
+    assert list(env_cfg.obs.obs_list) == original["obsList"]
+    assert list(env_cfg.obs.state_list) == original["stateList"]
+    assert env_cfg.action_space == 29
     print(f"[test] overlay applied: scene.num_envs {pre} → {env_cfg.scene.num_envs}")
 
     print("[test] Phase 1 registration smoke test OK")
-    import os
-    del app
-    sys.stdout.flush()
-    sys.stderr.flush()
-    os._exit(0)
 
 
 if __name__ == "__main__":

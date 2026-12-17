@@ -4,7 +4,7 @@ Organized into sectioned sub-configclasses that mirror the YAML overlay
 in cfg/task/SimToolReal.yaml 1:1:
 
     sim                     → isaaclab.sim.SimulationCfg (+ PhysxCfg)
-    scene                   → SimToolRealSceneCfg(InteractiveSceneCfg)
+    scene                   → InteractiveSceneCfg
     obs                     → ObsCfg
     student_obs             → StudentObsCfg (disabled by default)
     action                  → ActionCfg
@@ -25,18 +25,16 @@ the following deliberate deviations (see plan file
   - DR tree pruned to obs/action/object-state delays + force/torque impulses +
     object-scale & joint-vel obs noise (see DomainRandomizationCfg docstring).
   - Curricula pruned to tolerance curriculum only.
-
-The Env class itself (`simtoolreal_env.py:SimToolRealEnv`) is still a stub —
-all DirectRLEnv hooks raise NotImplementedError. Phases B–H populate them.
 """
 
 from __future__ import annotations
 
-from isaaclab.envs import DirectRLEnvCfg, ViewerCfg
+from isaaclab.envs import DirectRLEnvCfg
 from isaaclab.scene import InteractiveSceneCfg
-from isaaclab.sim import PhysxCfg, SimulationCfg
+from isaaclab.sim import SimulationCfg
 from isaaclab.utils import configclass
-
+from isaaclab_physx.physics import PhysxCfg
+from isaaclab_visualizers.kit import KitVisualizerCfg
 
 # ----------------------------------------------------------------------------
 # scene — kept as plain InteractiveSceneCfg (num_envs + layout knobs only).
@@ -363,6 +361,7 @@ class ResetCfg:
     reset_position_noise_x: float = 0.1
     reset_position_noise_y: float = 0.1
     reset_position_noise_z: float = 0.02
+    # Legacy config uses (x, y, z, qw, qx, qy, qz), as does fixed_goal_pose.
     fixed_start_pose: tuple[float, float, float, float, float, float, float] | None = None
 
     # Joint state noise on reset
@@ -518,7 +517,11 @@ def _default_sim_cfg() -> SimulationCfg:
         dt=1.0 / 120.0,
         render_interval=2,
         gravity=(0.0, 0.0, -9.81),
-        physx=PhysxCfg(
+        default_visualizer_cfg=KitVisualizerCfg(
+            eye=(0.5, -1.5, 1.2), lookat=(0.0, 0.4, 0.5),
+            window_width=640, window_height=480,
+        ),
+        physics=PhysxCfg(
             solver_type=1,  # 1 = TGS (matches legacy)
             min_position_iteration_count=8,
             max_position_iteration_count=8,
@@ -551,37 +554,17 @@ class SimToolRealEnvCfg(DirectRLEnvCfg):
     # Placeholder keeps the configclass instantiable before the env computes the
     # final spaces.
     observation_space: int = 140
-    state_space: int = 140
+    state_space: int = 162
 
     # --- Isaac Lab base fields ---
     sim: SimulationCfg = _default_sim_cfg()
-    # Viewer is the camera DirectRLEnv.render('rgb_array') captures from. One
-    # render product (omni.replicator) is lazily allocated at this prim path
-    # on first render() call — single buffer, num_envs-independent. eye/lookat
-    # are world-frame; with replicate_physics=False the central env sits near
-    # world origin at large num_envs, so framing the table/robot here works.
-    viewer: ViewerCfg = ViewerCfg(
-        eye=(0.5, -1.5, 1.2),
-        lookat=(0.0, 0.4, 0.5),
-        resolution=(640, 480),
-    )
     scene: InteractiveSceneCfg = InteractiveSceneCfg(
         # Validated from-scratch training scale. Smaller counts must stay
         # divisible by the SAPG expl_coef_block_size (4096).
         num_envs=24576,
         env_spacing=1.2,
-        # Per-env distinct USDs (MultiUsdFileCfg) require:
-        #  - replicate_physics=False so PhysX parses each env as its own
-        #    subtree (otherwise variants collapse into a single template;
-        #    Isaac Lab also emits a hard warning — see
-        #    isaaclab/scene/interactive_scene.py).
-        #  - clone_in_fabric=False so the cloner replicates env_0 into the
-        #    USD stage (not just Fabric). MultiUsdFileCfg's spawner resolves
-        #    the regex prim_path via find_matching_prim_paths, which only
-        #    sees USD prims; with clone_in_fabric=True env_1..env_{N-1}
-        #    exist only in Fabric and the multi-asset spawn lands in env_0.
+        # PhysX parses each tool's USD and contact geometry independently.
         replicate_physics=False,
-        clone_in_fabric=False,
     )
 
     # --- Sectioned sub-configs (mirror YAML sections 1:1) ---

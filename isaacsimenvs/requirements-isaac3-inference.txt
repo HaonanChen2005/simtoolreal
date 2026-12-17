@@ -1,0 +1,7 @@
+# Extra imports for the existing Isaac Lab 3.0 / Isaac Sim 6.2 environment.
+# Install with --target and --no-deps as described in docs/isaac3_baseline.md.
+gym==0.23.1
+gym-notices==0.1.0
+tensorboardX==2.6.5
+yourdfpy==0.0.60
+lxml==6.2.1

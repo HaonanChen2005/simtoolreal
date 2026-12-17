@@ -1,0 +1,57 @@
+Archive bytes for 24 demos: 13844015781
+hammer/claw_hammer/swing_down: 5 hulls, 37 goals
+hammer/claw_hammer/swing_side: 5 hulls, 40 goals
+hammer/mallet_hammer/swing_down: 2 hulls, 36 goals
+hammer/mallet_hammer/swing_side: 2 hulls, 32 goals
+marker/sharpie_marker/draw_smile: 3 hulls, 36 goals
+marker/sharpie_marker/write_c: 3 hulls, 25 goals
+marker/staples_marker/draw_smile: 3 hulls, 49 goals
+marker/staples_marker/write_c: 3 hulls, 29 goals
+eraser/flat_eraser/wipe_smile: 4 hulls, 33 goals
+eraser/flat_eraser/wipe_c: 4 hulls, 35 goals
+eraser/handle_eraser/wipe_smile: 53 hulls, 29 goals
+eraser/handle_eraser/wipe_c: 53 hulls, 31 goals
+brush/blue_brush/sweep_forward: 21 hulls, 34 goals
+brush/blue_brush/sweep_right: 21 hulls, 21 goals
+brush/red_brush/sweep_forward: 63 hulls, 38 goals
+brush/red_brush/sweep_right: 63 hulls, 38 goals
+spatula/flat_spatula/serve_plate: 5 hulls, 33 goals
+spatula/flat_spatula/flip_over: 5 hulls, 45 goals
+spatula/spoon_spatula/serve_plate: 9 hulls, 48 goals
+spatula/spoon_spatula/flip_over: 9 hulls, 40 goals
+screwdriver/long_screwdriver/spin_vertical: 2 hulls, 100 goals
+screwdriver/long_screwdriver/spin_horizontal: 2 hulls, 31 goals
+screwdriver/short_screwdriver/spin_vertical: 3 hulls, 76 goals
+screwdriver/short_screwdriver/spin_horizontal: 3 hulls, 38 goals
+Total collision mesh references: 173
+swing_down.zip 454310532 212bf7bd55a34b88b49e266fceee9288ea836c3a9c2e6a9913a2e5ab53b6acd4 matching files: 1982
+pretrained_policy.zip 366876642 59f5a39bac2d5e0032f70d35fda686fe18ea42362cb9385f3ae7c44eedd3cd1e matching files: 2
+Policy: SimToolReal urdf/kuka_allegro_description/iiwa14_left_sharpa_adjusted_restricted.urdf
+Recurrent layer: {'name': 'lstm', 'units': 1024, 'layers': 1, 'before_mlp': True, 'layer_norm': True}
+Privileged actions: False
+Checkpoint metadata: 00_NEW_FT_FixedSize_True_Force_True_Scale_2_2026-01-14_23-35-22/data.pkl
+epoch 218836
+frame 86049816576
+Checkpoint members: 159
+pretrained_policy/config.yaml 12218 147717cfdf1d19c06d5d443e428d84f8c2adb0b00abc7c159f6a3fa1ea7becea
+pretrained_policy/model.pth 413895044 4cb0d09833326de6878ee5681c2b14521823fa616e01b135214a51ffe41c63b9
+RGB-D: {'source': '/home/daisy/Desktop/simtoolreal/dextoolbench/data/hammer/claw_hammer/swing_down', 'frame_count': 495, 'first_frame': 'frame_0000', 'last_frame': 'frame_0494', 'size_wh': [960, 540], 'depth_unit': 'mm', 'K': [[693.6513671875, 0.0, 480.1080322265625], [0.0, 693.6513671875, 282.767578125], [0.0, 0.0, 1.0]]}
+Raw input files: 1486 c6efdb22bd620525c96ab54872cad1015fb7836f3c89045d9cd84251d8e1ec7f
+Official reference files: 496 a3e8f618490b2e3dcc3b9226a26bad0a754b07a9d342b1ad57289c5460a5aa05
+dextoolbench/data/hammer/claw_hammer/swing_down/cam_K.txt bc67fad9be88dbf64690c8f25756b0ae92716682337250aa081bcc2628a06d9d
+dextoolbench/data/hammer/claw_hammer/swing_down/rgb/frame_0000.png 1b104c9ae1721e58998b58b457b7aedd702e01139c9c4740fcf829da5385ae2d
+dextoolbench/data/hammer/claw_hammer/swing_down/depth/frame_0000.png 9e3011e20ef5f7df4685b4deaa296dfc8ec0963d1f166740ffc3cdaf6c5ee581
+dextoolbench/data/hammer/claw_hammer/swing_down/poses.json 6b8f24f06963f6d24d40db440968e28f78e7f73b2223ff1d8cec3a854c9f0f6a
+dextoolbench/trajectories/hammer/claw_hammer/swing_down.json 2e111660e6de31d27c31590b2e1db436486a061646eedc010b8310a494af8550
+First depth frame: nonzero fraction, median mm, masked median mm: 0.9038348765432099 1154.0 947.0
+Depth pixels, zero pixels: 256608000 24988311
+Nonzero depth median in mm: 1139
+Official robot poses: (495, 7)
+First frame at threshold: 134
+Official start and goals reproduced in memory: 37 goals
+T_R_C from viewer: [[0.9552763064728893, -0.17920451516639435, 0.2352295050275207, -0.5002050422666431], [-0.2889023075483251, -0.3958074425064433, 0.8717063296487887, -1.4385715691360608], [-0.06310812138518884, -0.9006787497218348, -0.42987806970668574, 1.0201893282998005], [0.0, 0.0, 0.0, 1.0]]
+T_R_C from example: [[0.955276306, -0.179204515, 0.235229505, -0.470205042], [-0.288902308, -0.395807443, 0.87170633, -1.46857157], [-0.0631081214, -0.90067875, -0.42987807, 1.02018933], [0.0, 0.0, 0.0, 1.0]]
+Translation difference in metres: [-0.030000000266643068, 0.03000000086393917, -1.7001995367138534e-09]
+viewer IoU: n=495, first=0.513294, median=0.452465, last=0.475515
+example IoU: n=495, first=0.093581, median=0.141220, last=0.139696
+viewer + historical pose offset IoU: n=495, first=0.911926, median=0.612796, last=0.641428

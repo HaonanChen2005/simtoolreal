@@ -6,8 +6,9 @@ utility modules called from each hook.
 
 from __future__ import annotations
 
-import torch
+from tempfile import TemporaryDirectory
 
+import torch
 from isaaclab.envs import DirectRLEnv
 
 from .simtoolreal_env_cfg import SimToolRealEnvCfg
@@ -23,7 +24,6 @@ from .utils.reset_utils import allocate_state_buffers, reset_env_state
 from .utils.reward_utils import compute_rewards
 from .utils.scene_utils import apply_physx_material_properties, setup_scene
 from .utils.termination_utils import compute_terminations, update_tolerance_curriculum
-
 
 __all__ = ["SimToolRealEnv", "SimToolRealEnvCfg"]
 
@@ -44,7 +44,13 @@ class SimToolRealEnv(DirectRLEnv):
         allocate_state_buffers(self)
 
     def _setup_scene(self) -> None:
-        setup_scene(self)
+        self._assets_dir = TemporaryDirectory(prefix="simtoolreal_assets_")
+        setup_scene(self, self._assets_dir.name)
+
+    def close(self) -> None:
+        super().close()
+        if hasattr(self, "_assets_dir"):
+            self._assets_dir.cleanup()
 
     def _reset_idx(self, env_ids) -> None:
         if env_ids is None:
@@ -61,7 +67,7 @@ class SimToolRealEnv(DirectRLEnv):
 
     def _apply_action(self) -> None:
         # Called decimation times per policy step; idempotent.
-        self.robot.set_joint_position_target(self._cur_targets)
+        self.robot.actuators.target_command.set_position_index(value=self._cur_targets)
 
     def _get_dones(self) -> tuple[torch.Tensor, torch.Tensor]:
         update_tolerance_curriculum(self)

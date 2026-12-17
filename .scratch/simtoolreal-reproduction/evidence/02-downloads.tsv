@@ -1,0 +1,26 @@
+task	http	bytes	etag	last_modified	url
+hammer/claw_hammer/swing_down	200	454310532	"6992ec6a-1b143a84"	Mon, 16 Feb 2026 10:07:38 GMT	https://download.cs.stanford.edu/juno/simtoolreal/dextoolbench/data/hammer/claw_hammer/swing_down.zip
+hammer/claw_hammer/swing_side	200	448417804	"6992ec91-1aba500c"	Mon, 16 Feb 2026 10:08:17 GMT	https://download.cs.stanford.edu/juno/simtoolreal/dextoolbench/data/hammer/claw_hammer/swing_side.zip
+hammer/mallet_hammer/swing_down	200	475160582	"6992ecab-1c526006"	Mon, 16 Feb 2026 10:08:43 GMT	https://download.cs.stanford.edu/juno/simtoolreal/dextoolbench/data/hammer/mallet_hammer/swing_down.zip
+hammer/mallet_hammer/swing_side	200	349385396	"6992ecce-14d332b4"	Mon, 16 Feb 2026 10:09:18 GMT	https://download.cs.stanford.edu/juno/simtoolreal/dextoolbench/data/hammer/mallet_hammer/swing_side.zip
+marker/sharpie_marker/draw_smile	200	574733699	"6992ecea-2241bd83"	Mon, 16 Feb 2026 10:09:46 GMT	https://download.cs.stanford.edu/juno/simtoolreal/dextoolbench/data/marker/sharpie_marker/draw_smile.zip
+marker/sharpie_marker/write_c	200	489567697	"6992ed06-1d2e35d1"	Mon, 16 Feb 2026 10:10:14 GMT	https://download.cs.stanford.edu/juno/simtoolreal/dextoolbench/data/marker/sharpie_marker/write_c.zip
+marker/staples_marker/draw_smile	200	742424915	"6992ed41-2c408153"	Mon, 16 Feb 2026 10:11:13 GMT	https://download.cs.stanford.edu/juno/simtoolreal/dextoolbench/data/marker/staples_marker/draw_smile.zip
+marker/staples_marker/write_c	200	509768385	"6992ed6d-1e6272c1"	Mon, 16 Feb 2026 10:11:57 GMT	https://download.cs.stanford.edu/juno/simtoolreal/dextoolbench/data/marker/staples_marker/write_c.zip
+eraser/flat_eraser/wipe_smile	200	537664591	"6992ed97-200c1c4f"	Mon, 16 Feb 2026 10:12:39 GMT	https://download.cs.stanford.edu/juno/simtoolreal/dextoolbench/data/eraser/flat_eraser/wipe_smile.zip
+eraser/flat_eraser/wipe_c	200	611257380	"6992edc5-246f0c24"	Mon, 16 Feb 2026 10:13:25 GMT	https://download.cs.stanford.edu/juno/simtoolreal/dextoolbench/data/eraser/flat_eraser/wipe_c.zip
+eraser/handle_eraser/wipe_smile	200	476164128	"6992edee-1c61b020"	Mon, 16 Feb 2026 10:14:06 GMT	https://download.cs.stanford.edu/juno/simtoolreal/dextoolbench/data/eraser/handle_eraser/wipe_smile.zip
+eraser/handle_eraser/wipe_c	200	529969334	"6992ee1b-1f96b0b6"	Mon, 16 Feb 2026 10:14:51 GMT	https://download.cs.stanford.edu/juno/simtoolreal/dextoolbench/data/eraser/handle_eraser/wipe_c.zip
+brush/blue_brush/sweep_forward	200	547245135	"6992ee38-209e4c4f"	Mon, 16 Feb 2026 10:15:20 GMT	https://download.cs.stanford.edu/juno/simtoolreal/dextoolbench/data/brush/blue_brush/sweep_forward.zip
+brush/blue_brush/sweep_right	200	361173661	"6992ee50-1587129d"	Mon, 16 Feb 2026 10:15:44 GMT	https://download.cs.stanford.edu/juno/simtoolreal/dextoolbench/data/brush/blue_brush/sweep_right.zip
+brush/red_brush/sweep_forward	200	633198621	"6992ee6e-25bdd81d"	Mon, 16 Feb 2026 10:16:14 GMT	https://download.cs.stanford.edu/juno/simtoolreal/dextoolbench/data/brush/red_brush/sweep_forward.zip
+brush/red_brush/sweep_right	200	624857700	"6992ee90-253e9264"	Mon, 16 Feb 2026 10:16:48 GMT	https://download.cs.stanford.edu/juno/simtoolreal/dextoolbench/data/brush/red_brush/sweep_right.zip
+spatula/flat_spatula/serve_plate	200	516070889	"6992eeae-1ec29de9"	Mon, 16 Feb 2026 10:17:18 GMT	https://download.cs.stanford.edu/juno/simtoolreal/dextoolbench/data/spatula/flat_spatula/serve_plate.zip
+spatula/flat_spatula/flip_over	200	585521443	"6992eece-22e65923"	Mon, 16 Feb 2026 10:17:50 GMT	https://download.cs.stanford.edu/juno/simtoolreal/dextoolbench/data/spatula/flat_spatula/flip_over.zip
+spatula/spoon_spatula/serve_plate	200	633963910	"6992eef4-25c98586"	Mon, 16 Feb 2026 10:18:28 GMT	https://download.cs.stanford.edu/juno/simtoolreal/dextoolbench/data/spatula/spoon_spatula/serve_plate.zip
+spatula/spoon_spatula/flip_over	200	660625692	"6992ef16-2760591c"	Mon, 16 Feb 2026 10:19:02 GMT	https://download.cs.stanford.edu/juno/simtoolreal/dextoolbench/data/spatula/spoon_spatula/flip_over.zip
+screwdriver/long_screwdriver/spin_vertical	200	1162192637	"6992ef51-4545a6fd"	Mon, 16 Feb 2026 10:20:01 GMT	https://download.cs.stanford.edu/juno/simtoolreal/dextoolbench/data/screwdriver/long_screwdriver/spin_vertical.zip
+screwdriver/long_screwdriver/spin_horizontal	200	495357147	"6992ef77-1d868cdb"	Mon, 16 Feb 2026 10:20:39 GMT	https://download.cs.stanford.edu/juno/simtoolreal/dextoolbench/data/screwdriver/long_screwdriver/spin_horizontal.zip
+screwdriver/short_screwdriver/spin_vertical	200	859620266	"6992efa2-333cc3aa"	Mon, 16 Feb 2026 10:21:22 GMT	https://download.cs.stanford.edu/juno/simtoolreal/dextoolbench/data/screwdriver/short_screwdriver/spin_vertical.zip
+screwdriver/short_screwdriver/spin_horizontal	200	565364237	"6992efc6-21b2c60d"	Mon, 16 Feb 2026 10:21:58 GMT	https://download.cs.stanford.edu/juno/simtoolreal/dextoolbench/data/screwdriver/short_screwdriver/spin_horizontal.zip
+pretrained_policy	200	366876642	"69943cee-15de17e2"	Tue, 17 Feb 2026 10:03:26 GMT	https://download.cs.stanford.edu/juno/simtoolreal/pretrained_policy.zip

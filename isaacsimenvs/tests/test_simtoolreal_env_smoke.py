@@ -1,11 +1,9 @@
 """Lightweight env-creation smoke test for SimToolReal.
 
-Skips Hydra + rl_games + tensorboard. Just spins up AppLauncher, instantiates
-the env via `gym.make`, runs a few steps with random actions, and asserts
-the per-env Object prim count matches num_envs (the original cloner-drop
-guard rail). Useful when iterating on scene_utils.
+Build the scene through `gym.make`, check that each tool has a matching
+goal, then reset and take zero-action steps with randomization enabled.
 
-    .venv_isaacsim/bin/python isaacsimenvs/tests/test_simtoolreal_env_smoke.py \\
+    python isaacsimenvs/tests/test_simtoolreal_env_smoke.py \\
       --num_envs 8 --num_assets_per_type 2 --steps 10
 """
 
@@ -13,7 +11,7 @@ from __future__ import annotations
 
 import argparse
 
-from isaaclab.app import AppLauncher
+from isaacsimenvs.tests.simulation import run_sim_test
 
 
 def main() -> None:
@@ -21,23 +19,14 @@ def main() -> None:
     parser.add_argument("--num_envs", type=int, default=8)
     parser.add_argument("--num_assets_per_type", type=int, default=2)
     parser.add_argument("--steps", type=int, default=5)
-    AppLauncher.add_app_launcher_args(parser)
-    args = parser.parse_args()
-    args.headless = True
+    run_sim_test(parser, check)
 
-    app_launcher = AppLauncher(args)
-    app = app_launcher.app
 
+def check(cfg, args) -> None:
     import gymnasium as gym
     import torch
-
-    import isaacsimenvs  # noqa: F401  (registers gym envs)
     from isaaclab.sim.utils import find_matching_prim_paths
-    from isaacsimenvs.tasks.simtoolreal.simtoolreal_env_cfg import SimToolRealEnvCfg
-
-    cfg = SimToolRealEnvCfg()
-    cfg.scene.num_envs = args.num_envs
-    cfg.assets.num_assets_per_type = args.num_assets_per_type
+    from pxr import Usd, UsdGeom, UsdPhysics
 
     env = gym.make("Isaacsimenvs-SimToolReal-Direct-v0", cfg=cfg)
     inner = env.unwrapped
@@ -53,22 +42,28 @@ def main() -> None:
     print(
         f"[smoke] OK — {len(object_prims)} Object + {len(goal_prims)} GoalViz prims"
     )
+    # The original importer replaced only collision cylinders with capsules.
+    stage = inner.sim.stage
+    for path in object_prims:
+        prim = stage.GetPrimAtPath(path)
+        colliders = [p for p in Usd.PrimRange(prim) if p.HasAPI(UsdPhysics.CollisionAPI)]
+        assert colliders and all(not p.IsA(UsdGeom.Cylinder) for p in colliders), path
 
     # Diagnostic: all PhysX joint params that could dampen response —
     # stiffness, damping, armature (virtual inertia), friction, effort limit.
     from isaacsimenvs.tasks.simtoolreal.utils.scene_utils import JOINT_NAMES_CANONICAL
-    stiffness = inner.robot.data.joint_stiffness[0].cpu().numpy()
-    damping = inner.robot.data.joint_damping[0].cpu().numpy()
-    armature = inner.robot.data.joint_armature[0].cpu().numpy()
-    friction = inner.robot.data.joint_friction_coeff[0].cpu().numpy()
-    effort_lim = inner.robot.data.joint_effort_limits[0].cpu().numpy()
+    stiffness = inner.robot.data.joint_stiffness.torch[0].cpu().numpy()
+    damping = inner.robot.data.joint_damping.torch[0].cpu().numpy()
+    armature = inner.robot.data.joint_armature.torch[0].cpu().numpy()
+    friction = inner.robot.data.joint_friction_coeff.torch[0].cpu().numpy()
+    effort_lim = inner.robot.data.joint_effort_limits.torch[0].cpu().numpy()
     perm = inner._perm_lab_to_canon.cpu().numpy()
     # Dump per-link masses / inertias Isaac Lab sees from the URDF.
     # URDF declares thumb chain masses around 1e-3 kg per link — if
     # PhysX 5 shows e.g. 1 kg per link we've found the inertia inflation
     # that explains the 100x slow PD response.
-    masses = inner.robot.data.default_mass[0].cpu().numpy()  # (num_bodies,)
-    inertias = inner.robot.data.default_inertia[0].cpu().numpy()  # (num_bodies, 9) or similar
+    masses = inner.robot.data.body_mass.torch[0].cpu().numpy()
+    inertias = inner.robot.data.body_inertia.torch[0].cpu().numpy()
     body_names = inner.robot.data.body_names
     print(f"[smoke] Body masses / inertias (all {len(body_names)} bodies):")
     print(f"  {'idx':>3}  {'name':<25s}  {'mass (kg)':>10s}  {'Ixx':>10s}  {'Iyy':>10s}  {'Izz':>10s}")
@@ -78,7 +73,7 @@ def main() -> None:
         izz = inertias[i, 8] if inertias.ndim == 2 and inertias.shape[1] >= 9 else 0
         print(f"  [{i:2d}] {name:<25s}  {masses[i]:>10.5f}  {ixx:>10.2e}  {iyy:>10.2e}  {izz:>10.2e}")
     print()
-    print(f"[smoke] PhysX joint parameters (canonical order):")
+    print("[smoke] PhysX joint parameters (canonical order):")
     print(f"  {'idx':>3}  {'name':<22s}  {'K':>8s}  {'D':>8s}  {'armature':>8s}  {'friction':>8s}  {'effort':>8s}")
     for i in range(29):
         lab_j = perm[i]
@@ -89,28 +84,24 @@ def main() -> None:
         )
 
     obs, _ = env.reset()
+    assert obs["policy"].shape == (args.num_envs, 140)
+    assert obs["critic"].shape == (args.num_envs, 162)
+    assert all(torch.isfinite(t).all() for t in obs.values())
     print(
         f"[smoke] reset → policy obs {obs['policy'].shape}, "
         f"critic obs {obs['critic'].shape}"
     )
 
-    action_dim = env.unwrapped.action_space.shape[-1] if hasattr(env.unwrapped.action_space, "shape") else cfg.action_space
+    assert inner.action_space.shape == (args.num_envs, 29)
+    action = torch.zeros(inner.action_space.shape, device=inner.device)
     for step in range(args.steps):
-        action = torch.zeros(
-            (args.num_envs, action_dim), device=inner.device, dtype=torch.float32
-        )
-        obs, reward, terminated, truncated, info = env.step(action)
-        any_nan = (
-            torch.isnan(obs["policy"]).any().item()
-            or torch.isnan(obs["critic"]).any().item()
-            or torch.isnan(reward).any().item()
-        )
-        if any_nan:
-            raise RuntimeError(f"step {step}: NaN detected in obs/reward")
-    print(f"[smoke] OK — {args.steps} steps, no NaN")
+        obs, reward, terminated, truncated, _ = env.step(action)
+        assert all(torch.isfinite(t).all() for t in (*obs.values(), reward)), step
+        if step == 0:
+            assert not (terminated | truncated).any(), "immediate reset on the first step"
+    print(f"[smoke] OK — steps={args.steps}, observations and rewards finite")
 
     env.close()
-    app.close()
 
 
 if __name__ == "__main__":
