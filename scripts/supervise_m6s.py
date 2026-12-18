@@ -143,20 +143,23 @@ def attach(run: Path, hang_s: float, first_s: float) -> int:
             time.sleep(5)
 
     reason = watch(run, f"simtoolreal-{run.name}", alive, stop, hang_s, first_s)
-    (monitor / "exit.json").write_text(json.dumps(
+    record = monitor / ("exit.json" if not (monitor / "exit.json").exists() else "exit-attached.json")
+    record.write_text(json.dumps(
         {"returncode": None, "attached": True, "watchdog": reason, "finished": now()}, indent=2) + "\n")
     return 1
 
 
 def preserve(run: Path, point: ResumePoint) -> Path | None:
+    target = run / "verified" / f"epoch-{point.epoch:06d}-{point.kind}" / run.name / point.path
+    if target.is_file():
+        return target  # 17-save.py writes the read-only copy only after every check passed
     env = dict(os.environ, CUDA_VISIBLE_DEVICES="")
     log = monitor_dir(run) / f"preserve-{point.epoch:06d}-{point.kind}.log"
-    with log.open("x") as out:
+    with log.open("a") as out:
         done = subprocess.run(
             ["scripts/isaac3.sh", SAVE_SCRIPT, str(run), "--epoch", str(point.epoch), "--kind", point.kind],
             cwd=REPO, env=env, stdout=out, stderr=subprocess.STDOUT, check=False,
         )
-    target = run / "verified" / f"epoch-{point.epoch:06d}-{point.kind}" / run.name / point.path
     return target if done.returncode == 0 and target.is_file() else None
 
 

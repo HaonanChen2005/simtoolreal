@@ -44,6 +44,10 @@ if [[ $check_only == false ]]; then
     flags+=(--physx_log "$M6S_CONSOLE_LOG")
 fi
 cd "$(dirname "${BASH_SOURCE[0]}")/.."
+# Epoch 70 of m6s-20261218-07 ran out of memory in rollout inference with 589 MiB
+# allocated and 4 GiB reserved: fragmented segments that empty_cache cannot return
+# to PhysX. Expandable segments change allocation only, not results.
+export PYTORCH_CUDA_ALLOC_CONF=${PYTORCH_CUDA_ALLOC_CONF:-expandable_segments:True}
 exec scripts/isaac3.sh isaacsimenvs/train.py \
     --task Isaacsimenvs-SimToolReal-M6S-Direct-v0 --agent rl_games_sapg_cfg_entry_point \
     --headless --viz none --wandb_metrics_only --wandb_project simtoolreal "${flags[@]}" \
