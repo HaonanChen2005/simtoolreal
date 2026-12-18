@@ -6,9 +6,12 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from isaacsimenvs.utils.m6s_supervisor import decide, resume_point
-
-EXPERIMENT = "0_m6s_wuji_sapg"
+from isaacsimenvs.utils.m6s_supervisor import (
+    EXPERIMENT,
+    decide,
+    resume_point,
+    resume_points,
+)
 
 
 class ResumePoint(unittest.TestCase):
@@ -44,6 +47,13 @@ class ResumePoint(unittest.TestCase):
         self.assertEqual((point.epoch, point.kind), (200, "last"))
         (self.run / point.path).unlink()
         self.assertIsNone(resume_point(self.run))
+
+    def test_all_intact_points_newest_first_for_fallback(self):
+        self.save("last", 200, b"a")
+        self.save("recovery", 225, b"new", recorded=b"old")
+        self.save("best", 210, b"c")
+        points = resume_points(self.run)
+        self.assertEqual([(p.epoch, p.kind) for p in points], [(210, "best"), (200, "last")])
 
 
 class Decide(unittest.TestCase):

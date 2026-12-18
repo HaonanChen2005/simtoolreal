@@ -11,6 +11,9 @@ import hashlib
 import json
 from dataclasses import dataclass
 from pathlib import Path
+from typing import Literal
+
+Action = Literal["finish", "restart", "stop"]
 
 EXPERIMENT = "0_m6s_wuji_sapg"
 
@@ -27,21 +30,27 @@ def _digest(path: Path) -> str:
         return hashlib.file_digest(stream, "sha256").hexdigest()
 
 
-def resume_point(run: Path, experiment: str = EXPERIMENT) -> ResumePoint | None:
-    """Return the newest checkpoint whose file still matches its log row."""
+def resume_points(run: Path, experiment: str = EXPERIMENT) -> list[ResumePoint]:
+    """Return every checkpoint whose file still matches its log row, newest first."""
     log = run / experiment / "checkpoints.jsonl"
     if not log.is_file():
-        return None
+        return []
     rows = [json.loads(line) for line in log.read_text().splitlines() if line.strip()]
+    points = []
     for row in sorted(rows, key=lambda r: r["epoch"], reverse=True):
         path = run / row["path"]
         if path.is_file() and _digest(path) == row["sha256"]:
-            return ResumePoint(row["epoch"], row["kind"], Path(row["path"]))
-    return None
+            points.append(ResumePoint(row["epoch"], row["kind"], Path(row["path"])))
+    return points
 
+
+def resume_point(run: Path, experiment: str = EXPERIMENT) -> ResumePoint | None:
+    """Return the newest checkpoint whose file still matches its log row."""
+    points = resume_points(run, experiment)
+    return points[0] if points else None
 
 def decide(returncode: int, *, new_epoch: int | None, parent_epoch: int, stalls: int,
-           max_stalls: int = 3, stop_requested: bool = False) -> tuple[str, int]:
+           max_stalls: int = 3, stop_requested: bool = False) -> tuple[Action, int]:
     """Return ("finish" | "restart" | "stop", stall count) after one attempt exits.
 
     A stall is an attempt that ends without a checkpoint newer than its parent.

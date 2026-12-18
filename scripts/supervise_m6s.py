@@ -1,11 +1,16 @@
 """Run full-scale M6S training and resume from verified checkpoints after a crash (#17).
 
-Usage: scripts/isaac3.sh scripts/supervise_m6s.py M6S_USD RUN_DIR [--max-stalls 3]
+Usage: scripts/isaac3.sh scripts/supervise_m6s.py M6S_USD RUN_DIR [--resume CKPT --resume-epoch N]
 
-Attempts are RUN_DIR, RUN_DIR-r2, RUN_DIR-r3, ... Each one keeps the full
-training scale. After a nonzero exit the newest intact checkpoint is preserved
-with evidence/17-save.py and the next attempt resumes from that read-only copy.
-Create RUN_DIR.STOP to stop after the current attempt.
+Attempts are RUN_DIR, RUN_DIR-r2, RUN_DIR-r3, ... and share the W&B group
+RUN_DIR's name. Each keeps the full training scale. After a nonzero exit, or
+no new epoch for --hang-minutes, the newest intact checkpoint that
+evidence/17-save.py accepts is preserved read-only and the next attempt
+resumes from it. An attempt that crashes before its first checkpoint restarts
+from the same parent, or from scratch when there is none. Three attempts in a
+row without a new checkpoint stop the run. Create RUN_DIR.STOP to stop instead
+of restarting after the current attempt exits. --attach supervises an attempt
+that is already running (its monitor directory holds pid and cgroup).
 """
 
 from __future__ import annotations
@@ -16,13 +21,20 @@ import os
 import subprocess
 import sys
 import time
+from collections.abc import Callable
 from datetime import datetime
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(REPO))
-from isaacsimenvs.utils.m6s_supervisor import EXPERIMENT, decide, resume_point
+from isaacsimenvs.utils.m6s_supervisor import (
+    EXPERIMENT,
+    ResumePoint,
+    decide,
+    resume_points,
+)
 
+SAVE_SCRIPT = ".scratch/simtoolreal-reproduction/evidence/17-save.py"
 WRAPPER = """
 evidence=$1
 shift
@@ -44,6 +56,10 @@ def now() -> str:
     return datetime.now().isoformat(timespec="seconds")
 
 
+def monitor_dir(run: Path) -> Path:
+    return run.with_name(run.name + "-monitor")
+
+
 def available_bytes() -> int:
     for line in Path("/proc/meminfo").read_text().splitlines():
         if line.startswith("MemAvailable:"):
@@ -51,8 +67,38 @@ def available_bytes() -> int:
     raise RuntimeError("MemAvailable missing")
 
 
-def run_attempt(asset: Path, run: Path, parent: Path | None, hang_s: float, first_s: float) -> int:
-    monitor = run.with_name(run.name + "-monitor")
+def snapshot_cgroup(monitor: Path, suffix: str) -> None:
+    """Keep the scope's memory record; systemctl stop ends the wrapper before it writes them."""
+    cgroup = Path((monitor / "cgroup").read_text().strip())
+    for name in ("memory.events", "memory.peak"):
+        if (cgroup / name).is_file():
+            (monitor / f"{name}.{suffix}").write_text((cgroup / name).read_text())
+
+
+def watch(run: Path, unit: str, alive: Callable[[], bool], stop: Callable[[], None],
+          hang_s: float, first_s: float) -> str | None:
+    """Wait for the attempt; stop its scope when no epoch arrives in time. Return the reason."""
+    epochs = run / EXPERIMENT / "epochs.jsonl"
+    started = time.time()
+    while alive():
+        time.sleep(30)
+        last = epochs.stat().st_mtime if epochs.is_file() else None
+        if last is None and time.time() - started > first_s:
+            reason = "no first epoch"
+        elif last is not None and time.time() - last > hang_s:
+            reason = "no new epoch"
+        else:
+            continue
+        snapshot_cgroup(monitor_dir(run), "watchdog")
+        # A process stuck in a CUDA wait ignores SIGINT; stop the whole scope.
+        subprocess.run(["systemctl", "--user", "stop", f"{unit}.scope"], check=False)
+        stop()
+        return reason
+    return None
+
+
+def launch(asset: Path, run: Path, parent: Path | None, group: str, hang_s: float, first_s: float) -> int:
+    monitor = monitor_dir(run)
     monitor.mkdir()
     unit = f"simtoolreal-{run.name}"
     limit = int(available_bytes() * 0.92)
@@ -63,79 +109,108 @@ def run_attempt(asset: Path, run: Path, parent: Path | None, hang_s: float, firs
                "-p", "MemorySwapMax=0", "bash", "-c", WRAPPER, "monitor", str(monitor), *train]
     console = monitor / "console.log"
     (monitor / "launch.json").write_text(json.dumps(
-        {"command": command, "memory_max_bytes": limit, "started": now()}, indent=2) + "\n")
-    env = dict(os.environ, M6S_CONSOLE_LOG=str(console))
+        {"command": command, "memory_max_bytes": limit, "wandb_group": group, "started": now()}, indent=2) + "\n")
+    env = dict(os.environ, M6S_CONSOLE_LOG=str(console), M6S_WANDB_GROUP=group)
     with console.open("x") as out:
         proc = subprocess.Popen(command, cwd=REPO, env=env, stdout=out, stderr=subprocess.STDOUT)
-    epochs = run / EXPERIMENT / "epochs.jsonl"
-    started, reason = time.time(), None
-    while proc.poll() is None:
-        time.sleep(30)
-        last = epochs.stat().st_mtime if epochs.is_file() else None
-        if last is None and time.time() - started > first_s:
-            reason = "no first epoch"
-        elif last is not None and time.time() - last > hang_s:
-            reason = "no new epoch"
-        if reason:
-            # A process stuck in a CUDA wait ignores SIGINT; stop the whole scope.
-            subprocess.run(["systemctl", "--user", "stop", f"{unit}.scope"], check=False)
-            try:
-                proc.wait(timeout=300)
-            except subprocess.TimeoutExpired:
-                proc.kill()
-                proc.wait()
-            break
+
+    def stop() -> None:
+        try:
+            proc.wait(timeout=300)
+        except subprocess.TimeoutExpired:
+            proc.kill()
+            proc.wait()
+
+    reason = watch(run, unit, lambda: proc.poll() is None, stop, hang_s, first_s)
     code = proc.returncode if reason is None else (proc.returncode or 1)
     (monitor / "exit.json").write_text(json.dumps(
         {"returncode": proc.returncode, "watchdog": reason, "finished": now()}, indent=2) + "\n")
     return code
 
 
-def preserve(run: Path, epoch: int, kind: str, relative: Path) -> Path | None:
+def attach(run: Path, hang_s: float, first_s: float) -> int:
+    """Supervise a running attempt. Its exit status is not observable, so any exit counts as a crash."""
+    monitor = monitor_dir(run)
+    pid = int((monitor / "pid").read_text())
+
+    def alive() -> bool:
+        return Path(f"/proc/{pid}").exists()
+
+    def stop() -> None:
+        for _ in range(60):
+            if not alive():
+                return
+            time.sleep(5)
+
+    reason = watch(run, f"simtoolreal-{run.name}", alive, stop, hang_s, first_s)
+    (monitor / "exit.json").write_text(json.dumps(
+        {"returncode": None, "attached": True, "watchdog": reason, "finished": now()}, indent=2) + "\n")
+    return 1
+
+
+def preserve(run: Path, point: ResumePoint) -> Path | None:
     env = dict(os.environ, CUDA_VISIBLE_DEVICES="")
-    script = ".scratch/simtoolreal-reproduction/evidence/17-save.py"
-    log = run.with_name(run.name + "-monitor") / f"preserve-{epoch:06d}-{kind}.log"
+    log = monitor_dir(run) / f"preserve-{point.epoch:06d}-{point.kind}.log"
     with log.open("x") as out:
-        done = subprocess.run(["scripts/isaac3.sh", script, str(run), "--epoch", str(epoch), "--kind", kind],
-                              cwd=REPO, env=env, stdout=out, stderr=subprocess.STDOUT, check=False)
-    target = run / "verified" / f"epoch-{epoch:06d}-{kind}" / run.name / relative
+        done = subprocess.run(
+            ["scripts/isaac3.sh", SAVE_SCRIPT, str(run), "--epoch", str(point.epoch), "--kind", point.kind],
+            cwd=REPO, env=env, stdout=out, stderr=subprocess.STDOUT, check=False,
+        )
+    target = run / "verified" / f"epoch-{point.epoch:06d}-{point.kind}" / run.name / point.path
     return target if done.returncode == 0 and target.is_file() else None
 
 
 def main() -> int:
-    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("asset", type=Path)
-    ap.add_argument("run", type=Path)
-    ap.add_argument("--resume", type=Path, help="Verified checkpoint for the first attempt")
-    ap.add_argument("--resume-epoch", type=int, default=0)
-    ap.add_argument("--max-stalls", type=int, default=3)
-    ap.add_argument("--hang-minutes", type=float, default=30)
-    ap.add_argument("--first-epoch-minutes", type=float, default=120)
-    args = ap.parse_args()
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument("asset", type=Path)
+    parser.add_argument("run", type=Path)
+    parser.add_argument("--resume", type=Path, help="Verified checkpoint for the first attempt")
+    parser.add_argument("--resume-epoch", type=int, help="Epoch of --resume")
+    parser.add_argument("--attach", type=Path, help="Running attempt to supervise first")
+    parser.add_argument("--next-attempt", type=int, default=1, help="Index of the first attempt this run starts")
+    parser.add_argument("--max-stalls", type=int, default=3)
+    parser.add_argument("--hang-minutes", type=float, default=30)
+    parser.add_argument("--first-epoch-minutes", type=float, default=120)
+    args = parser.parse_args()
+    if (args.resume is None) != (args.resume_epoch is None):
+        parser.error("--resume and --resume-epoch go together")
     base = args.run.resolve()
     asset = args.asset.resolve(strict=True)
+    hang_s, first_s = args.hang_minutes * 60, args.first_epoch_minutes * 60
     stop_file = base.with_name(base.name + ".STOP")
     journal = base.with_name(base.name + "-supervisor.jsonl")
-    parent, parent_epoch, stalls, attempt = args.resume, args.resume_epoch, 0, 1
+    parent, parent_epoch, stalls = args.resume, args.resume_epoch or 0, 0
+    attempt, pending = args.next_attempt, args.attach.resolve() if args.attach else None
     while True:
-        run = base if attempt == 1 else base.with_name(f"{base.name}-r{attempt}")
-        code = run_attempt(asset, run, parent, args.hang_minutes * 60, args.first_epoch_minutes * 60)
-        point = resume_point(run)
-        verified = None
-        if code != 0 and point and point.epoch > parent_epoch:
-            verified = preserve(run, point.epoch, point.kind, point.path)
-        action, stalls = decide(code, new_epoch=point.epoch if verified and point else None, parent_epoch=parent_epoch,
+        if pending:
+            run, pending = pending, None
+            code = attach(run, hang_s, first_s)
+        else:
+            run = base if attempt == 1 else base.with_name(f"{base.name}-r{attempt}")
+            attempt += 1
+            code = launch(asset, run, parent, base.name, hang_s, first_s)
+        verified, chosen, rejected = None, None, []
+        if code != 0:
+            for point in resume_points(run):
+                if point.epoch <= parent_epoch:
+                    break
+                verified = preserve(run, point)
+                if verified:
+                    chosen = point
+                    break
+                rejected.append(f"{point.kind}@{point.epoch}")
+        action, stalls = decide(code, new_epoch=chosen.epoch if chosen else None, parent_epoch=parent_epoch,
                                 stalls=stalls, max_stalls=args.max_stalls, stop_requested=stop_file.exists())
         row = {"time": now(), "attempt": run.name, "returncode": code, "parent": str(parent) if parent else None,
-               "parent_epoch": parent_epoch, "newest": point.__dict__ | {"path": str(point.path)} if point else None,
-               "verified": str(verified) if verified else None, "action": action, "stalls": stalls}
+               "parent_epoch": parent_epoch, "resumed_from": f"{chosen.kind}@{chosen.epoch}" if chosen else None,
+               "rejected": rejected, "verified": str(verified) if verified else None, "action": action,
+               "stalls": stalls}
         with journal.open("a") as log:
             log.write(json.dumps(row) + "\n")
         if action != "restart":
             return code
-        if verified and point:
-            parent, parent_epoch = verified, point.epoch
-        attempt += 1
+        if verified and chosen:
+            parent, parent_epoch = verified, chosen.epoch
         time.sleep(60)  # let the driver release the previous context
 
 

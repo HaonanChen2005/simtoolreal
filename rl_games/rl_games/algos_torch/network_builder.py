@@ -371,7 +371,7 @@ class A2CBuilder(NetworkBuilder):
             ids = obs_dict['obs'][:, self.sigma_id_idx].reshape(-1, 1)
             idxs = (ids == self.sigma_ids).float().argmax(dim=1)
             sigma = self.sigma_act(self.sigma[idxs])
-            return mu, mu * 0 + sigma, torch.cat(values), (torch.cat(hidden, dim=1), torch.cat(cell, dim=1))
+            return mu, sigma, torch.cat(values), (torch.cat(hidden, dim=1), torch.cat(cell, dim=1))
 
         def forward(self, obs_dict):
             obs = obs_dict['obs']

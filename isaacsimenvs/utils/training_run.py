@@ -55,6 +55,7 @@ def start_metrics_run(run_dir, args, env, agent):
     tensorboard.patch(save=False, tensorboard_x=True, root_logdir=str(summaries))
     run = wandb.init(
         project=args.wandb_project, id=run_dir.name, name=run_dir.name, dir=str(run_dir),
+        group=args.wandb_group or None,
         mode="offline" if args.check_config else None,
         config=public, settings=settings,
     )
