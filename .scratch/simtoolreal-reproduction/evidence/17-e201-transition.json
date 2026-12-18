@@ -1,0 +1,22 @@
+{
+  "experiment_id": "m6s-20261218-02",
+  "attempt_id": "m6s-20261218-05",
+  "started": "2026-12-18T03:55:15.527440",
+  "parent": "/home/daisy/Desktop/simtoolreal-integration/outputs/spec-tickets/17/m6s-20261218-04/verified/epoch-000200-last/m6s-20261218-04/0_m6s_wuji_sapg/last/model.pth",
+  "parent_sha256": "afcdfe00264f00bf71a3df2f223c76ddbffb43c2697dbaf2423f521dc92e5751",
+  "parent_training_revision": "1301e4f5b1af2faca7ee0a4b08098fbe4a575e18",
+  "first_planned_corrected_epoch": 201,
+  "parent_epoch": 200,
+  "parent_frame": 78643200,
+  "child_revision": "13a8289ecc33341b223a2bf70370b93b11c81cc0",
+  "child_config_sha256": "2d8b0261ef7f103e18d087dafa44d5c141b155bea51e082677ed583448b5fc67",
+  "inherited_trainer_sha256": "22996ce67866df84c452a0252670fa89c42e780b87fbe3b65006d15941817db2",
+  "corrected_trainer_sha256": "c6d8f621624a01130162cf6da023300679871ecb9bbc0d6875e9743861d2b533",
+  "correction_commit": "6a23b2264060ae14c83d9fc7f0ef99a6f02a04a8",
+  "changed_training_semantics": "Current and bootstrap values use the leader group condition when reusing follower samples",
+  "config_change": "Only destination path",
+  "max_epochs": 1000000,
+  "source_coverage": "Inherited implementation through epoch 200. This is a resumed run, not a fresh initialization.",
+  "verified_control": ".scratch/simtoolreal-reproduction/evidence/17-e200-corrected.json",
+  "verified_control_sha256": "546727b90dc50a2cb594ced82f1a21ccbb990dde1663e18456e603e73cb2995e"
+}

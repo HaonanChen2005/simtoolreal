@@ -265,6 +265,7 @@ class A2CBuilder(NetworkBuilder):
             }
             self.actor_mlp = self._build_mlp(**mlp_args)
             self.activation_checkpointing = params.get('activation_checkpointing', False)
+            self.activation_chunk_rows = params.get('activation_chunk_rows', 0)
             if self.separate:
                 self.critic_mlp = self._build_mlp(**mlp_args)
 
@@ -325,6 +326,53 @@ class A2CBuilder(NetworkBuilder):
                 return checkpoint_sequential(layers, len(self.units), inputs, use_reentrant=False)
             return self.actor_mlp(inputs if norm is None else norm(inputs))
 
+        def _value_chunk(self, x):
+            return self.value_act(self.value(self.actor_mlp(x)))
+
+        def _policy_chunk(self, x, h, c, dones, cuts, length):
+            sequence = x.reshape(-1, length, x.shape[-1]).transpose(0, 1)
+            out, (h, c) = self.rnn(sequence, (h, c), dones, cuts=cuts)
+            out = out.transpose(0, 1).contiguous().reshape(len(x), -1)
+            out = self.actor_mlp(self.layer_norm(out))
+            return self.mu_act(self.mu(out)), self.value_act(self.value(out)), h, c
+
+        def _sapg_forward(self, obs, obs_dict, states, dones):
+            """Recompute only the stateless core. Keep normalization and PPO reductions global."""
+            from torch.utils.checkpoint import checkpoint
+
+            rows = self.activation_chunk_rows
+            if (rows < 1 or self.net_type != 'extra_param' or self.has_cnn or self.separate
+                    or self.is_d2rl or self.normalization is not None):
+                raise ValueError("Activation chunks require the dense SAPG network")
+            inputs = obs.split(rows)
+            if self.central_value and not self.has_rnn:
+                values = [checkpoint(self._value_chunk, x, use_reentrant=False) for x in inputs]
+                return torch.cat(values), states
+
+            if not (self.is_continuous and self.fixed_sigma == 'coef_cond' and self.has_rnn
+                    and self.rnn_name == 'lstm' and self.is_rnn_before_mlp and self.rnn_ln):
+                raise ValueError("Activation chunks require the SAPG LSTM policy or its dense critic")
+            length = obs_dict['seq_length']
+            if rows % length or len(obs) % length:
+                raise ValueError("Activation chunks must contain whole sequences")
+            n = rows // length
+            h, c = (state.split(n, dim=1) for state in states)
+            if dones is None:
+                masks, cuts = [None] * len(inputs), None
+            else:
+                done = dones.reshape(len(obs) // length, length, -1).transpose(0, 1)
+                masks, cuts = done.split(n, dim=1), self.rnn.done_spans(done)
+            outputs = [
+                checkpoint(self._policy_chunk, x, h0, c0, mask, cuts, length, use_reentrant=False)
+                for x, h0, c0, mask in zip(inputs, h, c, masks, strict=True)
+            ]
+            means, values, hidden, cell = zip(*outputs)
+            mu = torch.cat(means)
+            ids = obs_dict['obs'][:, self.sigma_id_idx].reshape(-1, 1)
+            idxs = (ids == self.sigma_ids).float().argmax(dim=1)
+            sigma = self.sigma_act(self.sigma[idxs])
+            return mu, mu * 0 + sigma, torch.cat(values), (torch.cat(hidden, dim=1), torch.cat(cell, dim=1))
+
         def forward(self, obs_dict):
             obs = obs_dict['obs']
             if self.net_type == 'extra_param':
@@ -333,6 +381,8 @@ class A2CBuilder(NetworkBuilder):
             states = obs_dict.get('rnn_states', None)
             dones = obs_dict.get('dones', None)
             bptt_len = obs_dict.get('bptt_len', 0)
+            if self.activation_chunk_rows and self.training and torch.is_grad_enabled():
+                return self._sapg_forward(obs, obs_dict, states, dones)
 
             if self.has_cnn:
                 # for obs shape 4

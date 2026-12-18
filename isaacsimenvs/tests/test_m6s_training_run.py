@@ -53,6 +53,7 @@ class M6STrainingRun(unittest.TestCase):
         self.assertEqual(train["expl_coef_block_size"], 4096)
         self.assertEqual(train["horizon_length"], 16)
         self.assertEqual(train["seq_length"], 16)
+        self.assertTrue(train["motion_telemetry"])
         self.assertEqual(train["minibatch_size"], 98304)
         self.assertEqual(critic["minibatch_size"], 98304)
         self.assertEqual(train["max_epochs"], 1_000_000)
@@ -73,6 +74,7 @@ class M6STrainingRun(unittest.TestCase):
         self.assertTrue(actor["rnn"]["before_mlp"])
         for network in (actor, critic["network"]):
             self.assertTrue(network["activation_checkpointing"])
+            self.assertEqual(network["activation_chunk_rows"], 16384)
             self.assertEqual(network["mlp"]["units"], [1024, 1024, 512, 512])
 
     @unittest.skipUnless(os.getenv("M6S_TOOL_CACHE"), "set M6S_TOOL_CACHE and M6S_TOOL_CACHE_SHA256")
@@ -121,7 +123,7 @@ class M6STrainingRun(unittest.TestCase):
             "scripts/isaac3.sh", "isaacsimenvs/train.py", "--check_config", "--headless", "--viz", "none",
             "--task", "Isaacsimenvs-SimToolReal-M6S-Direct-v0", "--agent", "rl_games_sapg_cfg_entry_point",
             f"env.assets.m6s_usd='{self.asset}'", f"hydra.run.dir='{self.output}'",
-        ], env=dict(os.environ, CUDA_VISIBLE_DEVICES="", WANDB_MODE="offline"), capture_output=True, text=True)
+        ], check=False, env=dict(os.environ, CUDA_VISIBLE_DEVICES="", WANDB_MODE="offline"), capture_output=True, text=True)
         self.assertNotEqual(result.returncode, 0)
         self.assertIn(str(self.output), result.stderr)
         self.assertEqual({p: p.read_bytes() for p in self.output.rglob("*") if p.is_file()}, before)

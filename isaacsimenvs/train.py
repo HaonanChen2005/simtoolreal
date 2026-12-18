@@ -189,6 +189,14 @@ def main() -> None:
                 recorder.fps = args_cli.video_fps
 
         env = gym.make(args_cli.task, cfg=env_cfg)
+        train = agent_cfg["params"]["config"]
+        if train.get("motion_telemetry") and not args_cli.test:
+            from isaacsimenvs.utils.m6s_motion import MotionWindow
+
+            MotionWindow.attach(
+                env.unwrapped, Path(hydra_run_dir) / "motion.jsonl",
+                block=train["expl_coef_block_size"], horizon=train["horizon_length"],
+            )
 
         if args_cli.capture_viewer:
             from isaacsimenvs.tasks.simtoolreal.pose_viewer import (

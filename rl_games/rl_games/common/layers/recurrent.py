@@ -20,31 +20,21 @@ class RnnWithDones(nn.Module):
         self.rnn = rnn_layer
 
 
-    #got idea from ikostrikov :)
-    def forward(self, input, states, done_masks=None, bptt_len=0, *, checkpoint_segments=False):
-        # ignoring bptt_ln for now
-        if done_masks == None:
+    @staticmethod
+    def done_spans(done_masks):
+        """Keep one temporal partition across a full, possibly grouped, sequence batch."""
+        steps = done_masks.size(0)
+        has_reset = (done_masks.reshape(steps, -1)[1:] == 1).any(dim=1)
+        boundaries = [0] + (has_reset.nonzero().flatten() + 1).tolist() + [steps]
+        return tuple(zip(boundaries, boundaries[1:]))
+
+    def forward(self, input, states, done_masks=None, bptt_len=0, *, checkpoint_segments=False, cuts=None):
+        if done_masks is None:
             return self.rnn(input, states)
 
-        max_steps = input.size()[0]
-        batch_size = input.size()[1]
-        out_batch = []
-        not_dones = 1.0-done_masks
-        has_zeros = ((not_dones.squeeze()[1:] == 0.0)
-                     .any(dim=-1)
-                     .nonzero()
-                     .squeeze()
-                     .cpu())
-        # +1 to correct the masks[1:]
-        if has_zeros.dim() == 0:
-            # Deal with scalar
-            has_zeros = [has_zeros.item() + 1]
-        else:
-            has_zeros = (has_zeros + 1).numpy().tolist()
-
-        # add t=0 an`d t=T to the list
-        has_zeros = [0] + has_zeros + [max_steps]
-        out_batch = []
+        not_dones = 1.0 - done_masks
+        if cuts is None:
+            cuts = self.done_spans(done_masks)
 
         def run_spans(sequence, hidden, cuts):
             spans = []
@@ -56,11 +46,11 @@ class RnnWithDones(nn.Module):
 
         # Preserve the original calls and resets. Recompute a few existing
         # spans at a time so backward need not retain all cuDNN workspaces.
-        cuts = list(zip(has_zeros, has_zeros[1:]))
         if not checkpoint_segments:
             return run_spans(input, states, cuts)
         from torch.utils.checkpoint import checkpoint
 
+        out_batch = []
         for i in range(0, len(cuts), 4):
             out, states = checkpoint(run_spans, input, states, cuts[i:i + 4], use_reentrant=False)
             out_batch.append(out)

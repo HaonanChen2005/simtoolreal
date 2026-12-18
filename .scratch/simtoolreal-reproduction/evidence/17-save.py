@@ -25,6 +25,19 @@ def retained_lines(path, epoch):
             if line.endswith("\n") and json.loads(line)["epoch"] <= epoch]
 
 
+def motion_prefix(path, epochs):
+    lines = retained_lines(path, epochs[-1])
+    if len(lines) != len(epochs):
+        raise ValueError("Missing or repeated motion records before this checkpoint")
+    for line, epoch in zip(lines, epochs, strict=True):
+        item = json.loads(line)
+        if (not item["complete"] or item["epoch"] != epoch or item["policy_steps"] != 16 * epoch
+                or item["steps"] != 16 or item["worlds_per_group"] != 4096
+                or [group["group"] for group in item["groups"]] != list(range(6))):
+            raise ValueError(f"Motion records disagree with epoch {epoch}")
+    return "".join(lines)
+
+
 def check_weights(path, cfg, expected, run_id, profile):
     player = WujiSapgPlayer(cfg, path, profile=profile, group_id=0)
     action = player.get_normalized_action(torch.zeros(1, 134))
@@ -101,6 +114,9 @@ def preserve(run, epoch, kind, source):
             shutil.copyfile(run / name, base / name)
         for name, lines in (("epochs", epoch_rows), ("checkpoints", saved_rows)):
             (base / experiment / (name + ".jsonl")).write_text("".join(lines))
+        if config["agent"]["params"]["config"].get("motion_telemetry"):
+            prefix = motion_prefix(run / "motion.jsonl", [json.loads(line)["epoch"] for line in epoch_rows])
+            (base / "motion.jsonl").write_text(prefix)
         for name in ("resume.jsonl", "restore-state.jsonl"):
             if (logs / name).is_file():
                 shutil.copyfile(logs / name, base / experiment / name)
