@@ -7,6 +7,7 @@ utility modules called from each hook.
 from __future__ import annotations
 
 from tempfile import TemporaryDirectory
+from typing import TYPE_CHECKING
 
 import torch
 from isaaclab.envs import DirectRLEnv
@@ -31,11 +32,15 @@ from .utils.reward_utils import compute_rewards
 from .utils.scene_utils import apply_physx_material_properties, setup_scene
 from .utils.termination_utils import compute_terminations, update_tolerance_curriculum
 
+if TYPE_CHECKING:
+    from isaacsimenvs.utils.m6s_motion import MotionWindow
+
 __all__ = ["SimToolRealEnv", "SimToolRealEnvCfg"]
 
 
 class SimToolRealEnv(DirectRLEnv):
     cfg: SimToolRealEnvCfg
+    training_motion: MotionWindow
     # Allocated once by allocate_state_buffers after the scene is available.
     _is_success: torch.Tensor
     _current_success_tolerance: float
@@ -78,6 +83,8 @@ class SimToolRealEnv(DirectRLEnv):
         )
 
     def _pre_physics_step(self, actions: torch.Tensor) -> None:
+        if hasattr(self, "training_motion"):
+            self.training_motion.begin_step(self, actions)
         apply_action_pipeline(self, actions)
         apply_wrench_dr(self)
 
@@ -109,6 +116,8 @@ class SimToolRealEnv(DirectRLEnv):
         if not legacy and ids.numel():
             reset_goal_trackers(self, ids)
         log_step_metrics(self)
+        if hasattr(self, "training_motion"):
+            self.training_motion.observe(self, reward)
         return reward
 
     def _get_observations(self) -> dict[str, torch.Tensor]:
