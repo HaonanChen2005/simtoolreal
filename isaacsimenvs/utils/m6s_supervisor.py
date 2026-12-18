@@ -1,0 +1,56 @@
+"""Restart full-scale M6S training from its newest intact checkpoint (#17).
+
+The trainer appends one row to ``<experiment>/checkpoints.jsonl`` per saved file.
+Recovery and last slots are overwritten in place, so a row is usable only while
+its file still has the recorded SHA-256.
+"""
+
+from __future__ import annotations
+
+import hashlib
+import json
+from dataclasses import dataclass
+from pathlib import Path
+
+EXPERIMENT = "0_m6s_wuji_sapg"
+
+
+@dataclass(frozen=True)
+class ResumePoint:
+    epoch: int
+    kind: str
+    path: Path  # relative to the run directory
+
+
+def _digest(path: Path) -> str:
+    with path.open("rb") as stream:
+        return hashlib.file_digest(stream, "sha256").hexdigest()
+
+
+def resume_point(run: Path, experiment: str = EXPERIMENT) -> ResumePoint | None:
+    """Return the newest checkpoint whose file still matches its log row."""
+    log = run / experiment / "checkpoints.jsonl"
+    if not log.is_file():
+        return None
+    rows = [json.loads(line) for line in log.read_text().splitlines() if line.strip()]
+    for row in sorted(rows, key=lambda r: r["epoch"], reverse=True):
+        path = run / row["path"]
+        if path.is_file() and _digest(path) == row["sha256"]:
+            return ResumePoint(row["epoch"], row["kind"], Path(row["path"]))
+    return None
+
+
+def decide(returncode: int, *, new_epoch: int | None, parent_epoch: int, stalls: int,
+           max_stalls: int = 3, stop_requested: bool = False) -> tuple[str, int]:
+    """Return ("finish" | "restart" | "stop", stall count) after one attempt exits.
+
+    A stall is an attempt that ends without a checkpoint newer than its parent.
+    Scale is never changed here: repeated stalls stop and keep the evidence.
+    """
+    if returncode == 0:
+        return "finish", stalls
+    progressed = new_epoch is not None and new_epoch > parent_epoch
+    stalls = 0 if progressed else stalls + 1
+    if stop_requested or stalls >= max_stalls:
+        return "stop", stalls
+    return "restart", stalls

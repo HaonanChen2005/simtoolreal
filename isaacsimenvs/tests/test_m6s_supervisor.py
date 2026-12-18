@@ -1,0 +1,68 @@
+"""Restart decisions for supervised full-scale M6S training. No simulator."""
+
+import hashlib
+import json
+import tempfile
+import unittest
+from pathlib import Path
+
+from isaacsimenvs.utils.m6s_supervisor import decide, resume_point
+
+EXPERIMENT = "0_m6s_wuji_sapg"
+
+
+class ResumePoint(unittest.TestCase):
+    def setUp(self):
+        self.run = Path(tempfile.mkdtemp())
+        (self.run / EXPERIMENT).mkdir()
+
+    def save(self, kind, epoch, data, *, recorded=None):
+        path = Path(EXPERIMENT) / kind / f"model-{epoch}.pth"
+        (self.run / path).parent.mkdir(parents=True, exist_ok=True)
+        (self.run / path).write_bytes(data)
+        digest = hashlib.sha256(recorded if recorded is not None else data).hexdigest()
+        row = {"experiment_id": "m6s-x", "attempt_id": self.run.name, "kind": kind, "epoch": epoch,
+               "frame": epoch * 393216, "path": str(path), "sha256": digest}
+        with (self.run / EXPERIMENT / "checkpoints.jsonl").open("a") as log:
+            log.write(json.dumps(row) + "\n")
+
+    def test_no_checkpoint_log_means_nothing_to_resume(self):
+        self.assertIsNone(resume_point(self.run))
+
+    def test_newest_epoch_wins_across_kinds(self):
+        self.save("last", 200, b"a")
+        self.save("recovery", 225, b"b")
+        self.save("best", 210, b"c")
+        point = resume_point(self.run)
+        self.assertEqual((point.epoch, point.kind), (225, "recovery"))
+
+    def test_overwritten_or_missing_file_is_skipped(self):
+        self.save("last", 200, b"a")
+        # The recovery slot was rewritten after this row, so its digest no longer matches.
+        self.save("recovery", 225, b"new", recorded=b"old")
+        point = resume_point(self.run)
+        self.assertEqual((point.epoch, point.kind), (200, "last"))
+        (self.run / point.path).unlink()
+        self.assertIsNone(resume_point(self.run))
+
+
+class Decide(unittest.TestCase):
+    def test_clean_exit_finishes(self):
+        self.assertEqual(decide(0, new_epoch=300, parent_epoch=225, stalls=0), ("finish", 0))
+
+    def test_crash_after_new_checkpoint_restarts_and_clears_stalls(self):
+        self.assertEqual(decide(1, new_epoch=250, parent_epoch=225, stalls=2), ("restart", 0))
+
+    def test_crash_without_progress_counts_a_stall(self):
+        self.assertEqual(decide(1, new_epoch=225, parent_epoch=225, stalls=0), ("restart", 1))
+        self.assertEqual(decide(-9, new_epoch=None, parent_epoch=0, stalls=1), ("restart", 2))
+
+    def test_third_stall_stops_without_changing_scale(self):
+        self.assertEqual(decide(1, new_epoch=None, parent_epoch=0, stalls=2), ("stop", 3))
+
+    def test_operator_stop_request_wins_over_restart(self):
+        self.assertEqual(decide(1, new_epoch=250, parent_epoch=225, stalls=0, stop_requested=True), ("stop", 0))
+
+
+if __name__ == "__main__":
+    unittest.main()
