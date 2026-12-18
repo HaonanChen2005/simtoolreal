@@ -9,9 +9,10 @@ evidence/17-save.py accepts is preserved read-only and the next attempt
 resumes from it. An attempt that crashes before its first checkpoint restarts
 from the same parent, or from scratch when there is none. Three attempts in a
 row without a new checkpoint stop the run. Create RUN_DIR.STOP to stop instead
-of restarting after the current attempt exits. While an attempt runs, every
-rolling ``last`` save at a multiple of --snapshot-every is preserved read-only
-under its verified/ directory for later checkpoint evaluation (#20). --attach supervises an attempt
+of restarting after the current attempt exits. While an attempt runs, and once
+after it exits, each 最近存档 (``last``) at a multiple of --preserve-every and
+one ``best`` per interval are preserved read-only under its verified/ directory
+for later checkpoint evaluation (#20). --attach supervises an attempt
 that is already running (its monitor directory holds pid and cgroup).
 """
 
@@ -35,6 +36,7 @@ from isaacsimenvs.utils.m6s_supervisor import (
     decide,
     resume_points,
     snapshots_due,
+    verified_copy,
 )
 
 SAVE_SCRIPT = ".scratch/simtoolreal-reproduction/evidence/17-save.py"
@@ -79,13 +81,13 @@ def snapshot_cgroup(monitor: Path, suffix: str) -> None:
 
 
 def watch(run: Path, unit: str, alive: Callable[[], bool], stop: Callable[[], None],
-          hang_s: float, first_s: float, tick: Callable[[], None]) -> str | None:
+          hang_s: float, first_s: float, preserve_due: Callable[[], None]) -> str | None:
     """Wait for the attempt; stop its scope when no epoch arrives in time. Return the reason."""
     epochs = run / EXPERIMENT / "epochs.jsonl"
     started = time.time()
     while alive():
         time.sleep(30)
-        tick()
+        preserve_due()
         last = epochs.stat().st_mtime if epochs.is_file() else None
         if last is None and time.time() - started > first_s:
             reason = "no first epoch"
@@ -97,12 +99,14 @@ def watch(run: Path, unit: str, alive: Callable[[], bool], stop: Callable[[], No
         # A process stuck in a CUDA wait ignores SIGINT; stop the whole scope.
         subprocess.run(["systemctl", "--user", "stop", f"{unit}.scope"], check=False)
         stop()
+        preserve_due()
         return reason
+    preserve_due()
     return None
 
 
 def launch(asset: Path, run: Path, parent: Path | None, group: str, hang_s: float, first_s: float,
-           tick: Callable[[], None]) -> int:
+           preserve_due: Callable[[], None]) -> int:
     monitor = monitor_dir(run)
     monitor.mkdir()
     unit = f"simtoolreal-{run.name}"
@@ -126,14 +130,14 @@ def launch(asset: Path, run: Path, parent: Path | None, group: str, hang_s: floa
             proc.kill()
             proc.wait()
 
-    reason = watch(run, unit, lambda: proc.poll() is None, stop, hang_s, first_s, tick)
+    reason = watch(run, unit, lambda: proc.poll() is None, stop, hang_s, first_s, preserve_due)
     code = proc.returncode if reason is None else (proc.returncode or 1)
     (monitor / "exit.json").write_text(json.dumps(
         {"returncode": proc.returncode, "watchdog": reason, "finished": now()}, indent=2) + "\n")
     return code
 
 
-def attach(run: Path, hang_s: float, first_s: float, tick: Callable[[], None]) -> int:
+def attach(run: Path, hang_s: float, first_s: float, preserve_due: Callable[[], None]) -> int:
     """Supervise a running attempt. Its exit status is not observable, so any exit counts as a crash."""
     monitor = monitor_dir(run)
     pid = int((monitor / "pid").read_text())
@@ -147,7 +151,7 @@ def attach(run: Path, hang_s: float, first_s: float, tick: Callable[[], None]) -
                 return
             time.sleep(5)
 
-    reason = watch(run, f"simtoolreal-{run.name}", alive, stop, hang_s, first_s, tick)
+    reason = watch(run, f"simtoolreal-{run.name}", alive, stop, hang_s, first_s, preserve_due)
     record = monitor / ("exit.json" if not (monitor / "exit.json").exists() else "exit-attached.json")
     record.write_text(json.dumps(
         {"returncode": None, "attached": True, "watchdog": reason, "finished": now()}, indent=2) + "\n")
@@ -155,27 +159,31 @@ def attach(run: Path, hang_s: float, first_s: float, tick: Callable[[], None]) -
 
 
 def preserve(run: Path, point: ResumePoint) -> Path | None:
-    target = run / "verified" / f"epoch-{point.epoch:06d}-{point.kind}" / run.name / point.path
+    target = verified_copy(run, point.epoch, point.kind) / point.path
     if target.is_file():
         return target  # 17-save.py writes the read-only copy only after every check passed
     env = dict(os.environ, CUDA_VISIBLE_DEVICES="")
     log = monitor_dir(run) / f"preserve-{point.epoch:06d}-{point.kind}.log"
-    # A live attempt holds most of host memory; keep the CPU check in its own small scope.
+    # Training may hold most of host memory; keep the CPU check in its own small scope.
     scope = ["systemd-run", "--user", "--quiet", "--scope", "-p", "MemoryMax=4G", "-p", "MemorySwapMax=0"]
     with log.open("a") as out:
         done = subprocess.run(
             [*scope, "scripts/isaac3.sh", SAVE_SCRIPT, str(run), "--epoch", str(point.epoch), "--kind", point.kind],
-            cwd=REPO, env=env, stdout=out, stderr=subprocess.STDOUT, check=False,
+            cwd=REPO, env=env, stdout=out, stderr=subprocess.STDOUT, check=False, timeout=900,
         )
     return target if done.returncode == 0 and target.is_file() else None
 
 
-def snapshot(run: Path, every: int, journal: Path) -> None:
-    """Preserve due rolling saves of a live attempt. A failed copy is retried until overwritten."""
+def preserve_snapshots(run: Path, every: int, journal: Path) -> None:
+    """Copy due saves for #20. A failed copy stays due until the trainer overwrites the file."""
     for point in snapshots_due(run, every):
-        verified = preserve(run, point)
+        try:
+            verified = preserve(run, point)
+        except subprocess.TimeoutExpired:
+            verified = None
         with journal.open("a") as log:
-            log.write(json.dumps({"time": now(), "attempt": run.name, "snapshot": f"last@{point.epoch}",
+            log.write(json.dumps({"time": now(), "attempt": run.name, "action": "snapshot",
+                                  "point": f"{point.kind}@{point.epoch}",
                                   "verified": str(verified) if verified else None}) + "\n")
 
 
@@ -188,15 +196,15 @@ def main() -> int:
     parser.add_argument("--attach", type=Path, help="Running attempt to supervise first")
     parser.add_argument("--next-attempt", type=int, default=1, help="Index of the first attempt this run starts")
     parser.add_argument("--max-stalls", type=int, default=3)
-    parser.add_argument("--snapshot-every", type=int, default=2000,
-                        help="Preserve the rolling save at multiples of this epoch; a multiple of 200")
+    parser.add_argument("--preserve-every", type=int, default=2000,
+                        help="Copy the 最近存档 at multiples of this epoch; a multiple of 200")
     parser.add_argument("--hang-minutes", type=float, default=30)
     parser.add_argument("--first-epoch-minutes", type=float, default=120)
     args = parser.parse_args()
     if (args.resume is None) != (args.resume_epoch is None):
         parser.error("--resume and --resume-epoch go together")
-    if args.snapshot_every < 200 or args.snapshot_every % 200:
-        parser.error("--snapshot-every must be a positive multiple of the 200-epoch rolling save")
+    if args.preserve_every < 200 or args.preserve_every % 200:
+        parser.error("--preserve-every must be a positive multiple of the 200-epoch 最近存档 interval")
     base = args.run.resolve()
     asset = args.asset.resolve(strict=True)
     hang_s, first_s = args.hang_minutes * 60, args.first_epoch_minutes * 60
@@ -204,21 +212,26 @@ def main() -> int:
     journal = base.with_name(base.name + "-supervisor.jsonl")
     parent, parent_epoch, stalls = args.resume, args.resume_epoch or 0, 0
     attempt, pending = args.next_attempt, args.attach.resolve() if args.attach else None
+    def copies(run: Path) -> Callable[[], None]:
+        return lambda: preserve_snapshots(run, args.preserve_every, journal)
+
     while True:
         if pending:
             run, pending = pending, None
-            code = attach(run, hang_s, first_s, lambda run=run: snapshot(run, args.snapshot_every, journal))
+            code = attach(run, hang_s, first_s, copies(run))
         else:
             run = base if attempt == 1 else base.with_name(f"{base.name}-r{attempt}")
             attempt += 1
-            code = launch(asset, run, parent, base.name, hang_s, first_s,
-                          lambda run=run: snapshot(run, args.snapshot_every, journal))
+            code = launch(asset, run, parent, base.name, hang_s, first_s, copies(run))
         verified, chosen, rejected = None, None, []
         if code != 0:
             for point in resume_points(run):
                 if point.epoch <= parent_epoch:
                     break
-                verified = preserve(run, point)
+                try:
+                    verified = preserve(run, point)
+                except subprocess.TimeoutExpired:
+                    verified = None
                 if verified:
                     chosen = point
                     break

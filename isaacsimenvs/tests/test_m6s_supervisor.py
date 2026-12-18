@@ -83,9 +83,29 @@ class SnapshotsDue(CheckpointLog):
         self.save("last", 2200, b"b")
         self.save("best", 4000, b"c")
         self.save("last", 4000, b"new", recorded=b"old")  # overwritten before it was copied
-        self.assertEqual([(p.epoch, p.kind) for p in snapshots_due(self.run, 2000)], [(2000, "last")])
+        due = [(p.epoch, p.kind) for p in snapshots_due(self.run, 2000)]
+        self.assertEqual(due, [(4000, "best"), (2000, "last")])
+        copy = self.run / "verified" / "epoch-002000-last" / self.run.name
+        copy.mkdir(parents=True)
+        (copy / "verified.json").write_text("{}")
+        self.assertEqual([(p.epoch, p.kind) for p in snapshots_due(self.run, 2000)], [(4000, "best")])
+
+    def test_a_failed_copy_that_left_its_folder_is_still_due(self):
+        self.save("last", 2000, b"a")
+        # 17-save.py creates the epoch folder before its checks and removes only its temporary copy.
         (self.run / "verified" / "epoch-002000-last").mkdir(parents=True)
+        self.assertEqual([p.epoch for p in snapshots_due(self.run, 2000)], [2000])
+
+    def test_one_best_copy_per_interval(self):
+        self.save("best", 1500, b"a")
+        self.assertEqual([(p.epoch, p.kind) for p in snapshots_due(self.run, 2000)], [(1500, "best")])
+        copy = self.run / "verified" / "epoch-001500-best" / self.run.name
+        copy.mkdir(parents=True)
+        (copy / "verified.json").write_text("{}")
+        self.save("best", 2500, b"b")
         self.assertEqual(snapshots_due(self.run, 2000), [])
+        self.save("best", 3600, b"c")
+        self.assertEqual([(p.epoch, p.kind) for p in snapshots_due(self.run, 2000)], [(3600, "best")])
 
 
 if __name__ == "__main__":

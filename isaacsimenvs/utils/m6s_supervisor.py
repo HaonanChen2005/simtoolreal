@@ -1,4 +1,4 @@
-"""Restart full-scale M6S training from its newest intact checkpoint (#17).
+"""Restart full-scale M6S training from its newest intact checkpoint (#17) and keep copies for #20.
 
 The trainer appends one row to ``<experiment>/checkpoints.jsonl`` per saved file.
 Recovery and last slots are overwritten in place, so a row is usable only while
@@ -65,13 +65,40 @@ def decide(returncode: int, *, new_epoch: int | None, parent_epoch: int, stalls:
     return "restart", stalls
 
 
-def snapshots_due(run: Path, every: int, experiment: str = EXPERIMENT) -> list[ResumePoint]:
-    """Rolling saves on the snapshot interval that still match their row and have no verified copy.
 
-    The trainer overwrites ``last`` every 200 epochs, so a copy must be taken in that window.
+def verified_copy(run: Path, epoch: int, kind: str) -> Path:
+    """Folder that evidence/17-save.py renames into place only after every check passed."""
+    return run / "verified" / f"epoch-{epoch:06d}-{kind}" / run.name
+
+
+def _copied(run: Path, epoch: int, kind: str) -> bool:
+    # 17-save.py creates the epoch folder before its checks; only verified.json marks success.
+    return (verified_copy(run, epoch, kind) / "verified.json").is_file()
+
+
+def snapshots_due(run: Path, every: int, experiment: str = EXPERIMENT) -> list[ResumePoint]:
+    """Saves to copy for later checkpoint evaluation (#20), newest first.
+
+    The trainer overwrites the 最近存档 (``last``) every 200 epochs and ``best`` whenever the
+    reward improves. Copy each ``last`` at a multiple of ``every``, and the newest ``best``
+    unless a copied ``best`` lies within ``every`` epochs before it.
     """
-    return [
-        point for point in resume_points(run, experiment)
-        if point.kind == "last" and point.epoch % every == 0
-        and not (run / "verified" / f"epoch-{point.epoch:06d}-last").exists()
+    log = run / experiment / "checkpoints.jsonl"
+    if not log.is_file():
+        return []
+    rows = [json.loads(line) for line in log.read_text().splitlines() if line.strip()]
+    best_copies = [r["epoch"] for r in rows if r["kind"] == "best" and _copied(run, r["epoch"], "best")]
+    bests = [r for r in rows if r["kind"] == "best"]
+    newest_best = max(bests, key=lambda r: r["epoch"]) if bests else None
+    wanted = [
+        r for r in rows
+        if (r["kind"] == "last" and r["epoch"] % every == 0 and not _copied(run, r["epoch"], "last"))
+        or (r is newest_best and not _copied(run, r["epoch"], "best")
+            and not any(r["epoch"] - every < e <= r["epoch"] for e in best_copies))
     ]
+    due = []
+    for row in sorted(wanted, key=lambda r: r["epoch"], reverse=True):
+        path = run / row["path"]
+        if path.is_file() and _digest(path) == row["sha256"]:
+            due.append(ResumePoint(row["epoch"], row["kind"], Path(row["path"])))
+    return due

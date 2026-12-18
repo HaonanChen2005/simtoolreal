@@ -25,7 +25,7 @@
 | [17 完整规模 SAPG 训练](issues/17-train.md) | 旧版运行至第 237 轮已停用。32/1 求解器下从零重启 m6s-20261218-07，W&B 在线同步，看护脚本自动恢复 | [记录](evidence/17-e200.md) |
 | [18 Checkpoint 保存与恢复验证](issues/18-checkpoints.md) | 核对保存规则及真实恢复。恢复后新建场景并复位回合 | [记录](evidence/18-checkpoints.md) |
 | [19 Task Progress 指标验证](issues/19-metrics.md) | 仿真与真机阈值的等号行为、顺序及中止计分已核对 | [记录](evidence/19-tests.txt) |
-| [20 Figure 7 复现与策略选择](issues/20-figure7.md) | 旧协议第 10、16 轮只供诊断。新版第 200 轮已登记 $24/24$，其余候选正在复跑 | [历史](evidence/20-figure7.md) · [第 200 轮](/home/daisy/Desktop/simtoolreal-integration/outputs/spec-tickets/20/campaigns-v2/e000200-v2/campaign.json) |
+| [20 Figure 7 复现与策略选择](issues/20-figure7.md) | 旧实验 v2 结果只作对照。新实验每 2,000 轮只读保存最近存档和一份最佳存档，训练暂停或结束后用新评估器统一评估 | [历史](evidence/20-figure7.md) · [第 200 轮](/home/daisy/Desktop/simtoolreal-integration/outputs/spec-tickets/20/campaigns-v2/e000200-v2/campaign.json) |
 | [21 正式仿真评估](issues/21-sim-eval.md) | 正式仿真 $0/240$。等待冻结策略 | [记录](evidence/21-formal.md) |
 | [22 ROS 2 部署与离线回放](issues/22-ros2.md) | 通过四节点隔离回放与故障复验 | [记录](evidence/92-ros.md) |
 | [23 Sim2Sim 部署验证](issues/23-sim2sim.md) | 两项早期存档诊断已运行。等待冻结策略的完整闭环 | [记录](evidence/23-sim2sim.md) |
