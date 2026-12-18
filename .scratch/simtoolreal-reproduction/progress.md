@@ -22,7 +22,7 @@
 | [14 策略观测空间迁移](issues/14-observations.md) | Actor、Critic 和动作分别为 134、156、27 维 | [记录](evidence/14-observations.md) |
 | [15 奖励函数与容差课程](issues/15-reward.md) | 复验奖励项、到达判据和课程机制 | [记录](evidence/15-reward.md) |
 | [16 域随机化](issues/16-randomization.md) | 核对随机化范围和单位，保留校准前参数 | [记录](evidence/16-randomization.md) |
-| [17 完整规模 SAPG 训练](issues/17-train.md) | 完整规模运行至第 200 轮。第 201 轮修复版待训练，W&B 云端待核验 | [记录](evidence/17-e200.md) |
+| [17 完整规模 SAPG 训练](issues/17-train.md) | 旧版运行至第 237 轮已停用。32/1 求解器下从零重启 m6s-20261218-07，W&B 在线同步，看护脚本自动恢复 | [记录](evidence/17-e200.md) |
 | [18 Checkpoint 保存与恢复验证](issues/18-checkpoints.md) | 核对保存规则及真实恢复。恢复后新建场景并复位回合 | [记录](evidence/18-checkpoints.md) |
 | [19 Task Progress 指标验证](issues/19-metrics.md) | 仿真与真机阈值的等号行为、顺序及中止计分已核对 | [记录](evidence/19-tests.txt) |
 | [20 Figure 7 复现与策略选择](issues/20-figure7.md) | 旧协议第 10、16 轮只供诊断。新版第 200 轮已登记 $24/24$，其余候选正在复跑 | [历史](evidence/20-figure7.md) · [第 200 轮](/home/daisy/Desktop/simtoolreal-integration/outputs/spec-tickets/20/campaigns-v2/e000200-v2/campaign.json) |
