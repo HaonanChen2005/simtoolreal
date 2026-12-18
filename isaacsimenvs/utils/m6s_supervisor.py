@@ -63,3 +63,15 @@ def decide(returncode: int, *, new_epoch: int | None, parent_epoch: int, stalls:
     if stop_requested or stalls >= max_stalls:
         return "stop", stalls
     return "restart", stalls
+
+
+def snapshots_due(run: Path, every: int, experiment: str = EXPERIMENT) -> list[ResumePoint]:
+    """Rolling saves on the snapshot interval that still match their row and have no verified copy.
+
+    The trainer overwrites ``last`` every 200 epochs, so a copy must be taken in that window.
+    """
+    return [
+        point for point in resume_points(run, experiment)
+        if point.kind == "last" and point.epoch % every == 0
+        and not (run / "verified" / f"epoch-{point.epoch:06d}-last").exists()
+    ]

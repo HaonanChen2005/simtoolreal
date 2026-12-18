@@ -11,10 +11,11 @@ from isaacsimenvs.utils.m6s_supervisor import (
     decide,
     resume_point,
     resume_points,
+    snapshots_due,
 )
 
 
-class ResumePoint(unittest.TestCase):
+class CheckpointLog(unittest.TestCase):
     def setUp(self):
         self.run = Path(tempfile.mkdtemp())
         (self.run / EXPERIMENT).mkdir()
@@ -29,6 +30,8 @@ class ResumePoint(unittest.TestCase):
         with (self.run / EXPERIMENT / "checkpoints.jsonl").open("a") as log:
             log.write(json.dumps(row) + "\n")
 
+
+class ResumePoint(CheckpointLog):
     def test_no_checkpoint_log_means_nothing_to_resume(self):
         self.assertIsNone(resume_point(self.run))
 
@@ -72,6 +75,17 @@ class Decide(unittest.TestCase):
 
     def test_operator_stop_request_wins_over_restart(self):
         self.assertEqual(decide(1, new_epoch=250, parent_epoch=225, stalls=0, stop_requested=True), ("stop", 0))
+
+
+class SnapshotsDue(CheckpointLog):
+    def test_only_intact_rolling_saves_on_the_interval_without_a_copy(self):
+        self.save("last", 2000, b"a")
+        self.save("last", 2200, b"b")
+        self.save("best", 4000, b"c")
+        self.save("last", 4000, b"new", recorded=b"old")  # overwritten before it was copied
+        self.assertEqual([(p.epoch, p.kind) for p in snapshots_due(self.run, 2000)], [(2000, "last")])
+        (self.run / "verified" / "epoch-002000-last").mkdir(parents=True)
+        self.assertEqual(snapshots_due(self.run, 2000), [])
 
 
 if __name__ == "__main__":
