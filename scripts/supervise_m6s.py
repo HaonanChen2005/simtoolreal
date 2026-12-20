@@ -21,6 +21,8 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import shutil
+import signal
 import subprocess
 import sys
 import time
@@ -45,16 +47,36 @@ evidence=$1
 shift
 group=/sys/fs/cgroup$(cut -d: -f3 /proc/self/cgroup)
 echo "$group" > "$evidence/cgroup"
-cat "$group/memory.max" "$group/memory.swap.max" > "$evidence/limits"
+for f in "$group/memory.max" "$group/memory.swap.max"; do
+    [[ -r $f ]] && cat "$f"
+done > "$evidence/limits"
 nice -n 5 "$@" &
 job=$!
 echo "$job" > "$evidence/pid"
 wait "$job"
 status=$?
-cat "$group/memory.events" > "$evidence/memory.events"
-cat "$group/memory.peak" > "$evidence/memory.peak"
+[[ -r "$group/memory.events" ]] && cat "$group/memory.events" > "$evidence/memory.events"
+[[ -r "$group/memory.peak" ]] && cat "$group/memory.peak" > "$evidence/memory.peak"
 exit "$status"
 """
+
+
+def use_user_systemd() -> bool:
+    """Use systemd user scopes on desktops; fall back to process groups on Slurm nodes."""
+    mode = os.environ.get("M6S_SUPERVISOR_BACKEND", "auto")
+    if mode == "process":
+        return False
+    if mode == "systemd":
+        return True
+    if shutil.which("systemd-run") is None or shutil.which("systemctl") is None:
+        return False
+    probe = subprocess.run(
+        ["systemctl", "--user", "show-environment"],
+        stdout=subprocess.DEVNULL,
+        stderr=subprocess.DEVNULL,
+        check=False,
+    )
+    return probe.returncode == 0
 
 
 def now() -> str:
@@ -74,15 +96,18 @@ def available_bytes() -> int:
 
 def snapshot_cgroup(monitor: Path, suffix: str) -> None:
     """Keep the scope's memory record; systemctl stop ends the wrapper before it writes them."""
-    cgroup = Path((monitor / "cgroup").read_text().strip())
+    cgroup_file = monitor / "cgroup"
+    if not cgroup_file.is_file():
+        return
+    cgroup = Path(cgroup_file.read_text().strip())
     for name in ("memory.events", "memory.peak"):
         if (cgroup / name).is_file():
             (monitor / f"{name}.{suffix}").write_text((cgroup / name).read_text())
 
 
-def watch(run: Path, unit: str, alive: Callable[[], bool], stop: Callable[[], None],
+def watch(run: Path, unit: str | None, alive: Callable[[], bool], stop: Callable[[], None],
           hang_s: float, first_s: float, preserve_due: Callable[[], None]) -> str | None:
-    """Wait for the attempt; stop its scope when no epoch arrives in time. Return the reason."""
+    """Wait for the attempt; stop its scope or process group when no epoch arrives in time."""
     epochs = run / EXPERIMENT / "epochs.jsonl"
     started = time.time()
     while alive():
@@ -96,8 +121,9 @@ def watch(run: Path, unit: str, alive: Callable[[], bool], stop: Callable[[], No
         else:
             continue
         snapshot_cgroup(monitor_dir(run), "watchdog")
-        # A process stuck in a CUDA wait ignores SIGINT; stop the whole scope.
-        subprocess.run(["systemctl", "--user", "stop", f"{unit}.scope"], check=False)
+        # A process stuck in a CUDA wait ignores SIGINT; stop the whole scope or process group.
+        if unit is not None:
+            subprocess.run(["systemctl", "--user", "stop", f"{unit}.scope"], check=False)
         stop()
         preserve_due()
         return reason
@@ -109,21 +135,40 @@ def launch(asset: Path, run: Path, parent: Path | None, group: str, hang_s: floa
            preserve_due: Callable[[], None]) -> int:
     monitor = monitor_dir(run)
     monitor.mkdir()
-    unit = f"simtoolreal-{run.name}"
+    systemd_ok = use_user_systemd()
+    unit = f"simtoolreal-{run.name}" if systemd_ok else None
     limit = int(available_bytes() * 0.92)
     train = ["scripts/train_m6s.sh", str(asset), str(run), "--recovery-copies"]
     if parent:
         train += ["--resume", str(parent)]
-    command = ["systemd-run", "--user", "--quiet", "--scope", f"--unit={unit}", "-p", f"MemoryMax={limit}",
-               "-p", "MemorySwapMax=0", "bash", "-c", WRAPPER, "monitor", str(monitor), *train]
+    if systemd_ok:
+        command = ["systemd-run", "--user", "--quiet", "--scope", f"--unit={unit}", "-p", f"MemoryMax={limit}",
+                   "-p", "MemorySwapMax=0", "bash", "-c", WRAPPER, "monitor", str(monitor), *train]
+    else:
+        command = ["bash", "-c", WRAPPER, "monitor", str(monitor), *train]
     console = monitor / "console.log"
     (monitor / "launch.json").write_text(json.dumps(
-        {"command": command, "memory_max_bytes": limit, "wandb_group": group, "started": now()}, indent=2) + "\n")
+        {"command": command, "backend": "systemd" if systemd_ok else "process",
+         "memory_max_bytes": limit if systemd_ok else None, "wandb_group": group, "started": now()}, indent=2) + "\n")
     env = dict(os.environ, M6S_CONSOLE_LOG=str(console), M6S_WANDB_GROUP=group)
     with console.open("x") as out:
-        proc = subprocess.Popen(command, cwd=REPO, env=env, stdout=out, stderr=subprocess.STDOUT)
+        proc = subprocess.Popen(
+            command, cwd=REPO, env=env, stdout=out, stderr=subprocess.STDOUT,
+            start_new_session=not systemd_ok,
+        )
 
     def stop() -> None:
+        if not systemd_ok and proc.poll() is None:
+            for sig, wait_s in ((signal.SIGTERM, 15), (signal.SIGKILL, 30)):
+                try:
+                    os.killpg(proc.pid, sig)
+                except ProcessLookupError:
+                    break
+                try:
+                    proc.wait(timeout=wait_s)
+                    return
+                except subprocess.TimeoutExpired:
+                    continue
         try:
             proc.wait(timeout=300)
         except subprocess.TimeoutExpired:
@@ -141,17 +186,24 @@ def attach(run: Path, hang_s: float, first_s: float, preserve_due: Callable[[], 
     """Supervise a running attempt. Its exit status is not observable, so any exit counts as a crash."""
     monitor = monitor_dir(run)
     pid = int((monitor / "pid").read_text())
+    systemd_ok = use_user_systemd()
 
     def alive() -> bool:
         return Path(f"/proc/{pid}").exists()
 
     def stop() -> None:
+        if not systemd_ok and alive():
+            try:
+                os.kill(pid, signal.SIGKILL)
+            except ProcessLookupError:
+                pass
         for _ in range(60):
             if not alive():
                 return
             time.sleep(5)
 
-    reason = watch(run, f"simtoolreal-{run.name}", alive, stop, hang_s, first_s, preserve_due)
+    unit = f"simtoolreal-{run.name}" if systemd_ok else None
+    reason = watch(run, unit, alive, stop, hang_s, first_s, preserve_due)
     record = monitor / ("exit.json" if not (monitor / "exit.json").exists() else "exit-attached.json")
     record.write_text(json.dumps(
         {"returncode": None, "attached": True, "watchdog": reason, "finished": now()}, indent=2) + "\n")
@@ -164,8 +216,12 @@ def preserve(run: Path, point: ResumePoint) -> Path | None:
         return target  # 17-save.py writes the read-only copy only after every check passed
     env = dict(os.environ, CUDA_VISIBLE_DEVICES="")
     log = monitor_dir(run) / f"preserve-{point.epoch:06d}-{point.kind}.log"
-    # Training may hold most of host memory; keep the CPU check in its own small scope.
-    scope = ["systemd-run", "--user", "--quiet", "--scope", "-p", "MemoryMax=4G", "-p", "MemorySwapMax=0"]
+    # Training may hold most of host memory; keep the CPU check in its own small scope when user systemd exists.
+    scope = (
+        ["systemd-run", "--user", "--quiet", "--scope", "-p", "MemoryMax=4G", "-p", "MemorySwapMax=0"]
+        if use_user_systemd()
+        else []
+    )
     with log.open("a") as out:
         done = subprocess.run(
             [*scope, "scripts/isaac3.sh", SAVE_SCRIPT, str(run), "--epoch", str(point.epoch), "--kind", point.kind],

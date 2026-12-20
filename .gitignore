@@ -232,3 +232,6 @@ videos/
 outputs/
 evals_isaacsim/
 evals/
+
+# Local Slurm cluster overrides (copy from scripts/slurm/env.example.sh)
+scripts/slurm/env.sh
